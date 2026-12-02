@@ -49,7 +49,7 @@ In [navigation.js](file:///c:/Pratik_Bhuwad/CMO_Agent/evidence-grounded-rag-main
 
 ### Journey 1: Executive Daily Briefing & Omni-Search (`S-01` → `S-14`)
 1. User opens **Executive Command Center (`S-01`)** inside BIQOS/CXO Suite.
-2. System fetches `/api/v1/dashboard/*` and `/api/v1/governance/queue` (displaying `SIMULATED` badge on fixture-backed KPIs; never silent fallback).
+2. System fetches `/api/v1/dashboard/*` and `/api/v1/governance/decision-queue` (displaying `SIMULATED` badge on fixture-backed KPIs; never silent fallback).
 3. User asks a question in **Omni-Search (`/api/v1/cmo/chat`)** or **Market Intelligence (`S-03`, `/api/v1/query`)**.
 4. System returns answer with cited `doc_id`/`chunk_id` or `INSUFFICIENT_EVIDENCE` if unsupported (e.g., Linear TV).
 5. User clicks any citation to open **Evidence Drawer (`S-14`)** showing source provenance, freshness, and `trace_id`.
@@ -62,7 +62,7 @@ In [navigation.js](file:///c:/Pratik_Bhuwad/CMO_Agent/evidence-grounded-rag-main
 
 ### Journey 3: Governed Human Approval & Replay Protection (`S-15`)
 1. Authorized reviewer opens **5-Gate Approval Queue (`S-15`)**.
-2. Reviewer enters explicit full name (blank or `Prof_Evaluator` rejected with `400/ValueError`) and decision notes (min 5 chars).
+2. Reviewer enters explicit full name (blank or `Prof_Evaluator` rejected with `400/ValueError`) and decision notes (min 5 chars) via `POST /api/v1/proposals/{id}/approve` or `POST /api/v1/governance/decisions/{decision_id}/sign-off`.
 3. System records decision (`APPROVED` or `REJECTED`) with `trace_id`; Workflow Executor remains `BLOCKED` (zero live ad spend).
 4. Re-submitting a decision on a finalized record returns `409 Conflict` (`Request already finalized`).
 

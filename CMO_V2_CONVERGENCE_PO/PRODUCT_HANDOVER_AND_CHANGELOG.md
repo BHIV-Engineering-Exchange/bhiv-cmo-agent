@@ -35,6 +35,7 @@ Any developer, architect, or independent tester joining **CMO Agent V2** can rec
 | **v1.0.0** | 2026-11-17 | Pratik Bhuwad | Initial PO deliverable (`PRATIK_BHUWAD_PO_DELIVERABLE_V2.md`) & closure submission covering campaign proposal governance (`REQ-MKT-2026-LI-01`), Path B selection, and 5 v2 contracts. |
 | **v1.1.0** | 2026-11-18 – 2026-11-19 | Pratik Bhuwad | EOD Convergence package (`CMO_V2_EOD_CONVERGENCE/`): 5-screen FTU prototype, 36-capability registry, 8-system integration matrix, strict 6-term status vocabulary, Tester QA remediation (`QA-001`–`QA-012`). |
 | **v2.0.0** | 2026-12-02 | Pratik Bhuwad | **Three-Owner Convergence Task (Task A):** Expanded PO spec to full end-to-end AI CMO (13 domains, 4 cadences, 16-screen blueprint, 5-Gate governance, single Phase 1 backlog `CMO_PRIORITISED_BACKLOG.csv`), audited post-`9ddbfef` Command Center backend (`cmo_store.py`) and uncommitted modular UI (`static/`), and classified fixture metrics honestly as `SIMULATED`. |
+| **v2.0.1** | 2026-12-02 | Pratik Bhuwad | **Midpoint Alignment with Rupam:** Split Domain 3 honesty (Market `VERIFIED NON-PRODUCTION`, Customer/Competitor `GAP`/`SIMULATED`), mapped 10 intelligence domains to 13 PO domains, corrected governance sign-off route (`/governance/decisions/{decision_id}/sign-off`), locked `risks` list + `confidence: null` semantics (`POD-06`), approved `QA-014` `v1.1` (`POD-07`), and added `CMO-P1-13` (`/query` status/limitations), `CMO-P1-14` (token-bound `reviewer_identity`), and `CMO-P1-15` (CI `pytest` step). |
 
 ---
 

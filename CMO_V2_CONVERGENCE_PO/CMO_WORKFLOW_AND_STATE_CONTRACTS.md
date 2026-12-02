@@ -58,7 +58,7 @@ Defines the canonical workflows, state machines, allowed transitions, server-sid
 
 ## 4. 5-Gate Decision Queue State Model (`cmo_schemas.py` / `decision_queue.json`)
 
-For executive decisions surfaced on the Command Center (`/api/v1/governance/queue` & `/api/v1/governance/decide`):
+For executive decisions surfaced on the Command Center (`/api/v1/governance/decision-queue` & `POST /api/v1/governance/decisions/{decision_id}/sign-off`):
 - **States:** `PENDING` → `APPROVED` | `REJECTED` | `DEFERRED`
 - **Gates:** `STRATEGY_GATE`, `BUDGET_GATE`, `BRAND_LEGAL_GATE`, `VENDOR_CONTRACT_GATE`, `EXECUTION_GATE`
 - **Invariant:** Every transition appends an immutable `DecisionAuditEntry` with `actor`, `timestamp`, `decision`, `notes`, and `trace_id`.

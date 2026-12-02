@@ -18,6 +18,8 @@
 | **POD-03** | **Strict Honesty on `cmo_store.py` & `static/js/api.js`** | Fixture-backed Command Center KPIs (`₹28.4 Cr`, `₹96.7 Cr`, etc.) must be explicitly badged `SIMULATED`, and silent client-side mock fallbacks in `api.js` must be removed/badged. | **LOCKED** |
 | **POD-04** | **Phase 1 Executable Scope Boundary** | Phase 1 delivers Command Center (`S-01`), Market Intelligence (`S-03`), Campaign Portfolio/Intake (`S-07`/`S-13`), Evidence Drawer (`S-14`), 5-Gate Queue (`S-15`), and User Controls (`S-16`). Other 10 domain screens are Phase 2. | **LOCKED** |
 | **POD-05** | **Zero Autonomous External Execution** | Workflow Executor remains `BLOCKED` in Phase 1; ARTHA remains read-only (`cmo.artha_economics.v2`). | **LOCKED** |
+| **POD-06** | **Contract Semantics (`risks` list & `confidence: null` on errors)** | `risks` is a list (`List[RiskItem]`, matching `cmo_schemas.py`), and `confidence` must be `null` on `ERROR` or `INSUFFICIENT_EVIDENCE` abstentions. | **LOCKED** |
+| **POD-07** | **QA-014 in Phase 1 (`v1.1` + `char_offset` via MDU)** | `QA-014` (`quote` + `char_offset`) is approved for Phase 1 (`CMO-P1-08`) via Rupam's `v1.1` contract update, registered through MDU Parakosha. | **LOCKED** |
 
 ---
 
