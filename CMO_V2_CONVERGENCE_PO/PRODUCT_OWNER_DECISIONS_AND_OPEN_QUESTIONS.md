@@ -1,0 +1,32 @@
+# Product Owner Decisions & Open Questions (`PRODUCT_OWNER_DECISIONS_AND_OPEN_QUESTIONS.md`)
+
+| Field | Value |
+|---|---|
+| **Document ID** | `CMO-PO-08` |
+| **Version** | `2.0.0` |
+| **Owner** | Pratik Bhuwad — CMO Product Owner |
+| **Task Reference** | CMO Agent V2 \| Three-Owner Convergence Task — Task A (Deliverable 8) |
+
+---
+
+## 1. Confirmed Product Owner Decisions
+
+| ID | Decision | Rationale | Status |
+|---|---|---|---|
+| **POD-01** | **Canonical Path B (`CMO Kernel → FastAPI → MASTERDB`)** | Preserves deterministic retrieval, citation validation, and abstention without creating a parallel RAG/vector store. | **LOCKED** |
+| **POD-02** | **5-Workspace Consolidation of the 16-Screen Blueprint** | Maps the 12 domain modules + 4 governance/evidence/control screens into 5 BIQOS workspace hubs (`S-01` to `S-16`) to avoid navigation overload while keeping full scope. | **LOCKED** |
+| **POD-03** | **Strict Honesty on `cmo_store.py` & `static/js/api.js`** | Fixture-backed Command Center KPIs (`₹28.4 Cr`, `₹96.7 Cr`, etc.) must be explicitly badged `SIMULATED`, and silent client-side mock fallbacks in `api.js` must be removed/badged. | **LOCKED** |
+| **POD-04** | **Phase 1 Executable Scope Boundary** | Phase 1 delivers Command Center (`S-01`), Market Intelligence (`S-03`), Campaign Portfolio/Intake (`S-07`/`S-13`), Evidence Drawer (`S-14`), 5-Gate Queue (`S-15`), and User Controls (`S-16`). Other 10 domain screens are Phase 2. | **LOCKED** |
+| **POD-05** | **Zero Autonomous External Execution** | Workflow Executor remains `BLOCKED` in Phase 1; ARTHA remains read-only (`cmo.artha_economics.v2`). | **LOCKED** |
+
+---
+
+## 2. Open Questions for Convergence (Rupam, Rhugved & Leadership)
+
+| ID | Question | Target Owner | Impact on Phase 1 |
+|---|---|---|---|
+| **OQ-01** | **Uncommitted UI Refactor (`static/css/` & `static/js/`):** Should Rhugved commit this WIP refactor onto `main` (after adding `SIMULATED` badges and removing silent fallbacks in `api.js`), or keep it on a feature branch? | **Rhugved** | Blocks `CMO-P1-07` & clean `git status` for Evidence Packet. |
+| **OQ-02** | **Clean Pytest Baseline Post-`ffa5900`:** What is the exact passing test count in the isolated `.venv` (`numpy==1.26.4`) / Docker container now that `test_cmo_executive_command_center.py` and `hariom_v2` tests are merged? | **Rhugved** | Needed for `CMO-P1-05` & `REVIEW_PACKET.md`. |
+| **OQ-03** | **Intelligence Contract Coverage for 10 Domains:** Which of the 10 CMO intelligence domains have `REUSABLE AS-IS` vs. `ADAPTER NEEDED` vs. `GAP` status in Rupam's updated coverage matrix? | **Rupam Patne** | Confirms no Phase 1 item requests unbacked intelligence. |
+| **OQ-04** | **Citation Quote Spans (`QA-014`):** Can `evidence.py` populate exact sentence/span quotes instead of `quote: null` without breaking existing `136+` tests? | **Rupam / Rhugved** | Resolves `AT-05` & `CMO-P1-08`. |
+| **OQ-05** | **External Blockers (`BLK-001`, `BLK-002`, `BLK-004`, `BLK-007`):** What is the target ETA for TANTRA RS256 token issuance, Render PostgreSQL URL, MDU schema registration, and BIQOS shared route assignment? | **Kavy / Platform Security / BIQOS Lead** | Determines when `VERIFIED NON-PRODUCTION` can promote to Staging/`VERIFIED LIVE`. |
