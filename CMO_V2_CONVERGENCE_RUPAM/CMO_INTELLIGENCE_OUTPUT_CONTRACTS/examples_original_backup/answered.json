@@ -1,0 +1,79 @@
+{
+  "schema_version": "v1.0.0",
+  "trace_id": "TRC-QRY-20261202-A1B2C3D4",
+  "status": "ANSWERED",
+  "evidence_ids": {
+    "document_ids": ["DOC-MKT-002"],
+    "chunk_ids": ["DOC-MKT-002-C005"]
+  },
+  "observed_facts": [
+    {
+      "statement": "Paid Social (LinkedIn Ads) has a maximum allocation cap of $15,000.00 per campaign under DOC-MKT-002 Section 2.",
+      "source_document_id": "DOC-MKT-002",
+      "source_chunk_id": "DOC-MKT-002-C005",
+      "citation": {
+        "document_id": "DOC-MKT-002",
+        "chunk_id": "DOC-MKT-002-C005",
+        "quote": null,
+        "is_valid": true,
+        "validation_reason": "Verified in retrieved context."
+      }
+    }
+  ],
+  "retrieved_evidence": [
+    {
+      "document_id": "DOC-MKT-002",
+      "chunk_id": "DOC-MKT-002-C005",
+      "score": 0.78,
+      "rank": 1,
+      "raw_similarity": 0.78,
+      "text": "Paid Social (LinkedIn Ads) maximum allocation cap is $15,000.00 per campaign."
+    }
+  ],
+  "provenance": [
+    {
+      "document_id": "DOC-MKT-002",
+      "owner": null,
+      "rights": "SYNTHETIC_PREPROD_ONLY",
+      "access_classification": "INTERNAL_NON_PRODUCTION",
+      "provenance_ref": "data/marketing_corpus/DOC-MKT-002_budget_guidelines.md",
+      "source_type": "financial_policy",
+      "version": "1.0.0",
+      "content_hash": "sha256-from-corpus-manifest"
+    }
+  ],
+  "freshness": {
+    "sla_hours": 48.0,
+    "policy_status": "RATIFIED",
+    "requires_human_review": false,
+    "non_fresh_document_ids": [],
+    "results": [
+      {
+        "document_id": "DOC-MKT-002",
+        "status": "EXEMPT_STATIC_BENCHMARK",
+        "is_fresh": true,
+        "requires_human_review": false,
+        "age_hours": null,
+        "max_age_hours": 48.0,
+        "timestamp_checked": "2026-09-16T11:00:00Z",
+        "reason": "Static policy document exempt under cmo.market_intelligence.v2."
+      }
+    ]
+  },
+  "confidence": 0.78,
+  "inference": [
+    "Any LinkedIn Ads request exceeding $15,000.00 requires conditional approval or budget reallocation."
+  ],
+  "assumptions": [
+    "Policy limits in DOC-MKT-002 apply to the current Q4 planning cycle."
+  ],
+  "unknowns": [],
+  "risks": "Exceeding the $15,000.00 channel cap violates DOC-MKT-002 Section 2 unless approved by an authorized human reviewer.",
+  "recommendation": {
+    "summary": "LinkedIn Ads spend is capped at $15,000.00 per campaign.",
+    "recommended_action": "APPROVE_WITH_CONDITIONS"
+  },
+  "limitations": [],
+  "error": null
+}
+
