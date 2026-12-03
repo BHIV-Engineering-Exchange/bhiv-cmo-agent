@@ -1,0 +1,299 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bhiv.internal/schemas/proposals/cmo.intelligence_output.v1.1.schema.json",
+  "title": "CMO Intelligence Output Contract v1.1.0",
+  "description": "PROPOSED unified output contract v1.1.0 built on RAGResponse, KnowledgeQueryResponse, WorkflowRecord, RecommendationReport, FreshnessResult, RiskItem, and cmo_provenance_metadata.schema.json. MDU registration BLOCKED / NOT REGISTERED.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "trace_id",
+    "status",
+    "evidence_ids",
+    "observed_facts",
+    "retrieved_evidence",
+    "provenance",
+    "freshness",
+    "confidence",
+    "inference",
+    "assumptions",
+    "unknowns",
+    "risks",
+    "recommendation",
+    "limitations",
+    "error"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "v1.1.0",
+      "description": "Contract semantic version."
+    },
+    "trace_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^TRC-(QRY-)?[0-9]{8}-[A-F0-9]{8}$",
+      "description": "Unique execution correlation ID (WorkflowRecord.trace_id / KnowledgeQueryResponse.trace_id)."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ANSWERED",
+        "INSUFFICIENT_EVIDENCE",
+        "CONFLICT_DETECTED",
+        "INVALID_INPUT",
+        "ERROR"
+      ],
+      "description": "Canonical intelligence output status."
+    },
+    "evidence_ids": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document_ids", "chunk_ids"],
+      "properties": {
+        "document_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "chunk_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "description": "Maps to RAGResponse.source_document_ids and RAGResponse.source_chunk_ids."
+    },
+    "observed_facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["statement", "source_document_id", "source_chunk_id", "citation"],
+        "properties": {
+          "statement": { "type": "string", "minLength": 1 },
+          "source_document_id": { "type": "string", "minLength": 1 },
+          "source_chunk_id": { "type": "string", "minLength": 1 },
+          "citation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["document_id", "chunk_id", "quote", "char_offset", "is_valid"],
+            "properties": {
+              "document_id": { "type": "string" },
+              "chunk_id": { "type": "string" },
+              "quote": { "type": ["string", "null"] },
+              "char_offset": {
+                "type": ["object", "null"],
+                "additionalProperties": false,
+                "required": ["start", "end", "basis"],
+                "properties": {
+                  "start": { "type": "integer", "minimum": 0 },
+                  "end": { "type": "integer", "minimum": 1 },
+                  "basis": { "type": "string", "enum": ["chunk", "document"] }
+                }
+              },
+              "is_valid": { "type": "boolean" },
+              "validation_reason": { "type": ["string", "null"] }
+            }
+          }
+        }
+      },
+      "description": "Maps to RecommendationReport.verified_facts (List[VerifiedFact])."
+    },
+    "retrieved_evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["document_id", "chunk_id", "score", "rank", "text"],
+        "properties": {
+          "document_id": { "type": "string" },
+          "chunk_id": { "type": "string" },
+          "score": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+          "rank": { "type": "integer", "minimum": 1 },
+          "raw_similarity": { "type": ["number", "null"] },
+          "text": { "type": "string" }
+        }
+      },
+      "description": "Maps to RAGResponse.evidence / KnowledgeQueryResponse.evidence / WorkflowRecord.evidence_set."
+    },
+    "provenance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["document_id", "source_type", "version", "content_hash"],
+        "properties": {
+          "document_id": { "type": "string" },
+          "owner": { "type": ["string", "null"] },
+          "rights": { "type": ["string", "null"] },
+          "access_classification": { "type": ["string", "null"] },
+          "provenance_ref": { "type": ["string", "null"] },
+          "source_type": { "type": "string" },
+          "version": { "type": "string" },
+          "content_hash": { "type": "string" }
+        }
+      },
+      "description": "Derived from DocumentMetadata/Document.content_hash and docs/proposals/cmo_provenance_metadata.schema.json."
+    },
+    "freshness": {
+      "type": ["object", "null"],
+      "required": ["sla_hours", "policy_status", "requires_human_review", "results"],
+      "properties": {
+        "sla_hours": { "type": "number", "exclusiveMinimum": 0 },
+        "policy_status": { "type": "string" },
+        "requires_human_review": { "type": "boolean" },
+        "non_fresh_document_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["document_id", "status", "is_fresh", "requires_human_review", "reason"],
+            "properties": {
+              "document_id": { "type": "string" },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "FRESH",
+                  "STALE",
+                  "EXEMPT_STATIC_BENCHMARK",
+                  "MISSING_TIMESTAMP",
+                  "INVALID_TIMESTAMP",
+                  "FUTURE_DATED"
+                ]
+              },
+              "is_fresh": { "type": "boolean" },
+              "requires_human_review": { "type": "boolean" },
+              "age_hours": { "type": ["number", "null"] },
+              "max_age_hours": { "type": "number" },
+              "timestamp_checked": { "type": ["string", "null"] },
+              "reason": { "type": "string" }
+            }
+          }
+        }
+      },
+      "description": "Maps to FreshnessValidator.evaluate_manifest() and FreshnessResult (src/evidence_rag/freshness.py)."
+    },
+    "confidence": {
+      "type": ["number", "null"],
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "description": "Number (0.0-1.0) when ANSWERED; null when INSUFFICIENT_EVIDENCE or ERROR (CMO-P1-13)."
+    },
+    "inference": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Maps to RecommendationReport.inferences."
+    },
+    "assumptions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Maps to RecommendationReport.assumptions."
+    },
+    "unknowns": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Maps to RecommendationReport.unknowns."
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "risk", "severity"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "risk": { "type": "string", "minLength": 1 },
+          "severity": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] }
+        }
+      },
+      "description": "Array of RiskItem objects (src/evidence_rag/api/cmo_schemas.py). Empty array when none."
+    },
+    "recommendation": {
+      "type": ["object", "null"],
+      "required": ["summary", "recommended_action"],
+      "properties": {
+        "summary": { "type": "string" },
+        "recommended_action": { "type": "string" }
+      },
+      "description": "Maps to RecommendationReport.summary and RecommendationReport.recommended_action. Must be null on INSUFFICIENT_EVIDENCE or ERROR."
+    },
+    "limitations": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Maps to RAGResponse.limitations."
+    },
+    "error": {
+      "type": ["object", "null"],
+      "required": ["error_code", "detail"],
+      "properties": {
+        "error_code": { "type": "string" },
+        "detail": { "type": "string" }
+      },
+      "description": "Maps to ErrorResponse (src/evidence_rag/api/schemas.py)."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "status": { "const": "ANSWERED" } },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": {
+          "evidence_ids": {
+            "properties": {
+              "document_ids": { "minItems": 1 },
+              "chunk_ids": { "minItems": 1 }
+            }
+          },
+          "observed_facts": {
+            "minItems": 1,
+            "items": {
+              "properties": {
+                "citation": {
+                  "properties": {
+                    "quote": { "type": "string", "minLength": 1 },
+                    "char_offset": { "type": "object" }
+                  }
+                }
+              }
+            }
+          },
+          "confidence": { "type": "number" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "status": { "const": "INSUFFICIENT_EVIDENCE" } },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": {
+          "evidence_ids": {
+            "properties": {
+              "document_ids": { "maxItems": 0 },
+              "chunk_ids": { "maxItems": 0 }
+            }
+          },
+          "observed_facts": { "maxItems": 0 },
+          "retrieved_evidence": { "maxItems": 0 },
+          "confidence": { "type": "null" },
+          "unknowns": { "minItems": 1 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "status": { "const": "ERROR" } },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": {
+          "error": { "type": "object" },
+          "confidence": { "type": "null" }
+        }
+      }
+    }
+  ]
+}
