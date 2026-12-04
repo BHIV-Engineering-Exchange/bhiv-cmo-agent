@@ -326,6 +326,19 @@
       <h1 id="s1-title">Welcome. What marketing goal would you like to plan?</h1>
       <p class="lead">Select an option below. Every proposal stops strictly for human managerial approval — zero budget is spent automatically.</p>
 
+      <div class="section-box" id="s1-command-center-box" style="margin-bottom: 18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <strong>Executive Command Center Snapshot</strong>
+          <span class="badge-status" id="s1-cmd-status-badge">CONNECTING...</span>
+        </div>
+        <div class="kpi-strip" id="s1-cmd-kpis" style="margin-bottom:6px;">
+          <div class="kpi-tile"><div class="kpi-label">Revenue Contribution</div><div class="kpi-value">--</div></div>
+          <div class="kpi-tile"><div class="kpi-label">Qualified Pipeline</div><div class="kpi-value">--</div></div>
+          <div class="kpi-tile"><div class="kpi-label">Total Budget</div><div class="kpi-value">--</div></div>
+        </div>
+        <div class="hint" id="s1-cmd-notice">Fetching Command Center metrics from /api/v1/dashboard/...</div>
+      </div>
+
       <div class="help-box" id="help-1">
         <div><strong>First time here?</strong> Select the first option ($30,000 LinkedIn plan) to inspect real policy grounding and channel cap verification.</div>
         <button class="btn-quiet" onclick="dismissHelp('help-1')" aria-label="Dismiss tip">Dismiss</button>
@@ -716,6 +729,61 @@
     return { valid: true, clean: reviewer.trim() };
   }
 
+  async function loadCommandCenterSnapshot() {
+    const badge = document.getElementById('s1-cmd-status-badge');
+    const kpiStrip = document.getElementById('s1-cmd-kpis');
+    const notice = document.getElementById('s1-cmd-notice');
+    if (!badge || !kpiStrip || !notice) return;
+
+    if (!state.isLiveApi) {
+      badge.className = 'badge-status';
+      badge.textContent = 'API_UNAVAILABLE';
+      kpiStrip.innerHTML = `
+        <div class="kpi-tile"><div class="kpi-label">Command Center API</div><div class="kpi-value" style="color:var(--danger-text)">API_UNAVAILABLE</div></div>
+        <div class="kpi-tile"><div class="kpi-label">Qualified Pipeline</div><div class="kpi-value">Unavailable</div></div>
+        <div class="kpi-tile"><div class="kpi-label">Budget Summary</div><div class="kpi-value">Unavailable</div></div>
+      `;
+      notice.textContent = 'API_UNAVAILABLE: Backend unreachable. No simulated fallback metrics displayed.';
+      return;
+    }
+
+    try {
+      const headers = buildAuthHeaders();
+      const [kpiResp, budgetResp] = await Promise.all([
+        fetch('/api/v1/dashboard/kpis', { method: 'GET', headers }),
+        fetch('/api/v1/dashboard/budget-summary', { method: 'GET', headers })
+      ]);
+      if (!kpiResp.ok || !budgetResp.ok) {
+        const errCode = !kpiResp.ok ? kpiResp.status : budgetResp.status;
+        badge.className = 'badge-status';
+        badge.textContent = (errCode === 401 || errCode === 403) ? 'AUTH_REQUIRED' : 'API_UNAVAILABLE';
+        notice.textContent = `Command Center fetch returned HTTP ${errCode}. Configure Bearer token or retry.`;
+        return;
+      }
+      const kpiData = await kpiResp.json();
+      const budgetData = await budgetResp.json();
+      const m = kpiData.metrics || {};
+      const statusLabel = escapeHtml(kpiData.data_status || 'SIMULATED');
+      badge.className = 'badge-status';
+      badge.textContent = statusLabel;
+      kpiStrip.innerHTML = `
+        <div class="kpi-tile"><div class="kpi-label">Revenue (${statusLabel})</div><div class="kpi-value">${escapeHtml((m.marketing_contribution_revenue || {}).formatted || '--')}</div></div>
+        <div class="kpi-tile"><div class="kpi-label">Qualified Pipeline (${statusLabel})</div><div class="kpi-value">${escapeHtml((m.qualified_pipeline || {}).formatted || '--')}</div></div>
+        <div class="kpi-tile"><div class="kpi-label">Total Budget (${statusLabel})</div><div class="kpi-value">${escapeHtml(budgetData.formatted_total || '--')}</div></div>
+      `;
+      notice.textContent = kpiData.simulation_notice || 'SIMULATED: Backed by cmo_store.py fixtures (non-production).';
+    } catch (_) {
+      badge.className = 'badge-status';
+      badge.textContent = 'API_UNAVAILABLE';
+      kpiStrip.innerHTML = `
+        <div class="kpi-tile"><div class="kpi-label">Command Center API</div><div class="kpi-value" style="color:var(--danger-text)">API_UNAVAILABLE</div></div>
+        <div class="kpi-tile"><div class="kpi-label">Qualified Pipeline</div><div class="kpi-value">Unavailable</div></div>
+        <div class="kpi-tile"><div class="kpi-label">Budget Summary</div><div class="kpi-value">Unavailable</div></div>
+      `;
+      notice.textContent = 'API_UNAVAILABLE: Network error fetching /api/v1/dashboard/*.';
+    }
+  }
+
   async function initSessionAuth(force) {
     if (state.authToken && !force) return;
     try {
@@ -730,6 +798,7 @@
           if (statusEl) statusEl.textContent = 'Auth Header: Active session token configured (' + data.mode + ')';
           clearAuthError();
           refreshTraceInspector();
+          await loadCommandCenterSnapshot();
         }
       }
     } catch (_) {}
@@ -739,7 +808,7 @@
     await initSessionAuth(true);
     clearAuthError();
     if (state.step === 3) {
-      evaluateProposal();
+      evaluatePlan();
     } else if (state.step === 5) {
       // If error happened on approval / rejection step
       clearAuthError();
@@ -758,15 +827,17 @@
         badge.textContent = `● LIVE API CONNECTED (Path B v${data.version})`;
         document.getElementById('s1-mode-meta').textContent = 'Backend: Path B REST Microservice';
         await initSessionAuth(false);
+        await loadCommandCenterSnapshot();
         return;
       }
     } catch (e) {
-      // Backend unreachable; offline simulation mode remains active
+      // Backend unreachable
     }
     state.isLiveApi = false;
-    state.backendStatus = 'OFFLINE_MOCK';
+    state.backendStatus = 'API_UNAVAILABLE';
     badge.className = 'badge-status';
-    badge.textContent = '● LOCAL SIMULATION (Offline)';
+    badge.textContent = '● API_UNAVAILABLE (Offline)';
+    await loadCommandCenterSnapshot();
   }
 
   window.addEventListener('DOMContentLoaded', () => {
@@ -929,10 +1000,18 @@
           apiError = { status: resp.status, detail };
         }
       } catch (err) {
-        // Network failure: degrade cleanly to offline simulation
+        // Fail closed on network failure: surface API_UNAVAILABLE instead of silent fake numbers (CMO-P1-04)
         state.isLiveApi = false;
-        state.backendStatus = 'OFFLINE_MOCK';
+        state.backendStatus = 'API_UNAVAILABLE';
+        const badge = document.getElementById('backendBadge');
+        if (badge) {
+          badge.className = 'badge-status';
+          badge.textContent = '● API_UNAVAILABLE (Offline)';
+        }
+        apiError = { status: 'API_UNAVAILABLE', detail: 'Backend API is unreachable (API_UNAVAILABLE). No simulated fallback substituted.' };
       }
+    } else if (!state.isLiveApi && state.corpusAllowed) {
+      apiError = { status: 'API_UNAVAILABLE', detail: 'Backend API is offline (API_UNAVAILABLE). Start the Path B FastAPI server and retry.' };
     }
 
     btn.disabled = false;
@@ -1431,12 +1510,31 @@
 
       if (resp.ok) {
         const data = await resp.json();
-        ansEl.className = 'section-box ok';
-        ansEl.innerHTML = `<strong>Answer:</strong> ${escapeHtml(data.answer)}`;
-        confEl.textContent = `Confidence: ${(data.confidence * 100).toFixed(1)}% | Trace: ${data.trace_id}`;
-        citesEl.innerHTML = (data.citations || []).map(c => `
-          <li><span class="cite-tag">${escapeHtml(c.document_id)}:${escapeHtml(c.chunk_id)}</span> Document: ${escapeHtml(c.document_id)}</li>
-        `).join('') || '<li>No explicit citations needed.</li>';
+        const statusVal = data.status || 'ANSWERED';
+        const isAbstainOrError = statusVal === 'INSUFFICIENT_EVIDENCE' || statusVal === 'ERROR' || statusVal === 'INVALID_INPUT';
+        ansEl.className = isAbstainOrError ? 'section-box warn' : 'section-box ok';
+        ansEl.innerHTML = `<strong>Status: ${escapeHtml(statusVal)}</strong><br/>${escapeHtml(data.answer)}`;
+        const confText = (data.confidence === null || data.confidence === undefined)
+          ? 'null'
+          : ((data.confidence * 100).toFixed(1) + '%');
+        const freshSummary = data.freshness
+          ? ` | Freshness Review: ${data.freshness.requires_human_review ? 'REQUIRED' : 'OK'}`
+          : '';
+        const limText = Array.isArray(data.limitations) && data.limitations.length > 0
+          ? ` | Limitations: ${data.limitations[0]}`
+          : '';
+        confEl.textContent = `Confidence: ${confText} | Trace: ${data.trace_id}${freshSummary}${limText}`;
+
+        const factsList = Array.isArray(data.observed_facts) && data.observed_facts.length > 0
+          ? data.observed_facts.map(f => f.citation || f)
+          : (data.citations || []);
+        citesEl.innerHTML = factsList.map(c => {
+          const offsetTxt = c.char_offset
+            ? ` [${c.char_offset.start}:${c.char_offset.end} basis=${c.char_offset.basis}]`
+            : '';
+          const quoteTxt = c.quote ? ` — "${escapeHtml(c.quote)}"` : '';
+          return `<li><span class="cite-tag">${escapeHtml(c.document_id)}:${escapeHtml(c.chunk_id)}</span>${escapeHtml(offsetTxt)}${quoteTxt}</li>`;
+        }).join('') || '<li>No citations returned.</li>';
         resBox.style.display = 'block';
         btn.disabled = false;
         btn.textContent = 'Ask Policy Engine →';
@@ -1454,20 +1552,20 @@
       }
       ansEl.className = 'section-box danger';
       ansEl.innerHTML = `<strong>Backend Query Rejected (HTTP ${escapeHtml(resp.status)}):</strong> ${escapeHtml(detail)}`;
-      confEl.textContent = 'Failed closed without offline fallback.';
+      confEl.textContent = 'Confidence: null | Failed closed without offline fallback.';
       citesEl.innerHTML = '<li>No citations returned.</li>';
       resBox.style.display = 'block';
       btn.disabled = false;
       btn.textContent = 'Ask Policy Engine →';
       return;
     } catch (e) {
-      // Backend unreachable -> offline fallback
+      // Fail closed on network failure: surface API_UNAVAILABLE cleanly (CMO-P1-04)
     }
 
-    ansEl.className = 'section-box ok';
-    ansEl.innerHTML = '<strong>Answer (Offline Fallback):</strong> In accordance with DOC-MKT-002, the maximum allowable budget allocation for any individual marketing campaign or initiative is $50,000.00. [DOC-MKT-002:DOC-MKT-002-C001]';
-    confEl.textContent = 'Confidence: 85.0% (Offline Simulation) | Trace: TRC-OFFLINE-MOCK';
-    citesEl.innerHTML = '<li><span class="cite-tag">DOC-MKT-002:DOC-MKT-002-C001</span> Marketing spend policy guidelines.</li>';
+    ansEl.className = 'section-box danger';
+    ansEl.innerHTML = '<strong>API_UNAVAILABLE:</strong> Policy Engine backend is unreachable. No silent offline fallback or simulated answer generated.';
+    confEl.textContent = 'Confidence: null | Status: API_UNAVAILABLE';
+    citesEl.innerHTML = '<li>No citations returned (API_UNAVAILABLE).</li>';
     resBox.style.display = 'block';
     btn.disabled = false;
     btn.textContent = 'Ask Policy Engine →';

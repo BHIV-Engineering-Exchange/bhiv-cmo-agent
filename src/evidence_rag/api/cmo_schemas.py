@@ -33,6 +33,11 @@ class KPISummaryResponse(BaseModel):
     period: str = Field(..., description="Reporting period (e.g., Q4 FY26)")
     currency: str = Field(default="INR", description="Reporting currency")
     metrics: Dict[str, Any] = Field(..., description="Key executive metric cards")
+    data_status: str = Field(default="SIMULATED", description="Provenance status classification")
+    simulated: bool = Field(default=True, description="True when fixture-backed by cmo_store.py")
+    simulation_notice: str = Field(
+        default="SIMULATED FIXTURE DATA — Backed by in-repo cmo_store.py fixtures; not connected to live ERP/ARTHA/MASTERDB feeds."
+    )
 
 
 class OKRInitiative(BaseModel):
@@ -47,6 +52,11 @@ class StrategyProgressResponse(BaseModel):
     overall_progress_pct: int = Field(..., ge=0, le=100, description="Overall OKR progress")
     status: str = Field(default="ON_TRACK", description="High-level health: ON_TRACK, AT_RISK, BEHIND")
     initiatives: List[OKRInitiative] = Field(..., description="Key strategic initiatives")
+    data_status: str = Field(default="SIMULATED", description="Provenance status classification")
+    simulated: bool = Field(default=True, description="True when fixture-backed by cmo_store.py")
+    simulation_notice: str = Field(
+        default="SIMULATED FIXTURE DATA — Backed by in-repo cmo_store.py fixtures; not connected to live ERP/ARTHA/MASTERDB feeds."
+    )
 
 
 class PortfolioCategoryDistribution(BaseModel):
@@ -60,6 +70,11 @@ class CampaignPortfolioResponse(BaseModel):
     """Active Campaign portfolio distribution."""
     active_campaigns_total: int = Field(..., ge=0, description="Total active campaigns")
     distribution: List[PortfolioCategoryDistribution] = Field(..., description="Category breakdown")
+    data_status: str = Field(default="SIMULATED", description="Provenance status classification")
+    simulated: bool = Field(default=True, description="True when fixture-backed by cmo_store.py")
+    simulation_notice: str = Field(
+        default="SIMULATED FIXTURE DATA — Backed by in-repo cmo_store.py fixtures; not connected to live ERP/ARTHA/MASTERDB feeds."
+    )
 
 
 class BudgetSummaryResponse(BaseModel):
@@ -72,6 +87,11 @@ class BudgetSummaryResponse(BaseModel):
     spent_pct: int = Field(..., ge=0, le=100, description="Percentage spent")
     remaining: float = Field(..., description="Remaining uncommitted capital")
     forecast_roi: str = Field(..., description="Projected marketing return multiple (e.g. 5.1x)")
+    data_status: str = Field(default="SIMULATED", description="Provenance status classification")
+    simulated: bool = Field(default=True, description="True when fixture-backed by cmo_store.py")
+    simulation_notice: str = Field(
+        default="SIMULATED FIXTURE DATA — Backed by in-repo cmo_store.py fixtures; not connected to live ERP/ARTHA/MASTERDB feeds."
+    )
 
 
 class MonthlyForecastItem(BaseModel):
@@ -86,6 +106,7 @@ class RiskItem(BaseModel):
     id: str = Field(..., description="Risk identifier")
     risk: str = Field(..., description="Risk description")
     severity: str = Field(..., description="Severity level: HIGH, MEDIUM, LOW")
+    data_status: str = Field(default="SIMULATED", description="Provenance status classification")
 
 
 class TeamCapacity(BaseModel):
@@ -101,6 +122,11 @@ class ForecastAndRisksResponse(BaseModel):
     monthly_forecast: List[MonthlyForecastItem] = Field(..., description="Monthly pipeline projections")
     risks: List[RiskItem] = Field(..., description="Active risk watchlist")
     team_capacity: TeamCapacity = Field(..., description="Team & agency bandwidth")
+    data_status: str = Field(default="SIMULATED", description="Provenance status classification")
+    simulated: bool = Field(default=True, description="True when fixture-backed by cmo_store.py")
+    simulation_notice: str = Field(
+        default="SIMULATED FIXTURE DATA — Backed by in-repo cmo_store.py fixtures; not connected to live ERP/ARTHA/MASTERDB feeds."
+    )
 
 
 # =============================================================================
@@ -137,6 +163,11 @@ class AIRecommendation(BaseModel):
 class AIRecommendationsResponse(BaseModel):
     """List of prioritized AI recommendations."""
     recommendations: List[AIRecommendation] = Field(..., description="Prioritized recommendations")
+    data_status: str = Field(default="SIMULATED", description="Provenance status classification")
+    simulated: bool = Field(default=True, description="True when fixture-backed by cmo_store.py")
+    simulation_notice: str = Field(
+        default="SIMULATED FIXTURE DATA — Backed by in-repo cmo_store.py fixtures; not connected to live ERP/ARTHA/MASTERDB feeds."
+    )
 
 
 class DecisionAuditEntry(BaseModel):
@@ -166,6 +197,11 @@ class DecisionQueueResponse(BaseModel):
     """Decision queue listing response."""
     pending_count: int = Field(..., ge=0, description="Number of items awaiting approval")
     queue: List[DecisionQueueItem] = Field(..., description="Pending decision items")
+    data_status: str = Field(default="SIMULATED", description="Provenance status classification")
+    simulated: bool = Field(default=True, description="True when fixture-backed by cmo_store.py")
+    simulation_notice: str = Field(
+        default="SIMULATED FIXTURE DATA — Seeded from in-repo cmo_store.py governance queue; not connected to live ERP/TANTRA."
+    )
 
 
 class GateSignOffRequest(BaseModel):
@@ -213,4 +249,6 @@ class CMOChatResponse(BaseModel):
     answer: str = Field(..., description="Concise, synthesized executive answer")
     grounded_sources: List[GroundedSource] = Field(default_factory=list, description="Supporting feeds and documents")
     suggested_actions: List[str] = Field(default_factory=list, description="Next actionable recommendations")
+    data_status: str = Field(default="SIMULATED", description="SIMULATED when backed by cmo_store.py metrics")
+    simulated: bool = Field(default=False, description="True when cmo_store.py simulated metrics were included")
     timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
