@@ -234,6 +234,6 @@ def test_cmo_p1_04_command_center_responses_labeled_simulated(convergence_client
 # -----------------------------------------------------------------------------
 def test_cmo_p1_15_cicd_workflow_enforces_pytest_gate():
     cicd_text = (REPO_ROOT / ".github" / "workflows" / "cicd.yml").read_text(encoding="utf-8")
-    assert 'python-version: "3.11.9"' in cicd_text
+    assert "python:3.11.9-slim" in cicd_text
     assert "python -m pytest tests/ -v --tb=short" in cicd_text
     assert "needs: [validate, test]" in cicd_text

@@ -226,4 +226,4 @@ tests/unit/test_schemas.py::test_response_statuses_complete PASSED       [ 99%]
 tests/unit/test_schemas.py::test_document_metadata_validation PASSED     [ 99%]
 tests/unit/test_schemas.py::test_exception_hierarchy PASSED              [100%]
 
-============================= 219 passed in 9.75s =============================
+============================= 219 passed in 9.78s =============================
