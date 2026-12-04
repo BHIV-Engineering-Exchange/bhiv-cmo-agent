@@ -4,7 +4,7 @@ Baseline audited: main @ ba11463; re-checked on feat/cmo-v2-convergence-po @ d4f
 
 > **DRAFT ONLY — DO NOT SUBMIT.** Formatted after `evidence_packet/hariom_v2/pending_gates/MDU_PARAKOSHA_SCHEMA_REGISTRATION_REQUEST.md`.
 
-- **MDU Schema Registration:** `BLOCKED` / **NOT REGISTERED** (`CMO-P1-10`, `BLK-004`)
+- **MDU Schema Registration:** BLOCKED, not registered (CMO-P1-10, BLK-004)
 - **PO Approval Status:** **PO approval pending** (Pratik Bhuwad)
 - **Governance Approval:** **NOT RECEIVED**
 - **Target Authority:** **MDU Parakosha** (`https://parakosha.blackholeinfiverse.com`)

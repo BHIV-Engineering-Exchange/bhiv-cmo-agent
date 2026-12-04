@@ -11,7 +11,7 @@ This document maps all external system integrations, internal backlog dependenci
 **What this map does NOT claim:**
 - **No tests were run** in this audit (`199` test functions exist in `tests/`, runtime pass/fail is `UNKNOWN`).
 - **No live MASTERDB** or production deployment (`bhiv-cmo-agent-k8s/` is `PROPOSED` configuration only).
-- **No MDU schema registration** (`BLOCKED` / `NOT REGISTERED`).
+- **No MDU schema registration** (status BLOCKED: not registered, see CMO-P1-10).
 - **No new work assignments:** every owner listed is copied directly from existing repository files, or marked `to be confirmed`.
 
 ---

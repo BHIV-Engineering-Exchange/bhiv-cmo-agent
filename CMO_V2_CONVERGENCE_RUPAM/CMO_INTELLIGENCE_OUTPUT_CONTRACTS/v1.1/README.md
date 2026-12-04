@@ -7,7 +7,7 @@ Baseline audited: main @ ba11463; re-checked on feat/cmo-v2-convergence-po @ d4f
 | **Schema Version** | `v1.1.0` |
 | **Backlog Name** | `cmo.market_intelligence.v2 (v1.1)` *(in `CMO_V2_CONVERGENCE_PO/CMO_PRIORITISED_BACKLOG.csv`; canonical name to be confirmed with Pratik)* |
 | **Implementation Status** | `PROPOSED` |
-| **MDU Registration Status** | `BLOCKED` / **NOT REGISTERED** (`CMO-P1-10`, `BLK-004`) |
+| **MDU Registration Status** | BLOCKED, not registered (CMO-P1-10, BLK-004) |
 
 ---
 

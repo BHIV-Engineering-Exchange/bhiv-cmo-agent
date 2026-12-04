@@ -2,7 +2,7 @@ Baseline audited: main @ ba11463; re-checked on feat/cmo-v2-convergence-po @ d4f
 
 # Changelog: Contract `v1.0.0` → `v1.1.0`
 
-**Status:** `PROPOSED` (MDU registration `BLOCKED` / `NOT REGISTERED`)
+**Status:** PROPOSED (MDU registration: BLOCKED, not registered)
 
 | # | Field / Rule Changed | `v1.0.0` | `v1.1.0` | Reason (PO / Backlog) | Effect on Current Code (`bhiv-cmo-agent`) |
 |---|---|---|---|---|---|

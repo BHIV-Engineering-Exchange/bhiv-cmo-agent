@@ -12,7 +12,7 @@ This document consolidates the audited intelligence architecture, reuse decision
 - **No tests were run** in this audit (`199` test functions exist in `tests/`, runtime pass/fail at `ba11463` / `5f23a05` is `UNKNOWN`).
 - **No live MASTERDB** production integration (`BLOCKED` on TANTRA RS256 token and Render `MASTERDB_DATABASE_URL`).
 - **No production deployment** (`bhiv-cmo-agent-k8s/` added in `9ddbfef` is `PROPOSED` configuration only; no deployment evidence was seen).
-- **No MDU schema registration** (`BLOCKED` / `NOT REGISTERED` per `evidence_packet/hariom_v2/pending_gates/MDU_PARAKOSHA_SCHEMA_REGISTRATION_REQUEST.md`).
+- **No MDU schema registration** (status BLOCKED: the request in evidence_packet/hariom_v2/pending_gates/MDU_PARAKOSHA_SCHEMA_REGISTRATION_REQUEST.md has not been registered).
 
 ---
 
@@ -63,7 +63,7 @@ Derived from `CMO_V2_CONVERGENCE_RUPAM/CMO_CAPABILITY_REUSE_MATRIX.csv`:
 ## 4. Intelligence Output Contract (`v1.1.0`)
 
 - **Contract Status:** `PROPOSED` (`CMO_V2_CONVERGENCE_RUPAM/CMO_INTELLIGENCE_OUTPUT_CONTRACTS/v1.1/intelligence_output.v1.1.schema.json`).
-- **MDU Registration:** `BLOCKED` (`NOT REGISTERED` under `CMO-P1-10` and `evidence_packet/hariom_v2/pending_gates/MDU_PARAKOSHA_SCHEMA_REGISTRATION_REQUEST.md`).
+- **MDU Registration:** BLOCKED (not registered, see CMO-P1-10 and evidence_packet/hariom_v2/pending_gates/MDU_PARAKOSHA_SCHEMA_REGISTRATION_REQUEST.md).
 - **Naming Note:** `CMO_V2_CONVERGENCE_PO/CMO_PRIORITISED_BACKLOG.csv` calls this contract `"cmo.market_intelligence.v2 (v1.1)"`, whereas the schema `$id` uses `cmo.intelligence_output.v1.1`. The canonical name is to be confirmed with Pratik (`CMO_V2_CONVERGENCE_RUPAM/CMO_INTELLIGENCE_OUTPUT_CONTRACTS/v1.1/QUESTIONS.md`).
 
 ### Relationship to Existing Schemas
