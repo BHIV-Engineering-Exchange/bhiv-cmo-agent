@@ -47,3 +47,22 @@ This document maps all assignment requirements to verified code locations, comma
 | **AC-6** | **Duplicate Decision Rejection** | Attempting to re-approve or re-decide finalized proposal must throw explicit duplicate error (`ValueError: Request already finalized`). | Re-approval attempt raised `ValueError: Request already finalized: Request REQ-MKT-2026-LI-01 has status 'APPROVED'. Duplicate decisions are not permitted.` State remains immutable. | **PASS** | `api_samples/req_mkt_2026_li_01_duplicate_approval_rejected.json`<br>`runtime_logs/commercial_scenario_runtime_trace.log` |
 | **HARIOM-CHECK** | **Semantic Abstention (`DEFECT-SEMANTIC-001`)** | Linear TV metrics must remain null and proposals allocating spend to Linear TV must abstain with `INSUFFICIENT_EVIDENCE`. | Tested proposal `TEST-TV-DEFECT-CHECK` with Linear TV broadcast request. State halted at `INSUFFICIENT_EVIDENCE` with `recommendation: null`. No metrics hallucinated. | **PASS** | `api_samples/defect_semantic_001_linear_tv_blocked.json`<br>`runtime_logs/commercial_scenario_runtime_trace.log` |
 
+---
+
+## 3. Three-Owner Convergence Verification Matrix (Dec 2026 — `feat/cmo-v2-convergence-po`)
+
+**Consolidated By:** Pratik Bhuwad (Product Owner)  
+**Contributors:** Pratik Bhuwad (Task A), Rupam Patne (Task B), Rhugved (Task C)  
+**Branch:** `feat/cmo-v2-convergence-po` (Commits: `636a7bb`..`6136be3`..`c71fbe4`..`60f837e`..`188cf8c`)
+
+| Convergence Item | Owner(s) | Official Status | Evidence Artifact Pointer |
+|---|---|---|---|
+| **Task A: 9 PO Deliverables & Single Phase 1 Backlog** | Pratik Bhuwad | `VERIFIED NON-PRODUCTION` | `CMO_V2_CONVERGENCE_PO/` (all 9 deliverables + `CMO_PRIORITISED_BACKLOG.csv`) |
+| **Task B: Intelligence Architecture, Domain Coverage & `v1.1.1` Contract** | Rupam Patne | `VERIFIED NON-PRODUCTION` *(schema)* | `CMO_V2_CONVERGENCE_RUPAM/` (`3/3` examples & `3/3` `/query` samples validated at `60f837e`) |
+| **Task C: Isolated `.venv` Pytest Suite (`219/219`)** | Rhugved | `VERIFIED NON-PRODUCTION` | `evidence_packet/phase1_pytest_raw_output.txt` (`219 passed in 9.78s` @ `6136be3`) |
+| **CMO-P1-08 (`QA-014`): `quote` + `char_offset` (`basis: "chunk"`)** | Rupam / Rhugved | `VERIFIED NON-PRODUCTION` *(runtime)* | `evidence_packet/api_samples/phase1_query_v1_1_answered.json` |
+| **CMO-P1-13: `/query` `v1.1` Alignment (`status`, `confidence: null`)** | Rhugved / Rupam | `VERIFIED NON-PRODUCTION` | `evidence_packet/api_samples/phase1_query_v1_1_abstention.json`, `phase1_query_v1_1_conflict.json` |
+| **CMO-P1-04: Command Center `SIMULATED` Labeling** | Rhugved / Pratik | `VERIFIED NON-PRODUCTION` *(honest simulation)* | `evidence_packet/api_samples/phase1_dashboard_simulated_traces.json` |
+| **CMO-P1-15: CI `pytest` Gate (`python:3.11.9-slim`)** | Rhugved | `VERIFIED NON-PRODUCTION` | `.github/workflows/cicd.yml` (commit `6136be3`) |
+| **CMO-P1-09 / 10 / 14 / Workflow Executor** | Kavy / Hariom / Security | `BLOCKED` | TANTRA RS256 (`BLK-001`), Render DB (`BLK-002`), MDU registration (`BLK-004`), Workflow Executor (`BLK-006`) |
+

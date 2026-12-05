@@ -53,3 +53,22 @@
 * **Description:** `ConflictDetector` relied on a static class attribute `KNOWN_CONFLICT_PAIRS = [("DOC-009", "DOC-020", ...)]`.
 * **Correction:** Added `register_conflict_pair()` method and `__init__(known_pairs=...)` constructor argument so new conflict rules can be dynamically registered without modifying source code.
 * **Regression Test:** `day1_audit.py` Check 15.
+
+---
+
+## Three-Owner Convergence Defects, Gaps & Blockers Summary (Dec 2026)
+
+Consolidated from `CMO_V2_CONVERGENCE_RUPAM/CMO_GAPS_AND_RISKS_REGISTER.md` and `CMO_V2_EOD_CONVERGENCE/08_DEFECTS_RISKS_AND_BLOCKERS.md`:
+
+| ID | Description | Owner | Status | Resolution / Evidence |
+|---|---|---|---|---|
+| **GAP-01 / CMO-P1-13** | `/query` dropped `status`, `limitations`, `freshness` | Rhugved / Rupam | **CLOSED (Local Verified)** | Fixed in `12fa5a4`; `3/3` `/query` samples validated against `v1.1.1` at `60f837e`. |
+| **GAP-09 / CMO-P1-15** | CI had no `pytest` execution step | Rhugved | **CLOSED (Local Verified)** | Added `python:3.11.9-slim` `pytest` gate in `.github/workflows/cicd.yml` (`6136be3`). |
+| **GAP-15** | `/query` lacked `FreshnessValidator` check | Rhugved | **CLOSED (Local Verified)** | Fixed in `12fa5a4`; `freshness` populated in `phase1_query_v1_1_*.json`. |
+| **GAP-18 / QA-014** | `Citation.quote` was `null` & no `char_offset` | Rhugved / Rupam | **CLOSED (Runtime)** | `quote` + `char_offset` (`basis: "chunk"`) verified in `phase1_query_v1_1_answered.json`; MDU reg pending `CMO-P1-10`. |
+| **GAP-19 & GAP-21** | PO Domain 3 label & governance route path mismatch | Pratik | **CLOSED** | Fixed in `660dd0a` (`CMO_DOMAIN_RESPONSIBILITY_MAP.md` & `/governance/decisions/{decision_id}/sign-off`). |
+| **GAP-02 / CMO-P1-14** | `reviewer_identity` from body not bound to TANTRA JWT | Security / Rhugved | `BLOCKED` | Blocked on `BLK-001` (TANTRA RS256 provisioning). |
+| **GAP-04 / GAP-05** | Prod MASTERDB persistence & RS256 token | Kavy / Security | `BLOCKED` | Blocked on `BLK-001` (RS256 token) & `BLK-002` (`MASTERDB_DATABASE_URL`). |
+| **GAP-06** | 6 of 10 CMO domains lack corpus documents | Pratik / Rupam | `UNKNOWN` / `GAP` | Customer, Competitor, Product, GTM, Reputation, Opp/Threat documented as `GAP`/`SIMULATED`. |
+| **GAP-07 / CMO-P1-04** | Command Center KPIs are fixture-backed | Rhugved / Pratik | `SIMULATED` | Explicitly badged `X-CMO-Data-Status: SIMULATED` in API & `index.html`. |
+| **GAP-12 / BLK-004** | MDU schema registration (`cmo.intelligence_output.v1.1.1`) | Hariom / Pratik | `BLOCKED` | `MDU_REGISTRATION_PACKAGE.md` ready for MDU Parakosha submission (`CMO-P1-10`). |
