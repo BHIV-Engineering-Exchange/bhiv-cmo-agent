@@ -58,7 +58,7 @@ This document maps all assignment requirements to verified code locations, comma
 | Convergence Item | Owner(s) | Official Status | Evidence Artifact Pointer |
 |---|---|---|---|
 | **Task A: 9 PO Deliverables & Single Phase 1 Backlog** | Pratik Bhuwad | `VERIFIED NON-PRODUCTION` | `CMO_V2_CONVERGENCE_PO/` (all 9 deliverables + `CMO_PRIORITISED_BACKLOG.csv`) |
-| **Task B: Intelligence Architecture, Domain Coverage & `v1.1.1` Contract** | Rupam Patne | `VERIFIED NON-PRODUCTION` *(schema)* | `CMO_V2_CONVERGENCE_RUPAM/` (`3/3` examples & `3/3` `/query` samples validated at `60f837e`) |
+| **Task B: Intelligence Architecture, Domain Coverage, Retrieval Eval & `v1.1.1` Contract** | Rupam Patne | `VERIFIED NON-PRODUCTION` *(eval + schema)* | `CMO_V2_CONVERGENCE_RUPAM/CMO_TASK_B_OWNER_REPORT.md` (`6d3875e`): `3/3` `v1.1.1` examples & `3/3` `/query` samples validated (`60f837e`); 14-query retrieval eval (`3c49397`: Recall@4 `1.0`, Citation `1.0`, Abstention `3/3`) |
 | **Task C: Isolated `.venv` Pytest Suite (`219/219`)** | Rhugved | `VERIFIED NON-PRODUCTION` | `evidence_packet/phase1_pytest_raw_output.txt` (`219 passed in 9.78s` @ `6136be3`) |
 | **CMO-P1-08 (`QA-014`): `quote` + `char_offset` (`basis: "chunk"`)** | Rupam / Rhugved | `VERIFIED NON-PRODUCTION` *(runtime)* | `evidence_packet/api_samples/phase1_query_v1_1_answered.json` |
 | **CMO-P1-13: `/query` `v1.1` Alignment (`status`, `confidence: null`)** | Rhugved / Rupam | `VERIFIED NON-PRODUCTION` | `evidence_packet/api_samples/phase1_query_v1_1_abstention.json`, `phase1_query_v1_1_conflict.json` |

@@ -13,7 +13,7 @@
 | Area | Location | Purpose |
 |---|---|---|
 | **Task A (Product / PO)** | [CMO_V2_CONVERGENCE_PO/](file:///c:/Pratik_Bhuwad/CMO_Agent/evidence-grounded-rag-main/CMO_V2_CONVERGENCE_PO/PRODUCT_HANDOVER_AND_CHANGELOG.md) | 9 PO deliverables: operating spec, 13-domain map, 16-screen spec, state contracts, 5-Gate authority matrix, single Phase 1 backlog, acceptance matrix, PO decisions (`POD-01`–`POD-12`). |
-| **Task B (Intelligence)** | [CMO_V2_CONVERGENCE_RUPAM/](file:///c:/Pratik_Bhuwad/CMO_Agent/evidence-grounded-rag-main/CMO_V2_CONVERGENCE_RUPAM/CMO_INTELLIGENCE_ARCHITECTURE.md) | Intelligence architecture, capability reuse matrix, 10-domain coverage, `cmo.intelligence_output.v1.1.1` schema + `3/3` validation logs, retrieval eval plan, gaps/risks register. |
+| **Task B (Intelligence)** | [CMO_TASK_B_OWNER_REPORT.md](file:///c:/Pratik_Bhuwad/CMO_Agent/evidence-grounded-rag-main/CMO_V2_CONVERGENCE_RUPAM/CMO_TASK_B_OWNER_REPORT.md) | 9-point Task B Owner Report (`6d3875e`), architecture, reuse matrix, domain coverage (`ca6840a`), `cmo.intelligence_output.v1.1.1` + `3/3` validation, 14-query retrieval eval (`3c49397`), AegisCore summary, gaps/risks register. |
 | **Task C (Runtime / CI)** | [rhugved_handover/RHUGVED_HANDOVER.md](file:///c:/Pratik_Bhuwad/CMO_Agent/evidence-grounded-rag-main/rhugved_handover/RHUGVED_HANDOVER.md) & [CMO_RUNTIME_INTEGRATION_REPORT.md](file:///c:/Pratik_Bhuwad/CMO_Agent/evidence-grounded-rag-main/evidence_packet/CMO_RUNTIME_INTEGRATION_REPORT.md) | Path B FastAPI runtime, `219/219` pytest run (`phase1_pytest_raw_output.txt` @ `6136be3`), Docker/CI runbooks, rollback, and `phase1_*.json` API samples. |
 
 ---
