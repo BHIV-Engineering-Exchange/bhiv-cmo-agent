@@ -17,11 +17,58 @@ class APISettings(BaseModel):
     masterdb_capability_id: str = Field(
         default_factory=lambda: os.getenv("MASTERDB_CAPABILITY_ID", "cap-cmo-marketing-intelligence")
     )
+    masterdb_actor: str = Field(default_factory=lambda: os.getenv("MASTERDB_ACTOR", "CMO_AGENT").strip())
+    masterdb_password: str = Field(default_factory=lambda: os.getenv("MASTERDB_PASSWORD", "").strip())
+    masterdb_bearer_token: str = Field(default_factory=lambda: os.getenv("MASTERDB_BEARER_TOKEN", "").strip())
+    masterdb_timeout_seconds: float = Field(
+        default_factory=lambda: float(os.getenv("MASTERDB_TIMEOUT_SECONDS", "3.0"))
+    )
     auth_enabled: bool = Field(
         default_factory=lambda: os.getenv("API_AUTH_ENABLED", "true").lower() in ("true", "1", "yes")
     )
     auth_strict_rs256: bool = Field(
         default_factory=lambda: os.getenv("AUTH_STRICT_RS256", "false").lower() in ("true", "1", "yes")
+    )
+    auth_jwt_public_key: str = Field(
+        default_factory=lambda: os.getenv("AUTH_JWT_PUBLIC_KEY", "").replace("\\n", "\n").strip()
+    )
+    auth_jwt_public_key_path: str = Field(
+        default_factory=lambda: os.getenv("AUTH_JWT_PUBLIC_KEY_PATH", "").strip()
+    )
+    auth_jwt_secret: str = Field(
+        default_factory=lambda: (os.getenv("AUTH_JWT_SECRET") or os.getenv("JWT_SECRET") or "").strip()
+    )
+    auth_jwt_issuers: str = Field(
+        default_factory=lambda: os.getenv(
+            "AUTH_ISSUER",
+            "tantra-sarathi,masterdb,masterdb-production,masterdb-local",
+        ).strip()
+    )
+    auth_jwt_audiences: str = Field(
+        default_factory=lambda: os.getenv(
+            "AUTH_JWT_AUDIENCE",
+            "masterdb,tantra-bridge,masterdb-production,cmo-agent",
+        ).strip()
+    )
+    cmo_execution_enabled: bool = Field(
+        default_factory=lambda: os.getenv("CMO_EXECUTION_ENABLED", "false").lower() in ("true", "1", "yes")
+    )
+    cmo_execution_approved_contract_id: str = Field(
+        default_factory=lambda: os.getenv("CMO_EXECUTION_APPROVED_CONTRACT_ID", "").strip()
+    )
+    artha_url: str = Field(default_factory=lambda: os.getenv("ARTHA_URL", "").strip().rstrip("/"))
+    artha_api_token: str = Field(default_factory=lambda: os.getenv("ARTHA_API_TOKEN", "").strip())
+    artha_timeout_seconds: float = Field(
+        default_factory=lambda: float(os.getenv("ARTHA_TIMEOUT_SECONDS", "3.0"))
+    )
+    artha_read_only: bool = Field(
+        default_factory=lambda: os.getenv("ARTHA_READ_ONLY", "true").lower() in ("true", "1", "yes")
+    )
+    artha_write_contract_approved: bool = Field(
+        default_factory=lambda: os.getenv("ARTHA_WRITE_CONTRACT_APPROVED", "false").lower() in ("true", "1", "yes")
+    )
+    artha_approved_write_contracts: str = Field(
+        default_factory=lambda: os.getenv("ARTHA_APPROVED_WRITE_CONTRACTS", "").strip()
     )
     base_dir: Path = REPO_ROOT
 
