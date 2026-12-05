@@ -40,7 +40,7 @@ In [navigation.js](file:///c:/Pratik_Bhuwad/CMO_Agent/evidence-grounded-rag-main
 | **S-12** | **Performance & Board Reports** | `Content & Governance` | Campaign outcomes (`cmo.campaign_outcome.v2`), A/B learnings, causal caveats, board exports. | Phase 2 |
 | **S-13** | **Guided Proposal Intake (FTU Flow)** | `Growth, GTM & Campaigns` | Plain-language goal selection & campaign proposal submission (`POST /api/v1/proposals/evaluate`) with Back/Cancel. | **Phase 1 (Core)** |
 | **S-14** | **Evidence, Unknowns & Citation Drawer** | Global Modal / Drawer | Inspect `observed_facts`, `retrieved_evidence` (`doc_id`, `chunk_id`, `char_offset`), `unknowns`, `INSUFFICIENT_EVIDENCE`, and `trace_id`. | **Phase 1 (Core)** |
-| **S-15** | **5-Gate Human Approval & Audit Queue** | `Content & Governance` / Modal | Review pending decisions across all 5 gates; enforce named reviewer + notes (`POST /api/v1/proposals/{id}/approve` or `/governance/decide`); reject `409` replays. | **Phase 1 (Core)** |
+| **S-15** | **5-Gate Human Approval & Audit Queue** | `Content & Governance` / Modal | Review pending decisions across all 5 gates; enforce named reviewer + notes (`POST /api/v1/proposals/{id}/approve` or `/api/v1/governance/decisions/{decision_id}/sign-off`); reject `409` replays. | **Phase 1 (Core)** |
 | **S-16** | **User Control & AI Pause Drawer** | Global Drawer / Topbar | Pause AI recommendations (showing raw policy facts only), mute alerts, inspect active permissions, revoke session. | **Phase 1 (Core)** |
 
 ---

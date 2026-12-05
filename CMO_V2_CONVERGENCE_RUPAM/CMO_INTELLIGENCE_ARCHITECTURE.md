@@ -194,3 +194,43 @@ Per `CMO_V2_EOD_CONVERGENCE/00_EXECUTIVE_SUMMARY.md` and `CMO_V2_CONVERGENCE_PO/
 - **Section 8:** `evaluation/questions.jsonl`, `evaluation/README.md`, `scripts/evaluate_cmo_marketing_reproducible.py`, `evaluation/results/cmo_marketing_reproducible_benchmark.json`, `CMO_V2_CONVERGENCE_RUPAM/CMO_RETRIEVAL_EVALUATION/query_set.csv`
 - **Section 9:** `CMO_V2_CONVERGENCE_RUPAM/CMO_GAPS_AND_RISKS_REGISTER.md`, `src/evidence_rag/embeddings.py`, `src/evidence_rag/api/app.py`, `.github/workflows/cicd.yml`
 - **Section 10 & 11:** `CMO_V2_CONVERGENCE_PO/CMO_PRIORITISED_BACKLOG.csv`, `CMO_V2_EOD_CONVERGENCE/07_BIQOS_CXO_INTEGRATION/INTEGRATION_MATRIX.md`, `CMO_V2_EOD_CONVERGENCE/00_EXECUTIVE_SUMMARY.md`
+
+## Update 5 Dec 2026: UI surface mapping and corrections
+
+### Operating loop to UI screens (PROPOSED)
+
+Screen IDs come from `CMO_SCREEN_AND_USER_JOURNEY_SPEC.md`. This maps intended surfaces and does not show that a screen is connected to the runtime.
+
+| Loop step | Screens | Phase |
+|---|---|---|
+| SENSE | S-01, S-03; S-10 (no customer corpus yet) | S-01, S-03: Phase 1; S-10: Phase 2 |
+| DIAGNOSE | S-03, S-14, S-04 | S-03, S-14: Phase 1; S-04: Phase 2 |
+| SET DIRECTION | S-02 | Phase 2 |
+| PLAN | S-13, S-07, S-05 | S-13, S-07: Phase 1; S-05: Phase 2 |
+| COORDINATE | S-09, S-07, S-11 | S-07: Phase 1; S-09, S-11: Phase 2 |
+| GOVERN | S-15 | Phase 1 |
+| EXECUTE (AUTHORISED) | None; execution is BLOCKED | Not applicable |
+| MEASURE | S-12, S-06 | Phase 2 |
+| LEARN | S-12, S-14 | S-14: Phase 1; S-12: Phase 2 |
+| REFORECAST | S-08 | Phase 2 |
+
+S-16 (user control and AI pause) applies across all steps.
+
+### Corrections to earlier sections
+
+- The current contract is `cmo.intelligence_output.v1.1.1` (PROPOSED), replacing `v1.1.0` in section 4.
+- Citation `quote` and `char_offset`: fix present in code (GAP-18). The v1.1.1 sample check matched 2 quotes.
+- Abstention `confidence`: the v1.1.1 abstention sample has `confidence: null`.
+- My 14-query retrieval run is recorded in `CMO_RETRIEVAL_EVALUATION/CMO_RETRIEVAL_EVALUATION.md`.
+
+## AegisCore comparison (reviewed 5 Dec 2026)
+
+Source: `rupam_handover/04_cmo_rag_comparison.md` (my report dated 14 Nov 2026, commit `0de4b52`).
+
+- AegisCore is the Task 1 reference specification (`DOC-001` to `DOC-020`, `docs/architecture_overview.md`), not a second running system.
+- That report concluded that Evidence-Grounded RAG implements AegisCore, and recommended reuse: no rebuild and no parallel retrieval store.
+- Reuse as-is: cleaning, chunking, citation validation, conflict detection, confidence scoring, workflow state machine, marketing policy corpus.
+- Adapt: FastAPI transport, MASTERDB storage adapter, TANTRA/VAJRA authentication.
+- Since then: a FastAPI layer exists in code. Production MASTERDB and TANTRA authentication are BLOCKED.
+- Historical figures in that report (132 tests, latency, retrieval success) were not re-verified.
+- Its mention of ad platform dispatch does not change the current rule: execution only through Workflow Executor.

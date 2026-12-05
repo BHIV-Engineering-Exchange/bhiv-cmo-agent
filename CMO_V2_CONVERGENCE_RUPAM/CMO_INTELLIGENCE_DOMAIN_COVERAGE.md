@@ -17,3 +17,22 @@ Audit of the 10 CMO intelligence domains against `data/manifest.json` (`DOC-001`
 | 9 | **Reputation** | None in `data/manifest.json` or `data/marketing_corpus/manifest.json` | No code, schema, or evaluation query found | `UNKNOWN` |
 | 10 | **Opportunity / Threat** | None in `data/manifest.json` or `data/marketing_corpus/manifest.json` | No RAG corpus or retrieval domain; `src/evidence_rag/api/cmo_store.py` returns 3 hardcoded `RiskItem` strings (`RSK-01`–`RSK-03`) | `SIMULATED` *(hardcoded risk strings only)* |
 
+
+## Coverage summary (5 Dec 2026, replaces the combined labels above)
+
+Status describes what exists today. Evidence for each domain is in the table above. Owners are proposed and not yet confirmed.
+
+| # | Domain | Coverage | Status | Owner (proposed) | Note |
+|---|---|---|---|---|---|
+| 1 | Market | reusable as-is | `VERIFIED NON-PRODUCTION` | Rupam | Policy and campaign docs; dashboard data is mock |
+| 2 | Customer | gap | `SIMULATED` | Pratik | No corpus documents |
+| 3 | Competitor | gap | `SIMULATED` | Pratik | No corpus documents |
+| 4 | Brand | gap | `VERIFIED NON-PRODUCTION` | Pratik | Only brand safety and compliance is covered |
+| 5 | Product | gap | `SIMULATED` | Pratik | No corpus documents |
+| 6 | GTM | gap | `SIMULATED` | Pratik | No corpus documents |
+| 7 | Growth / Demand | reusable as-is | `VERIFIED NON-PRODUCTION` | Rupam | Policy docs; dashboard KPIs are mock |
+| 8 | Channel | reusable as-is | `VERIFIED NON-PRODUCTION` | Rupam | Covered by corpus and benchmark |
+| 9 | Reputation | gap | `UNKNOWN` | Pratik | No code, schema or query found |
+| 10 | Opportunity / Threat | gap | `SIMULATED` | Pratik | Hardcoded risk strings only |
+
+Update 5 Dec 2026: Pratik (PO) accepted the proposed domain owners for Phase 1.
