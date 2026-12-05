@@ -116,3 +116,10 @@ To repeat the retrieval run: clone the branch into a separate folder, create a P
 3. Close GAP-22 and confirm domain owners with Pratik.
 
 Addendum, 5 Dec 2026: `2dadbb4` added the UI surface mapping and corrections to the architecture file. The AegisCore summary was added after it.
+
+Addendum 2, 5 Dec 2026 (replaces the related open points above):
+
+- PO accepted the domain owners for Phase 1.
+- PO confirmed my intelligence validation scope: v1.1.1 schema compliance and the 14-query evaluation against POD-12.
+- GAP-21 verified fixed at `4eef9ca`.
+- Still open: GAP-17 and GAP-22.

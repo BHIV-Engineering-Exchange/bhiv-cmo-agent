@@ -36,3 +36,4 @@ All gaps and risks below are derived strictly from read-only inspection of `bhiv
 - **GAP-09:** fix present in code. `cicd.yml` has a `test` job that runs `pytest`. A CI run was not checked.
 - **GAP-15:** fix present in code. `/query` builds `freshness` using `workflow.check_corpus_freshness()`.
 - **GAP-18:** fix present in code. `evidence.py` populates `quote` and `char_offset`.
+- **GAP-21:** verified fixed at `4eef9ca` by text search; the PO documents use the `sign-off` route.

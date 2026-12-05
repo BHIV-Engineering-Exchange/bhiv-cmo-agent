@@ -34,3 +34,5 @@ Status describes what exists today. Evidence for each domain is in the table abo
 | 8 | Channel | reusable as-is | `VERIFIED NON-PRODUCTION` | Rupam | Covered by corpus and benchmark |
 | 9 | Reputation | gap | `UNKNOWN` | Pratik | No code, schema or query found |
 | 10 | Opportunity / Threat | gap | `SIMULATED` | Pratik | Hardcoded risk strings only |
+
+Update 5 Dec 2026: Pratik (PO) accepted the proposed domain owners for Phase 1.
