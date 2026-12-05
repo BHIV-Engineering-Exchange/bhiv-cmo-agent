@@ -89,7 +89,7 @@ Full list: `CMO_GAPS_AND_RISKS_REGISTER.md`.
 - GAP-22 (UNKNOWN): Rhugved's run folder lists only the old `evidence-grounded-rag` remote; working tree state during his runs is not stated.
 - Security and persistence items from the audit, not rechecked today: GAP-02, 03, 04, 11.
 - Domain coverage: Customer, Competitor, Product, GTM, Reputation and Opportunity/Threat have no corpus documents. Brand is covered only for safety and compliance.
-- AegisCore comparison required by the assignment: UNKNOWN, not covered in my deliverables.
+- AegisCore comparison: summarised in the architecture file from my 14 Nov 2026 report; its figures were not re-verified.
 - The scope of my "intelligence validation" in the end-to-end flow is not agreed. What is reported here covers schema conformance, listed invariants and the 14-query retrieval run.
 
 ## 7. Dependencies and owners
@@ -112,5 +112,7 @@ To repeat the retrieval run: clone the branch into a separate folder, create a P
 ## 9. Next three tasks (proposed)
 
 1. Run the 12 additional abstention and isolation queries, once the script accepts an external query file.
-2. Complete the AegisCore comparison.
+2. Agree the scope of intelligence validation for the end-to-end flow with Pratik.
 3. Close GAP-22 and confirm domain owners with Pratik.
+
+Addendum, 5 Dec 2026: `2dadbb4` added the UI surface mapping and corrections to the architecture file. The AegisCore summary was added after it.

@@ -222,3 +222,15 @@ S-16 (user control and AI pause) applies across all steps.
 - Citation `quote` and `char_offset`: fix present in code (GAP-18). The v1.1.1 sample check matched 2 quotes.
 - Abstention `confidence`: the v1.1.1 abstention sample has `confidence: null`.
 - My 14-query retrieval run is recorded in `CMO_RETRIEVAL_EVALUATION/CMO_RETRIEVAL_EVALUATION.md`.
+
+## AegisCore comparison (reviewed 5 Dec 2026)
+
+Source: `rupam_handover/04_cmo_rag_comparison.md` (my report dated 14 Nov 2026, commit `0de4b52`).
+
+- AegisCore is the Task 1 reference specification (`DOC-001` to `DOC-020`, `docs/architecture_overview.md`), not a second running system.
+- That report concluded that Evidence-Grounded RAG implements AegisCore, and recommended reuse: no rebuild and no parallel retrieval store.
+- Reuse as-is: cleaning, chunking, citation validation, conflict detection, confidence scoring, workflow state machine, marketing policy corpus.
+- Adapt: FastAPI transport, MASTERDB storage adapter, TANTRA/VAJRA authentication.
+- Since then: a FastAPI layer exists in code. Production MASTERDB and TANTRA authentication are BLOCKED.
+- Historical figures in that report (132 tests, latency, retrieval success) were not re-verified.
+- Its mention of ad platform dispatch does not change the current rule: execution only through Workflow Executor.
