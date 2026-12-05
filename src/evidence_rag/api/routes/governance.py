@@ -7,7 +7,7 @@ Endpoints:
 - GET /governance/risks (or /api/v1/governance/risks)
 """
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from evidence_rag.api.cmo_schemas import (
     AIRecommendationsResponse,
@@ -28,15 +28,18 @@ router = APIRouter(tags=["Governance & Decision Queue"])
 @router.get("/governance/recommendations", response_model=AIRecommendationsResponse)
 @router.get("/recommendations", response_model=AIRecommendationsResponse, include_in_schema=False)
 def get_ai_recommendations(
+    response: Response,
     store: CMOStore = Depends(get_cmo_store),
     token: str = Depends(verify_tantra_token),
 ) -> AIRecommendationsResponse:
-    """Return prioritized AI recommendations with impact projections and confidence scores."""
+    """Return prioritized AI recommendations with impact projections and confidence scores (SIMULATED)."""
+    response.headers["X-CMO-Data-Status"] = "SIMULATED"
     return store.get_recommendations()
 
 
 @router.get("/governance/decision-queue", response_model=DecisionQueueResponse)
 def get_decision_queue(
+    response: Response,
     status_filter: Optional[str] = Query(default=None, alias="status", description="Filter by status (AWAITING_APPROVAL, APPROVED, REJECTED)"),
     store: CMOStore = Depends(get_cmo_store),
     token: str = Depends(verify_tantra_token),
@@ -49,6 +52,7 @@ def get_decision_queue(
     4. VENDOR_CONTRACT_GATE
     5. EXECUTION_GATE
     """
+    response.headers["X-CMO-Data-Status"] = "SIMULATED"
     return store.get_decision_queue(status_filter=status_filter)
 
 
@@ -91,9 +95,11 @@ def sign_off_gate_decision(
 
 @router.get("/governance/risks", response_model=List[RiskItem])
 def get_risks_watchlist(
+    response: Response,
     store: CMOStore = Depends(get_cmo_store),
     token: str = Depends(verify_tantra_token),
 ) -> List[RiskItem]:
-    """Return executive risks and watchlist monitoring items."""
+    """Return executive risks and watchlist monitoring items (SIMULATED fixture data)."""
+    response.headers["X-CMO-Data-Status"] = "SIMULATED"
     forecast_and_risks = store.get_forecast_and_risks()
     return forecast_and_risks.risks

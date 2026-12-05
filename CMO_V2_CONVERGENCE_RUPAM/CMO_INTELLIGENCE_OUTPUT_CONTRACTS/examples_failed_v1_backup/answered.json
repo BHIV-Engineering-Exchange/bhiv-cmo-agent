@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0.0",
+  "trace_id": "TRC-QRY-20261202-A1B2C3D4",
+  "status": "ANSWERED",
+  "evidence_ids": ["DOC-022:DOC-022-C004"],
+  "observed_facts": [
+    {
+      "statement": "The maximum allowable budget for any single marketing campaign is $50,000.",
+      "evidence_id": "DOC-022:DOC-022-C004"
+    }
+  ],
+  "retrieved_evidence": [
+    {
+      "evidence_id": "DOC-022:DOC-022-C004",
+      "document_id": "DOC-022",
+      "chunk_id": "DOC-022-C004",
+      "score": 0.78,
+      "text_excerpt": "Per-campaign budget ceiling of $50,000."
+    }
+  ],
+  "provenance": [
+    {
+      "document_id": "DOC-022",
+      "source_type": "budget_policy",
+      "version": "UNKNOWN",
+      "updated_at": "2026-03-01T11:30:00Z"
+    }
+  ],
+  "freshness": {
+    "status": "EXEMPT_STATIC_BENCHMARK",
+    "requires_human_review": false
+  },
+  "confidence": 0.78,
+  "inference": [],
+  "assumptions": [],
+  "unknowns": [],
+  "risks": [],
+  "recommendation": null,
+  "limitations": [],
+  "error": null
+}
+

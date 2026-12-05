@@ -3,14 +3,17 @@ from typing import Optional
 from fastapi import Header, HTTPException, status
 
 from evidence_rag.workflow import DecisionWorkflow
+from evidence_rag.api.artha_client import ArthaClient
 from evidence_rag.api.masterdb_client import MasterDBPersistenceAdapter
 from evidence_rag.api.config import api_settings
+from evidence_rag.api.security import JWTAuthError, TantraIdentity, verify_bearer_token
 from evidence_rag.logging_config import setup_logger
 
 logger = setup_logger("evidence_rag.api.dependencies")
 
 _workflow_instance: Optional[DecisionWorkflow] = None
 _persistence_adapter: Optional[MasterDBPersistenceAdapter] = None
+_artha_client: Optional[ArthaClient] = None
 
 
 def get_persistence_adapter() -> MasterDBPersistenceAdapter:
@@ -19,6 +22,14 @@ def get_persistence_adapter() -> MasterDBPersistenceAdapter:
     if _persistence_adapter is None:
         _persistence_adapter = MasterDBPersistenceAdapter()
     return _persistence_adapter
+
+
+def get_artha_client() -> ArthaClient:
+    """Return singleton read-only-by-default ArthaClient."""
+    global _artha_client
+    if _artha_client is None:
+        _artha_client = ArthaClient()
+    return _artha_client
 
 
 def get_workflow() -> DecisionWorkflow:
@@ -33,21 +44,23 @@ def get_workflow() -> DecisionWorkflow:
     return _workflow_instance
 
 
-def verify_tantra_token(authorization: Optional[str] = Header(None)) -> str:
-    """Enforce TANTRA Bearer token authentication on protected endpoints.
-
-    In test and development environments, standard test tokens (such as
-    'mock-rs256-test-token', 'CMO_AGENT', or non-empty bearer tokens) are accepted.
-    In strict production posture, RS256 token verification is enforced.
-    """
+def resolve_tantra_identity(authorization: Optional[str] = Header(None)) -> TantraIdentity:
+    """Resolve and cryptographically validate a TANTRA/MASTERDB Bearer identity."""
     if not api_settings.auth_enabled:
-        return "AUTH_DISABLED"
+        return TantraIdentity(
+            actor="auth-disabled",
+            roles=["viewer"],
+            auth_method="AUTH_DISABLED",
+            issuer=None,
+            is_tantra_verified=False,
+            raw_token="AUTH_DISABLED",
+        )
 
     if not authorization or not authorization.strip():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing Authorization header. An authoritative Bearer token is required.",
-            headers={"WWW-Authenticate": "Bearer"}
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     parts = authorization.strip().split()
@@ -55,23 +68,20 @@ def verify_tantra_token(authorization: Optional[str] = Header(None)) -> str:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Malformed Authorization header. Format must be 'Bearer <token>'.",
-            headers={"WWW-Authenticate": "Bearer"}
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     token = parts[1].strip()
-    if not token:
+    try:
+        return verify_bearer_token(token)
+    except JWTAuthError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Bearer token cannot be empty.",
-            headers={"WWW-Authenticate": "Bearer"}
-        )
+            detail=str(exc),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
 
-    # In strict production mode, reject placeholder mock tokens
-    if api_settings.auth_strict_rs256 and token in ("mock-rs256-test-token", "test-token"):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Mock tokens are rejected under strict RS256 production governance.",
-            headers={"WWW-Authenticate": "Bearer"}
-        )
 
-    return token
+def verify_tantra_token(authorization: Optional[str] = Header(None)) -> str:
+    """Enforce TANTRA Bearer token authentication on protected endpoints and return raw token."""
+    return resolve_tantra_identity(authorization=authorization).raw_token

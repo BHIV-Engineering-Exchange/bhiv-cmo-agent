@@ -58,11 +58,19 @@ class RetrievedChunk(BaseModel):
     raw_similarity: float = Field(..., description="Raw cosine similarity score")
 
 
+class CharOffset(BaseModel):
+    """Exact character span offset for a cited quote relative to chunk or document text."""
+    start: int = Field(..., ge=0)
+    end: int = Field(..., ge=1)
+    basis: str = Field(default="chunk", pattern="^(chunk|document)$")
+
+
 class Citation(BaseModel):
     """A claim-level attribution reference in the generated answer."""
     document_id: str
     chunk_id: str
     quote: Optional[str] = None
+    char_offset: Optional[CharOffset] = None
     is_valid: bool = True
     validation_reason: Optional[str] = None
 
