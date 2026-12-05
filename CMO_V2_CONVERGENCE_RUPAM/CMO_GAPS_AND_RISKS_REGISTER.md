@@ -29,3 +29,10 @@ All gaps and risks below are derived strictly from read-only inspection of `bhiv
 | **GAP-20** | Deployment Config | `bhiv-cmo-agent-k8s/` (8 Kubernetes files added in commit `9ddbfef`, "Update documentation [skip ci]") exist as configuration only. They are `PROPOSED`, not proof of a deployment; no deployment evidence was seen (`UNKNOWN`). | Low | to be confirmed | `PROPOSED` |
 | **GAP-21** | Documentation / Route Mismatch | `CMO_V2_CONVERGENCE_PO/CMO_WORKFLOW_AND_STATE_CONTRACTS.md` (line 61) references `/api/v1/governance/decide`, whereas `src/evidence_rag/api/routes/governance.py` (line 55) implements `/governance/decisions/{decision_id}/sign-off`. | Low | Pratik | `VERIFIED NON-PRODUCTION` |
 | **GAP-22** | Evidence Traceability | Rhugved reports the 14-query benchmark and `219 passed` (`evidence_packet/phase1_pytest_raw_output.txt`) at `6136be3`, from a folder whose only listed remote is `Rupam072006/evidence-grounded-rag`, not the official repo. He describes `c71fbe4` as unpushed, although it is on the official branch. Working tree state during the runs is not stated. Not reproduced by Rupam. | Medium | Rhugved | `UNKNOWN` |
+
+## Updates on 5 Dec 2026 (code inspection at `188cf8c`; no tests or CI run by Rupam)
+
+- **GAP-01:** fix present in code. `KnowledgeQueryResponse` includes `status`, `limitations` and `freshness`, and `query.py` populates them.
+- **GAP-09:** fix present in code. `cicd.yml` has a `test` job that runs `pytest`. A CI run was not checked.
+- **GAP-15:** fix present in code. `/query` builds `freshness` using `workflow.check_corpus_freshness()`.
+- **GAP-18:** fix present in code. `evidence.py` populates `quote` and `char_offset`.
