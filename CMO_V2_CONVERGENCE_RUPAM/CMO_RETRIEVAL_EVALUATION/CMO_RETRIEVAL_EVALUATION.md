@@ -116,3 +116,21 @@ Run **the existing command** targeting `scripts/evaluate_cmo_marketing_reproduci
 - `data/marketing_corpus/manifest.json`
 - `src/evidence_rag/freshness.py`
 - `Rhugved's message of 2026-12-04`
+
+## Rupam run, 5 Dec 2026 (VERIFIED NON-PRODUCTION)
+
+- Environment: separate local clone at `5b2bb14`, Python 3.11, Windows. Exit code 0.
+- Script: `scripts/evaluate_cmo_marketing_reproducible.py` (`configs/marketing_workflow.yaml`; isolation check uses `configs/default.yaml`).
+- Corpus fingerprint: `df043f7b04f03920`. 14 queries, 11 retrieval-applicable.
+- Recall@4 1.0 (threshold >= 0.90: pass). Precision@4 0.5455 (reported). MRR 0.9394.
+- Citation validity 1.0 (threshold 100%: pass). Status accuracy 1.0 (14/14).
+- Abstention: 3/3 (MKT-R10, R13, R14), threshold 100%: pass.
+- Domain isolation: no leak seen in either direction on the queries tested.
+- Aggregate scores match those reported by Rhugved.
+- Evidence: `eval_run_rupam_2026-12-05.txt`, `eval_results_rupam_2026-12-05.json`.
+
+### Limitations
+
+- Small set. The 12 proposed abstention and isolation queries were not run (GAP-17).
+- Python-to-marketing isolation rests on one query, and the check omits the `DOC-026` prefix.
+- Marketing-to-Python isolation passes on a marketing-only index, so it is not a strong test.
