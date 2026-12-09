@@ -31,7 +31,7 @@ class KnowledgeQueryRequest(BaseModel):
 class KnowledgeQueryResponse(BaseModel):
     """Evidence-grounded response aligned with cmo.intelligence_output.v1.1 and Path B legacy fields."""
     # Canonical cmo.intelligence_output.v1.1 fields
-    schema_version: str = Field(default="v1.1.0")
+    schema_version: str = Field(default="v1.1.1")
     trace_id: str
     status: str = Field(default="ANSWERED")
     evidence_ids: Dict[str, List[str]] = Field(

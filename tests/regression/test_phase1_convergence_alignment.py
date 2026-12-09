@@ -110,7 +110,7 @@ def test_cmo_p1_13_query_answered_v1_1_fields_and_freshness(convergence_client, 
     assert resp.status_code == 200
     data = resp.json()
 
-    assert data["schema_version"] == "v1.1.0"
+    assert data["schema_version"] == "v1.1.1"
     assert re.match(r"^TRC-(QRY-)?[0-9]{8}-[A-F0-9]{8}$", data["trace_id"])
     assert data["status"] == "ANSWERED"
     assert isinstance(data["confidence"], float) and 0.0 <= data["confidence"] <= 1.0
@@ -156,7 +156,7 @@ def test_cmo_p1_13_query_abstention_returns_null_confidence_and_empty_evidence(c
         assert resp.status_code == 200
         data = resp.json()
 
-        assert data["schema_version"] == "v1.1.0"
+        assert data["schema_version"] == "v1.1.1"
         assert data["status"] == "INSUFFICIENT_EVIDENCE"
         assert data["confidence"] is None
         assert data["evidence_ids"] == {"document_ids": [], "chunk_ids": []}

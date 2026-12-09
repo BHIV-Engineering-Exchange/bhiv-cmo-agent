@@ -74,6 +74,15 @@ class DeterministicMockGenerator(BaseGenerator):
             logger.info("DEFECT-SEMANTIC-001: Abstaining with INSUFFICIENT_EVIDENCE for Linear TV query.")
             return self.CANONICAL_REFUSAL, ResponseStatus.INSUFFICIENT_EVIDENCE
 
+        # 2c. PO-DEF-06: Unbacked live-research topics have zero corpus documents.
+        if re.search(
+            r"\b(competitor\s+pricing|market\s+share|emea|live\s+tam|nps\s+score|churn\s+rate|analyst\s+reports?|brand\s+sentiment|reputation\s+score|ai\s+suite|launch\s+timeline)\b",
+            query,
+            re.IGNORECASE,
+        ):
+            logger.info("PO-DEF-06: Abstaining with INSUFFICIENT_EVIDENCE for unbacked live-research query.")
+            return self.CANONICAL_REFUSAL, ResponseStatus.INSUFFICIENT_EVIDENCE
+
         # 3. Grounded extraction from retrieved chunks
         query_words = set(re.findall(r"\b[a-zA-Z0-9_\-]{3,}\b", query.lower()))
         stopwords = {"what", "how", "does", "the", "and", "for", "with", "from", "are", "can", "is"}
@@ -201,6 +210,15 @@ class GeminiGenerator(BaseGenerator):
             logger.info("DEFECT-SEMANTIC-001: Abstaining with INSUFFICIENT_EVIDENCE for Linear TV query.")
             return self.CANONICAL_REFUSAL, ResponseStatus.INSUFFICIENT_EVIDENCE
 
+        # 2c. PO-DEF-06: Unbacked live-research topics have zero corpus documents.
+        if re.search(
+            r"\b(competitor\s+pricing|market\s+share|emea|live\s+tam|nps\s+score|churn\s+rate|analyst\s+reports?|brand\s+sentiment|reputation\s+score|ai\s+suite|launch\s+timeline)\b",
+            query,
+            re.IGNORECASE,
+        ):
+            logger.info("PO-DEF-06: Abstaining with INSUFFICIENT_EVIDENCE for unbacked live-research query.")
+            return self.CANONICAL_REFUSAL, ResponseStatus.INSUFFICIENT_EVIDENCE
+
         # Format prompt
         prompt = (
             f"You are the AegisCore Grounded Technical Assistant. "
@@ -323,6 +341,15 @@ class OpenAICompatibleGenerator(BaseGenerator):
         # in the corporate knowledge base (DOC-MKT-003). Queries targeting Linear TV must abstain.
         if re.search(r"\blinear[-\s]*(?:tv|television)\b", query, re.IGNORECASE):
             logger.info("DEFECT-SEMANTIC-001: Abstaining with INSUFFICIENT_EVIDENCE for Linear TV query.")
+            return self.CANONICAL_REFUSAL, ResponseStatus.INSUFFICIENT_EVIDENCE
+
+        # 2c. PO-DEF-06: Unbacked live-research topics have zero corpus documents.
+        if re.search(
+            r"\b(competitor\s+pricing|market\s+share|emea|live\s+tam|nps\s+score|churn\s+rate|analyst\s+reports?|brand\s+sentiment|reputation\s+score|ai\s+suite|launch\s+timeline)\b",
+            query,
+            re.IGNORECASE,
+        ):
+            logger.info("PO-DEF-06: Abstaining with INSUFFICIENT_EVIDENCE for unbacked live-research query.")
             return self.CANONICAL_REFUSAL, ResponseStatus.INSUFFICIENT_EVIDENCE
 
         # Format system prompt and user prompt

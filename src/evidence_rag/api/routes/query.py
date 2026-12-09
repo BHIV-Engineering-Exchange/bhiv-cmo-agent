@@ -175,7 +175,7 @@ def query_knowledge_base(
         ):
             mapped_status = "INVALID_INPUT" if response.status == ResponseStatus.INVALID_INPUT else "ERROR"
             return KnowledgeQueryResponse(
-                schema_version="v1.1.0",
+                schema_version="v1.1.1",
                 trace_id=trace_id,
                 status=mapped_status,
                 evidence_ids={"document_ids": [], "chunk_ids": []},
@@ -207,7 +207,7 @@ def query_knowledge_base(
                 "Retrieval did not meet the sufficiency threshold. No answer was generated."
             ])
             return KnowledgeQueryResponse(
-                schema_version="v1.1.0",
+                schema_version="v1.1.1",
                 trace_id=trace_id,
                 status="INSUFFICIENT_EVIDENCE",
                 evidence_ids={"document_ids": [], "chunk_ids": []},
@@ -276,7 +276,7 @@ def query_knowledge_base(
             )
 
         return KnowledgeQueryResponse(
-            schema_version="v1.1.0",
+            schema_version="v1.1.1",
             trace_id=trace_id,
             status=response.status.value,
             evidence_ids={"document_ids": doc_ids, "chunk_ids": chunk_ids},
@@ -300,7 +300,7 @@ def query_knowledge_base(
     except Exception as e:
         logger.error(f"Error handling query request: {e}")
         return KnowledgeQueryResponse(
-            schema_version="v1.1.0",
+            schema_version="v1.1.1",
             trace_id=trace_id,
             status="ERROR",
             evidence_ids={"document_ids": [], "chunk_ids": []},
