@@ -4,7 +4,7 @@
 |---|---|
 | **Document ID** | `CMO-EXEC-ACCEPT-01` |
 | **Target Decision Gate** | 19:00 IST, 9 December 2026 |
-| **Branch / Baseline** | `feat/cmo-v2-convergence-po` (`c88d919` / `db494a5`) |
+| **Branch / Baseline** | `feat/cmo-v2-convergence-po` (`09ace26`) |
 | **Owners** | Pratik Bhuwad (Product) \| Rupam Patne (Intelligence) \| Rhugved (Runtime / Integration — on leave 2–3 days) |
 | **Final Verdict** | **`NOT ACCEPTED`** |
 
@@ -19,7 +19,7 @@ Per Section 11 of the **3-Day Full Ecosystem Convergence Execution, Deployment &
 At the Day 3 gate, the verdict is **`NOT ACCEPTED`** because:
 - **Zero integrations are `VERIFIED LIVE`** (`CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/BIQOS_SYSTEM_INTEGRATION_MATRIX.csv` truthfully records all 13 systems as `BLOCKED`, `PROPOSED`, or `UNKNOWN`).
 - **No deployed release candidate exists** in a declared staging/production environment with live health checks, rollback proof, or Independent Tester reproduction.
-- **High-severity runtime/abstention defects remain open** (`PO-DEF-06` false-positive `ANSWERED` on zero-evidence queries; `PO-DEF-01` `/query` emitting `v1.1.0` without runtime schema validation; `PO-DEF-02` no live web search path).
+- **High-severity runtime/live-search blockers remain open** (`PO-DEF-02` no live web search path; `/query` runtime JSON Schema validation still pending `POD-06`, though `PO-DEF-01` `v1.1.1` emission and `PO-DEF-06` abstention guard were fixed locally on `09ace26`).
 - **Runtime/Integration owner (Rhugved) is on leave for 2–3 days**, blocking all runtime fixes and deployment unless reassigned by leadership.
 
 ---
@@ -31,7 +31,7 @@ Despite the external and runtime blockers, the **local vertical slice and intell
 | Area | Verified Evidence | Status |
 |---|---|---|
 | **Full Pytest Suite (Rupam, `42ba949`)** | `228/229 passed` (`229/229 passed` with `NO_PROXY=127.0.0.1,localhost`) in Python 3.11.9 + `numpy==1.26.4` | `VERIFIED NON-PRODUCTION` |
-| **Journey & Integration Suites (Pratik, `31c06c2`)** | `55/55 passed in 6.60s` across Command Center, LinkedIn Acceptance, Day 3 Scenarios, API Endpoints, ARTHA, and MASTERDB E2E | `VERIFIED NON-PRODUCTION` |
+| **Journey & Integration Suites (Pratik, `09ace26`)** | `62/62 passed in 6.46s` (`test_phase1_convergence_alignment.py` + Command Center, LinkedIn Acceptance, Day 3 Scenarios, API Endpoints, ARTHA, MASTERDB E2E) | `VERIFIED NON-PRODUCTION` |
 | **Canonical Contract (`cmo.intelligence_output.v1.1.1`)** | Frozen in `CMO_CONTRACT_FREEZE_DECISION.md`; `3/3` examples & `3/3` `/query` samples pass schema validation (`validation_output_v1_1_1.txt`, `validation_output_phase4_v1_1_1.txt`) | `PROPOSED` (MDU `BLOCKED`) |
 | **Governance Hard-Stops & Replay Protection** | Journey C verified `AWAITING_APPROVAL` (`approval: null`), `422` placeholder rejection, valid named approval, and `409 Conflict` replay protection | `VERIFIED NON-PRODUCTION` |
 | **Simulation Honesty (`POD-03`)** | `/api/v1/dashboard/budget-summary` explicitly returns `simulated=True` + `simulation_notice` | `VERIFIED NON-PRODUCTION` |
@@ -59,8 +59,8 @@ Despite the external and runtime blockers, the **local vertical slice and intell
 
 ## 4. Material Defects & Ownership Decisions
 
-1. **`PO-DEF-06` (High — Abstention Failure):** `/api/v1/query` returned `ANSWERED` instead of `INSUFFICIENT_EVIDENCE` on `5/8` gap-domain queries (Rupam, `0.2745–0.3035`) and Journey A2 (Pratik, `0.3162`, `TRC-QRY-20261209-279A3852`). Root cause: `evidence_sufficiency_floor: 0.18` + `28%` term coverage in `src/evidence_rag/retrieval.py:181-203` and `DEFECT-SEMANTIC-001` missing from `ask_policy_question()`.
-2. **`PO-DEF-01` (High — Runtime Contract):** `/api/v1/query` still emits `schema_version="v1.1.0"` (`schemas.py:34`, `query.py:210,279,303`) and lacks runtime JSON Schema validation (`POD-06`).
+1. **`PO-DEF-06` (Abstention Guard — `FIXED` locally on `09ace26`):** `src/evidence_rag/generation.py` now abstains with `INSUFFICIENT_EVIDENCE` and `confidence: null` on unbacked live-research queries (verified on Journey A2 `TRC-QRY-20261209-B2838FF0`).
+2. **`PO-DEF-01` (Runtime Contract — `v1.1.1` emission `FIXED` on `09ace26`; runtime validation pending `POD-06`):** `schemas.py` and `query.py` now emit `"schema_version": "v1.1.1"`; full runtime JSON Schema validation remains pending.
 3. **`PO-DEF-02` (High — Live Research):** No live web search path exists in `src/evidence_rag/`; local corpus has zero docs for the 5 convergence research topics.
 4. **PO Decision on Rhugved's Absence:** All Rhugved-owned runtime/integration items (`POD-06`, `CMO-P1-14`, `GAP-22`, deployment, live search, `--queries`/`--output` flags) are kept **`BLOCKED`** until leadership assigns an interim runtime owner or Rhugved returns.
 5. **PO Confirmation of Platform Owners:** **Nupur (`MDU`)**, **Prakash (`VAJRA`)**, **Ashmit (`ARTHA` / `MANTRA` / `YANTRA`)**, and **Rudra (`Workflow Executor`)** confirmed.

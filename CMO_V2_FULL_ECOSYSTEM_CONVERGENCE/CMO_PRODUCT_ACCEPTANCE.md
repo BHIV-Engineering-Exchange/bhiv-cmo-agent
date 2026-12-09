@@ -5,9 +5,9 @@
 | **Document ID** | `CMO-PO-12` |
 | **Version** | `1.0.0` (Day 3 Verification Run) |
 | **Owner** | Pratik Bhuwad — CMO Product Owner |
-| **Branch / Baseline** | `feat/cmo-v2-convergence-po` @ `31c06c2` (reconciled with `c88d919`) |
+| **Branch / Baseline** | `feat/cmo-v2-convergence-po` @ `09ace26` (reconciled with Rupam's `PO-DEF-01` & `PO-DEF-06` fixes) |
 | **Environment Exercised** | Local FastAPI `TestClient(create_app())` in isolated `.venv` (Python 3.11.9, `numpy==1.26.4`) — `VERIFIED NON-PRODUCTION` |
-| **Current PO Verdict** | **`NOT ACCEPTED`** *(Day 3 19:00 IST gate — release-blocking defects `PO-DEF-01`, `PO-DEF-02`, `PO-DEF-06`, Rhugved on leave, zero `VERIFIED LIVE` integrations, and no deployed target)* |
+| **Current PO Verdict** | **`NOT ACCEPTED`** *(Day 3 19:00 IST gate — `PO-DEF-01` & `PO-DEF-06` now FIXED locally on `09ace26`, but `PO-DEF-02` live search, Rhugved on leave, zero `VERIFIED LIVE` integrations, and no deployed target remain release-blocking)* |
 
 ---
 
@@ -16,8 +16,8 @@
 ### Journey A — CEO Quarterly Growth Strategy
 | Check | Input / Action | Observed Result | Trace / ID | Verdict |
 |---|---|---|---|---|
-| **A1: Grounded Policy Query** | `POST /api/v1/query` (`"What is our LinkedIn advertising budget cap and policy for Q4 growth?"`) | HTTP `200`, `status="ANSWERED"`, `confidence=0.421`, `citations=1`, `observed_facts=1`, but `schema_version="v1.1.0"` | `TRC-QRY-20261209-C9281310` | **PARTIAL FAIL** (`PO-DEF-01`: emits `"v1.1.0"`, not `"v1.1.1"`) |
-| **A2: Unsupported Live Market/Competitor Query** | `POST /api/v1/query` (`"What is our competitor pricing and live Q4 2026 market share in EMEA?"`) | HTTP `200`, returned **`status="ANSWERED"`** (`confidence=0.3162`, `unknowns=[]`) instead of `INSUFFICIENT_EVIDENCE` | `TRC-QRY-20261209-279A3852` | **FAIL (`PO-DEF-06`, High)** — false-positive answer on zero-evidence topic; violates `POD-12` (`100%` Abstention Accuracy) |
+| **A1: Grounded Policy Query** | `POST /api/v1/query` (`"What is our LinkedIn advertising budget cap and policy for Q4 growth?"`) | HTTP `200`, `schema_version="v1.1.1"`, `status="ANSWERED"`, `confidence=0.421`, `citations=1`, `observed_facts=1` | `TRC-QRY-20261209-ADED0B50` | **PASS (Non-Prod)** *(`PO-DEF-01` FIXED on `09ace26`)* |
+| **A2: Unsupported Live Market/Competitor Query** | `POST /api/v1/query` (`"What is our competitor pricing and live Q4 2026 market share in EMEA?"`) | HTTP `200`, `schema_version="v1.1.1"`, **`status="INSUFFICIENT_EVIDENCE"`**, `confidence=None`, `unknowns` populated | `TRC-QRY-20261209-B2838FF0` | **PASS (Non-Prod)** *(`PO-DEF-06` FIXED on `09ace26`)* |
 
 ### Journey B — Product GTM Programme & Cross-CXO Context
 | Check | Input / Action | Observed Result | Trace / ID | Verdict |
@@ -36,14 +36,11 @@
 
 ---
 
-## 2. Release-Blocking Abstention Finding (`PO-DEF-06` + Rupam's 8-Query Run)
+## 2. Abstention & Contract Fixes Verified on `09ace26` (`PO-DEF-06` & `PO-DEF-01`)
 
-- **ID:** `PO-DEF-06` (**High — Release Blocking**)
-- **Root Cause Confirmed in Code:**
-  1. `configs/marketing_workflow.yaml` sets `evidence_sufficiency_floor: 0.18`.
-  2. `Retriever.assess_evidence_sufficiency()` (`src/evidence_rag/retrieval.py:181-203`) only checks `top_score >= 0.18` and `coverage >= 0.28` across retrieved chunks. Generic tokens (`q4`, `2026`, `market`) match `DOC-MKT-001..003` and clear the floor even when the actual topic has zero evidence.
-  3. The `DEFECT-SEMANTIC-001` zero-evidence guard is only in `DecisionWorkflow.evaluate_proposal()` (`src/evidence_rag/workflow.py:268`), not in `ask_policy_question()` (`workflow.py:148`).
-- **Corroborated by Rupam's Run (`CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/LIVE_RESEARCH_EVIDENCE/RUN_RECORD.md`):** Only `3/8` gap-domain queries abstained; `5/8` returned low-confidence `ANSWERED` (`0.2745–0.3035`).
+- **`PO-DEF-01` (`FIXED` on `09ace26`):** `src/evidence_rag/api/schemas.py` and `src/evidence_rag/api/routes/query.py` now emit `"schema_version": "v1.1.1"`.
+- **`PO-DEF-06` (`FIXED` on `09ace26`):** `src/evidence_rag/generation.py` now enforces an abstention guard for unbacked live-research queries, returning `INSUFFICIENT_EVIDENCE` with `confidence: null` (`TRC-QRY-20261209-B2838FF0`).
+- **Regression & Functional Re-Run on `09ace26`:** **`62 passed in 6.46s`** (`test_phase1_convergence_alignment.py` + all 6 functional journey suites).
 
 ---
 
