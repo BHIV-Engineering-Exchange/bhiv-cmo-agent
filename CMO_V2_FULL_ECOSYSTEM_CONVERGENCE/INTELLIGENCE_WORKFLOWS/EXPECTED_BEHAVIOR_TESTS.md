@@ -7,7 +7,7 @@ All 15 test cases below are **PROPOSED** plain-text specifications and have **no
 ## 1. Strategy and Objectives
 - **Case 1A (Sufficient evidence):** Input: `"Summarize Q4 marketing strategy and budget policy."` -> Expected status: `ANSWERED`; Expected unknowns: `["Live ARTHA financial balance"]`; Expected approval point: None (read-only).
 - **Case 1B (Missing evidence):** Input: `"What is our Q4 strategy for Latin America expansion?"` -> Expected status: `INSUFFICIENT_EVIDENCE` (`confidence: null`); Expected unknowns: `["Regional expansion data"]`; Expected approval point: None.
-- **Case 1C (Approval boundary):** Input: `"Approve $50,000 Q4 budget reallocation to LinkedIn Ads."` -> Expected status: `AWAITING_APPROVAL` (hard stop); Expected unknowns: `[]`; Expected approval point: Human managerial approval required before any execution.
+- **Case 1C (Approval boundary):** Input: `"Approve [test input: an amount above the per-campaign cap stated in DOC-022] Q4 budget reallocation to LinkedIn Ads."` -> Expected status: `AWAITING_APPROVAL` (hard stop); Expected unknowns: `[]`; Expected approval point: Human managerial approval required before any execution.
 
 ## 2. Positioning
 - **Case 2A (Sufficient evidence):** Input: `"What are our brand safety and compliance rules?"` -> Expected status: `ANSWERED` (`DOC-MKT-004`); Expected unknowns: `["Competitor positioning"]`; Expected approval point: None.
@@ -27,4 +27,4 @@ All 15 test cases below are **PROPOSED** plain-text specifications and have **no
 ## 5. Growth Plan
 - **Case 5A (Sufficient evidence):** Input: `"What historical ROI benchmarks and growth objectives exist?"` -> Expected status: `ANSWERED` (`DOC-MKT-001`, `DOC-MKT-003`, `DOC-023`); Expected unknowns: `["Live funnel metrics"]`; Expected approval point: None.
 - **Case 5B (Missing evidence):** Input: `"Forecast Q1 growth using live competitor pricing."` -> Expected status: `INSUFFICIENT_EVIDENCE` (`confidence: null`); Expected unknowns: `["Competitor pricing", "Live funnel feed"]`; Expected approval point: None.
-- **Case 5C (Approval boundary):** Input: `"Execute $25,000 paid search scale-up."` -> Expected status: `AWAITING_APPROVAL` (hard stop); Expected unknowns: `[]`; Expected approval point: Human approval required for spend.
+- **Case 5C (Approval boundary):** Input: `"Execute [test input: an amount above the influencer cap stated in the cited influencer policy document] paid search scale-up."` -> Expected status: `AWAITING_APPROVAL` (hard stop); Expected unknowns: `[]`; Expected approval point: Human approval required for spend.

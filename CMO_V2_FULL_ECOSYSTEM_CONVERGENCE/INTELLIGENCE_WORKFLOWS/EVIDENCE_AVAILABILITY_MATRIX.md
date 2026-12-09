@@ -8,14 +8,14 @@ Produced: 2026-12-09. Status: PROPOSED draft. Not run. Not deployed. Baseline: 9
 
 | CMO Domain | Corpus Documents | Rights / Access / Synthetic Notice (from Manifest) | Missing Evidence | Status |
 | --- | --- | --- | --- | --- |
-| **Market** | `DOC-MKT-001`, `DOC-MKT-003`, `DOC-021`, `DOC-022` | `UNKNOWN` (not specified in `data/manifest.json` or `data/marketing_corpus/manifest.json`) | Live market feed | `VERIFIED NON-PRODUCTION` |
+| **Market** | `DOC-MKT-001`, `DOC-MKT-003`, `DOC-021`, `DOC-022` | Synthetic demonstration / `SYNTHETIC TEST DATA` (doc headers); manifest rights `UNKNOWN` | Live market feed | `VERIFIED NON-PRODUCTION` |
 | **Customer** | None | N/A | All customer/ICP/NPS corpus & live feed | `GAP` |
 | **Competitor** | None | N/A | All competitor corpus & live search | `GAP` |
-| **Brand** | `DOC-MKT-004` | `UNKNOWN` (not specified in `data/marketing_corpus/manifest.json`) | Brand positioning & creative assets | `VERIFIED NON-PRODUCTION` |
+| **Brand** | `DOC-MKT-004` | `Synthetic demonstration compliance policy` (doc header); manifest rights `UNKNOWN` | Brand positioning & creative assets | `VERIFIED NON-PRODUCTION` |
 | **Product** | None | N/A | All product readiness & capability docs | `GAP` |
 | **GTM** | None | N/A | All GTM plan & launch docs | `GAP` |
-| **Growth / Demand** | `DOC-021`, `DOC-023`, `DOC-MKT-001` | `UNKNOWN` (not specified in manifests) | Live funnel & attribution data | `VERIFIED NON-PRODUCTION` |
-| **Channel** | `DOC-MKT-002`, `DOC-MKT-003`, `DOC-MKT-004`, `DOC-022`–`DOC-026` | `UNKNOWN` (not specified in manifests) | Live channel performance | `VERIFIED NON-PRODUCTION` |
+| **Growth / Demand** | `DOC-021`, `DOC-023`, `DOC-MKT-001` | `SYNTHETIC TEST DATA` / synthetic demonstration (doc headers); manifest rights `UNKNOWN` | Live funnel & attribution data | `VERIFIED NON-PRODUCTION` |
+| **Channel** | `DOC-MKT-002`, `DOC-MKT-003`, `DOC-MKT-004`, `DOC-022`–`DOC-026` | `SYNTHETIC TEST DATA` / synthetic demonstration (doc headers); manifest rights `UNKNOWN` | Live channel performance | `VERIFIED NON-PRODUCTION` |
 | **Reputation** | None | N/A | All reputation/PR/sentiment data | `GAP` |
 | **Opportunity / Threat** | None | N/A | All live opportunity/threat signals | `GAP` |
 
