@@ -19,9 +19,9 @@ Produced: 2026-12-08 (Day 1 convergence packet). Status vocabulary: VERIFIED LIV
 | `BLK-002` / **MASTERDB** | Dev base URL `UNKNOWN` (prod URL `https://kosha.blackholeinfiverse.com` recorded); remote `WorkflowRecord` persistence deferred to Phase 2 | Kavy, Rhugved | `BLOCKED` | Kavy reply & PO Option C (2026-12-08); `src/evidence_rag/api/masterdb_client.py` |
 | `BLK-004` / `CMO-P1-10` / **MDU** | MDU registration of `cmo.intelligence_output.v1.1.1` not complete (MDU Spec v1 & Consumer Guide received; proposal under review; CMO reaches MDU through MASTERDB only) | Nupur, Harsha, Hariom, Pratik | `BLOCKED` | PO decision (2026-12-07); MDU owner Nupur confirmed (2026-12-09) |
 | **Live Search Path** | No live online market/competitor/customer/product research path confirmed | Rhugved | `BLOCKED` | Asked 2026-12-07; 5 domains (Customer, Competitor, Product/GTM, Reputation, Opportunity/Threat) have 0 corpus docs |
-| **Bucket** | Auth header/credentials `UNKNOWN` (Artifact Envelope `v1.0.0` confirmed at `http://163.128.209.18:8012/docs`) | Siddhesh | `UNKNOWN` | Siddhesh message (2026-12-08); asked 2026-12-07 |
-| **InsightFlow** | No CMO contract held; auth `UNKNOWN` (MasterDB calls `PRAVAH_BHIV_INSIGHT_FLOW_BRIDGE` in `services/insightbridge_client.py`) | Vijay | `UNKNOWN` | Asked 2026-12-07; owner confirmed 2026-12-08 |
-| **Workflow Executor** | Contract and live endpoint pending (CMO has dry-run gate only in `src/evidence_rag/api/routes/contracts.py`) | Rudra | `UNKNOWN` | Owner confirmed 2026-12-08 |
+| **Bucket** | Auth header/credentials `UNKNOWN` (`BucketClient` & `/integrations/bucket/artifact` wired locally; Artifact Envelope `v1.0.0` confirmed at `http://163.128.209.18:8012/docs`) | Siddhesh | `VERIFIED NON-PRODUCTION` (Live `BLOCKED`) | Siddhesh message (2026-12-08); `src/evidence_rag/api/ecosystem_clients.py` |
+| **InsightFlow** | Deployment URL & `X-Insight-Token` pending (`InsightFlowClient` & `/integrations/insightflow/telemetry` wired locally; `decision_id` correlation contract) | Vijay | `VERIFIED NON-PRODUCTION` (Live `BLOCKED`) | Vijay contract; `src/evidence_rag/api/ecosystem_clients.py` |
+| **Workflow Executor** | `TANTRA_EXECUTION_KEY` & Niyantran downstream CMO handlers pending (`NiyantranClient` wired in `contracts.py`; default `CMO_EXECUTION_ENABLED=false` returns `403`) | Rudra | `VERIFIED NON-PRODUCTION` (Live `BLOCKED`) | Rudra Niyantran contract (2026-12-10); `src/evidence_rag/api/routes/contracts.py` |
 | **ARTHA** | Base URL `https://artha.blackholeinfiverse.com/dashboard` & `viewer` JWT pattern confirmed, but scoped `viewer` token not yet exercised; no call made yet; owner message and documents only | Ashmit | `PROPOSED` | Update (2026-12-08); `src/evidence_rag/api/artha_client.py` |
 | **MANTRA / YANTRA / VAJRA** | Not direct CMO integrations per Harsha (VAJRA called from TANTRA runtime via `services/execution/vajra_client.js` or `POST /api/vajra/evidence/record` pending secret) | Ashmit (MANTRA/YANTRA), Prakash (VAJRA) | `UNKNOWN` | Harsha message (2026-12-07); owner update (2026-12-08) |
 
@@ -29,8 +29,8 @@ Produced: 2026-12-08 (Day 1 convergence packet). Status vocabulary: VERIFIED LIV
 
 | ID | Description | Owner | Status | Source |
 | --- | --- | --- | --- | --- |
-| `CMO-P1-14` | `reviewer_identity` / `signer_identity` validated from request body, not bound to JWT `sub` claim | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/routes/proposals.py`, `src/evidence_rag/api/routes/governance.py` |
-| `POD-06` | `/query` still emits `schema_version="v1.1.0"` (4 hardcoded places) and does not run `validate_intelligence_output` at runtime | Rhugved | `PROPOSED` | `src/evidence_rag/api/schemas.py`, `src/evidence_rag/api/routes/query.py` |
+| `CMO-P1-14` | `reviewer_identity` / `signer_identity` bound to JWT `sub` when TANTRA RS256/JWKS token verified; dev fallback explicitly flags `identity_bound=false` | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/routes/proposals.py`, `src/evidence_rag/api/routes/governance.py`, `tests/functional/test_convergence_runtime_items.py` |
+| `POD-06` | `/query` emits `schema_version="v1.1.1"` and runs `validate_intelligence_output` at runtime (returning structured error + `confidence: null` on failure) | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/schemas.py`, `src/evidence_rag/api/routes/query.py`, `tests/functional/test_convergence_runtime_items.py`, `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/API_REQUEST_RESPONSE_SAMPLES/journey_a_01_query_answered_v1_1_1.json` |
 
 ## 4. Pratik-Confirmed Owner / ETA Action Items (2026-12-08)
 
@@ -39,6 +39,6 @@ Produced: 2026-12-08 (Day 1 convergence packet). Status vocabulary: VERIFIED LIV
 | **Kavy** | MASTERDB Dev base URL (for `cap-cmo-marketing-intelligence` retrieval) + TANTRA Dev Sarathi base URL & non-prod RS256 test token (`BLK-001`) | `BLOCKED` | `UNKNOWN` |
 | **Rukkaiya** | `PRANA_API_KEY` (`GAP-25`) for `http://163.128.209.18:8103/prana/ingest` | `BLOCKED` | `UNKNOWN` |
 | **Siddhesh** | Bucket auth header/credentials for `http://163.128.209.18:8012` | `UNKNOWN` | `UNKNOWN` |
-| **Rhugved** | Live search path confirmation, `/query` `v1.1.1` emission + runtime validation (`POD-06`), and `--queries` flag for the 12 abstention queries | `BLOCKED` | `UNKNOWN` (Rhugved on leave 2–3 days) |
+| **Rhugved** | Local runtime items (`POD-06`, `CMO-P1-14`, `--queries`/`--output` eval flags, JWKS, PRANA/Bucket/InsightFlow/VAJRA/Niyantran adapters, Journeys A/B/C, evidence packet) completed as `VERIFIED NON-PRODUCTION`; live search path remains unconfigured (`BLOCKED`) | `VERIFIED NON-PRODUCTION` (Live search `BLOCKED`) | Local work completed 2026-12-10; live upstream calls await owner keys/URLs |
 | **ARTHA / InsightFlow / Workflow Executor / CXO owners** | Owner + ETA confirmation before Day 2 CXO integration (`13:35–15:05`) | `UNKNOWN` | `UNKNOWN` (need owner + ETA) |
 

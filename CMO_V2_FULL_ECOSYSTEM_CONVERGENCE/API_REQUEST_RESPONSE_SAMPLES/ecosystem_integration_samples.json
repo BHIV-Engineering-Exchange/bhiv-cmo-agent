@@ -1,0 +1,98 @@
+{
+  "bucket": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/integrations/bucket/artifact",
+      "body": {
+        "artifact_id": "ART-001",
+        "artifact_type": "campaign_brief",
+        "payload": {
+          "title": "Test"
+        }
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "body": {
+        "ok": false,
+        "status": "BLOCKED_NOT_CONFIGURED",
+        "service": "BUCKET",
+        "method": "POST",
+        "path": "/bucket/artifact",
+        "trace_id": "TRC-BKT-40E4A7F6",
+        "reason": "BUCKET URL is not configured.",
+        "timestamp": "2026-12-10T10:48:11.129554+00:00"
+      }
+    }
+  },
+  "insightflow": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/integrations/insightflow/telemetry",
+      "body": {
+        "event_type": "cmo_campaign_planned",
+        "decision_id": "PLN-CMO-20261210-9024426C",
+        "decision": "PLANNED_AWAITING_APPROVAL",
+        "reason": "GTM campaign plan stored locally awaiting human approval."
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "body": {
+        "ok": false,
+        "status": "BLOCKED_NOT_CONFIGURED",
+        "service": "INSIGHTFLOW",
+        "method": "POST",
+        "path": "/telemetry/ingest",
+        "trace_id": "PLN-CMO-20261210-9024426C",
+        "reason": "INSIGHTFLOW URL is not configured.",
+        "timestamp": "2026-12-10T10:48:11.135554+00:00"
+      }
+    }
+  },
+  "vajra": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/integrations/vajra/permission-check",
+      "body": {
+        "actor": "cmo-user",
+        "action": "campaign:publish",
+        "resource": "linkedin",
+        "trace_id": "TRC-VJR-CAP-01"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "body": {
+        "ok": false,
+        "status": "BLOCKED_NOT_CONFIGURED",
+        "service": "VAJRA",
+        "method": "POST",
+        "path": "/api/v1/permission/check",
+        "trace_id": "TRC-VJR-CAP-01",
+        "reason": "VAJRA URL is not configured.",
+        "timestamp": "2026-12-10T10:48:11.141554+00:00"
+      }
+    }
+  },
+  "masterdb_offline": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/masterdb/retrieve",
+      "body": {
+        "query": "Q4 budget",
+        "top_k": 3
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "body": {
+        "status": "TIMEOUT",
+        "capability_id": "cap-cmo-marketing-intelligence",
+        "trace_id": "TRC-MDB-20261210-284EF8A5",
+        "data": null,
+        "reason": "MASTERDB request timed out: timed out"
+      }
+    }
+  }
+}

@@ -10,6 +10,7 @@ from evidence_rag.api.routes.artha import router as artha_router
 from evidence_rag.api.routes.masterdb import router as masterdb_router
 from evidence_rag.api.routes.contracts import router as contracts_router
 from evidence_rag.api.routes.cmo_ops import router as cmo_ops_router
+from evidence_rag.api.routes.integrations import router as integrations_router
 
 __all__ = [
     "health_router",
@@ -23,4 +24,5 @@ __all__ = [
     "masterdb_router",
     "contracts_router",
     "cmo_ops_router",
+    "integrations_router",
 ]

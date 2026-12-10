@@ -1,0 +1,143 @@
+﻿=== 14Q REPRODUCIBLE BENCHMARK ===
+.\.venv\Scripts\python.exe : [2026-12-10 16:15:53] [INFO] [evidence_rag.embeddings] Loaded embedding model from 
+C:\Users\A\Desktop\Bhiv_Rhugved\CMO Agent\evidence-grounded-rag\data\marketing_index\embedding_model.pkl
+At line:1 char:367
++ ... oding utf8; .\.venv\Scripts\python.exe scripts\evaluate_cmo_marketing ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([2026-12-10 16:...dding_model.pkl:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[2026-12-10 16:15:53] [INFO] [evidence_rag.indexing] Loaded index containing 20 chunks from 
+C:\Users\A\Desktop\Bhiv_Rhugved\CMO Agent\evidence-grounded-rag\data\marketing_index
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.generation] DEFECT-SEMANTIC-001: Abstaining with INSUFFICIENT_EVIDENCE for 
+Linear TV query.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.conflict_detection] Factual conflict detected between DOC-MKT-002 and 
+DOC-MKT-004 on query: 'What is the influencer and KOL partnership spend cap conflict?'
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.embeddings] Loaded embedding model from C:\Users\A\Desktop\Bhiv_Rhugved\CMO 
+Agent\evidence-grounded-rag\data\index\embedding_model.pkl
+[2026-12-10 16:15:53] [INFO] [evidence_rag.indexing] Loaded index containing 348 chunks from 
+C:\Users\A\Desktop\Bhiv_Rhugved\CMO Agent\evidence-grounded-rag\data\index
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 26 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 26 documents from manifest.
+[2026-12-10 16:15:53] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+{
+  "benchmark_type": "REPRODUCIBLE_REPLACEMENT_14Q",
+  "query_source": "BUILTIN_14Q",
+  "timestamp": "2026-12-10T10:45:53.529151+00:00",
+  "corpus_fingerprint": "df043f7b04f03920",
+  "total_queries": 14,
+  "applicable_retrieval_queries": 11,
+  "mean_recall_at_4": 1.0,
+  "mean_precision_at_4": 0.5455,
+  "mrr": 0.9394,
+  "status_accuracy": 1.0,
+  "abstention_expected_count": 3,
+  "abstention_correct_count": 3,
+  "abstention_accuracy": 1.0,
+  "domain_isolation": 1.0,
+  "citation_validity_rate": 1.0,
+  "historical_unverified_claim": {
+    "note": "Original 7 unpushed Hariom files unavailable in repo; preserved as historical claim only.",
+    "mean_recall_at_4": 0.9583,
+    "mean_precision_at_4": 0.3125,
+    "mrr": 0.9583,
+    "status_accuracy": 0.7857,
+    "domain_isolation": 1.0
+  }
+}
+
+=== 26Q CONVERGENCE BENCHMARK ===
+.\.venv\Scripts\python.exe : [2026-12-10 16:15:55] [INFO] [evidence_rag.embeddings] Loaded embedding model from 
+C:\Users\A\Desktop\Bhiv_Rhugved\CMO Agent\evidence-grounded-rag\data\marketing_index\embedding_model.pkl
+At line:1 char:851
++ ... oding utf8; .\.venv\Scripts\python.exe scripts\evaluate_cmo_marketing ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([2026-12-10 16:...dding_model.pkl:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[2026-12-10 16:15:55] [INFO] [evidence_rag.indexing] Loaded index containing 20 chunks from 
+C:\Users\A\Desktop\Bhiv_Rhugved\CMO Agent\evidence-grounded-rag\data\marketing_index
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.generation] DEFECT-SEMANTIC-001: Abstaining with INSUFFICIENT_EVIDENCE for 
+Linear TV query.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.conflict_detection] Factual conflict detected between DOC-MKT-002 and 
+DOC-MKT-004 on query: 'What is the influencer and KOL partnership spend cap conflict?'
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.generation] PO-DEF-06: Abstaining with INSUFFICIENT_EVIDENCE for unbacked 
+live-research query.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.generation] PO-DEF-06: Abstaining with INSUFFICIENT_EVIDENCE for unbacked 
+live-research query.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.generation] PO-DEF-06: Abstaining with INSUFFICIENT_EVIDENCE for unbacked 
+live-research query.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.embeddings] Loaded embedding model from C:\Users\A\Desktop\Bhiv_Rhugved\CMO 
+Agent\evidence-grounded-rag\data\index\embedding_model.pkl
+[2026-12-10 16:15:55] [INFO] [evidence_rag.indexing] Loaded index containing 348 chunks from 
+C:\Users\A\Desktop\Bhiv_Rhugved\CMO Agent\evidence-grounded-rag\data\index
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 26 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 26 documents from manifest.
+[2026-12-10 16:15:55] [INFO] [evidence_rag.ingestion] Successfully ingested and verified 4 documents from manifest.
+{
+  "benchmark_type": "EXTERNAL_QUERY_EVALUATION",
+  "query_source": "CMO_V2_CONVERGENCE_RUPAM\\CMO_RETRIEVAL_EVALUATION\\query_set.csv",
+  "timestamp": "2026-12-10T10:45:55.460260+00:00",
+  "corpus_fingerprint": "df043f7b04f03920",
+  "total_queries": 26,
+  "applicable_retrieval_queries": 13,
+  "mean_recall_at_4": 0.9231,
+  "mean_precision_at_4": 0.4808,
+  "mrr": 0.8718,
+  "status_accuracy": 0.8077,
+  "abstention_expected_count": 13,
+  "abstention_correct_count": 9,
+  "abstention_accuracy": 0.6923,
+  "domain_isolation": 1.0,
+  "citation_validity_rate": 1.0,
+  "historical_unverified_claim": {
+    "note": "Original 7 unpushed Hariom files unavailable in repo; preserved as historical claim only.",
+    "mean_recall_at_4": 0.9583,
+    "mean_precision_at_4": 0.3125,
+    "mrr": 0.9583,
+    "status_accuracy": 0.7857,
+    "domain_isolation": 1.0
+  }
+}

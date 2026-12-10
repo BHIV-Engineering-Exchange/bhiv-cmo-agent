@@ -5,6 +5,12 @@ from fastapi import Header, HTTPException, status
 from evidence_rag.workflow import DecisionWorkflow
 from evidence_rag.api.artha_client import ArthaClient
 from evidence_rag.api.cmo_ops_store import CMOOpsStore
+from evidence_rag.api.ecosystem_clients import (
+    BucketClient,
+    InsightFlowClient,
+    NiyantranClient,
+    VajraClient,
+)
 from evidence_rag.api.masterdb_client import MasterDBPersistenceAdapter
 from evidence_rag.api.prana_client import PranaClient
 from evidence_rag.api.config import api_settings
@@ -18,6 +24,10 @@ _persistence_adapter: Optional[MasterDBPersistenceAdapter] = None
 _artha_client: Optional[ArthaClient] = None
 _prana_client: Optional[PranaClient] = None
 _ops_store: Optional[CMOOpsStore] = None
+_bucket_client: Optional[BucketClient] = None
+_insightflow_client: Optional[InsightFlowClient] = None
+_vajra_client: Optional[VajraClient] = None
+_niyantran_client: Optional[NiyantranClient] = None
 
 
 def get_persistence_adapter() -> MasterDBPersistenceAdapter:
@@ -50,6 +60,38 @@ def get_ops_store() -> CMOOpsStore:
     if _ops_store is None:
         _ops_store = CMOOpsStore()
     return _ops_store
+
+
+def get_bucket_client() -> BucketClient:
+    """Return singleton BucketClient."""
+    global _bucket_client
+    if _bucket_client is None:
+        _bucket_client = BucketClient()
+    return _bucket_client
+
+
+def get_insightflow_client() -> InsightFlowClient:
+    """Return singleton InsightFlowClient."""
+    global _insightflow_client
+    if _insightflow_client is None:
+        _insightflow_client = InsightFlowClient()
+    return _insightflow_client
+
+
+def get_vajra_client() -> VajraClient:
+    """Return singleton VajraClient."""
+    global _vajra_client
+    if _vajra_client is None:
+        _vajra_client = VajraClient()
+    return _vajra_client
+
+
+def get_niyantran_client() -> NiyantranClient:
+    """Return singleton NiyantranClient (Workflow Executor)."""
+    global _niyantran_client
+    if _niyantran_client is None:
+        _niyantran_client = NiyantranClient()
+    return _niyantran_client
 
 
 def get_workflow() -> DecisionWorkflow:

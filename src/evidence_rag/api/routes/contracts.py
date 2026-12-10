@@ -9,7 +9,13 @@ from evidence_rag.api.contract_validator import (
     load_intelligence_contract_schema,
     validate_intelligence_output,
 )
-from evidence_rag.api.dependencies import get_prana_client, get_workflow, verify_tantra_token
+from evidence_rag.api.dependencies import (
+    get_niyantran_client,
+    get_prana_client,
+    get_workflow,
+    verify_tantra_token,
+)
+from evidence_rag.api.ecosystem_clients import NiyantranClient
 from evidence_rag.workflow import DecisionWorkflow
 from evidence_rag.workflow_schemas import WorkflowStatus
 
@@ -22,6 +28,9 @@ class ExecutionAttemptRequest(BaseModel):
     proposal_id: str = Field(..., min_length=1)
     action: str = Field(default="PUBLISH_CAMPAIGN", min_length=1)
     contract_id: Optional[str] = Field(default=None)
+    execution_id: Optional[str] = Field(default=None)
+    issued_at: Optional[str] = Field(default=None)
+    dispatch_to_niyantran: bool = Field(default=False)
     parameters: Dict[str, Any] = Field(default_factory=dict)
 
 
@@ -71,6 +80,7 @@ def get_execution_guardrail_status(token: str = Depends(verify_tantra_token)) ->
 def attempt_campaign_execution(
     req: ExecutionAttemptRequest,
     workflow: DecisionWorkflow = Depends(get_workflow),
+    niyantran: NiyantranClient = Depends(get_niyantran_client),
     token: str = Depends(verify_tantra_token),
 ) -> Dict[str, Any]:
     """Fail-closed execution gate.
@@ -117,6 +127,53 @@ def attempt_campaign_execution(
                 "message": "Execution requires an explicit APPROVED workflow record signed by a human reviewer.",
             },
         )
+
+    if req.dispatch_to_niyantran:
+        approved_by = (
+            record.approval.reviewer
+            if record.approval and record.approval.reviewer
+            else "HUMAN_APPROVER"
+        )
+        exec_res = niyantran.participate(
+            proposal_id=req.proposal_id,
+            action=req.action,
+            contract_id=req.contract_id,
+            trace_id=record.trace_id,
+            approved_by=approved_by,
+            parameters=req.parameters,
+            execution_id=req.execution_id,
+            issued_at=req.issued_at,
+            auth_token=token,
+        )
+        if not exec_res.get("ok"):
+            get_prana_client().emit_transition(
+                "execution_failed",
+                entity_id=req.proposal_id,
+                trace_id=record.trace_id,
+                payload={"reason": exec_res.get("status"), "action": req.action},
+            )
+            return {
+                "executed": False,
+                "authorized": True,
+                "status": "BLOCKED" if exec_res.get("status") == "BLOCKED_NOT_CONFIGURED" else str(exec_res.get("status")),
+                "proposal_id": req.proposal_id,
+                "trace_id": record.trace_id,
+                "contract_id": req.contract_id,
+                "niyantran_result": exec_res,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+
+        return {
+            "executed": True,
+            "authorized": True,
+            "status": "EXECUTED_VIA_NIYANTRAN",
+            "proposal_id": req.proposal_id,
+            "trace_id": record.trace_id,
+            "contract_id": req.contract_id,
+            "execution_id": exec_res.get("execution_id"),
+            "niyantran_result": exec_res,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
 
     return {
         "executed": False,

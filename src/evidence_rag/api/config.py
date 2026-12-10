@@ -81,6 +81,37 @@ class APISettings(BaseModel):
     prana_timeout_seconds: float = Field(
         default_factory=lambda: float(os.getenv("PRANA_TIMEOUT_SECONDS", "2.0"))
     )
+    bucket_url: str = Field(
+        default_factory=lambda: os.getenv("BUCKET_URL", "http://163.128.209.18:8012").strip().rstrip("/")
+    )
+    bucket_api_key: str = Field(
+        default_factory=lambda: (os.getenv("BUCKET_API_KEY") or os.getenv("BUCKET_AUTH_TOKEN") or "").strip()
+    )
+    bucket_timeout_seconds: float = Field(
+        default_factory=lambda: float(os.getenv("BUCKET_TIMEOUT_SECONDS", "3.0"))
+    )
+    insightflow_url: str = Field(default_factory=lambda: os.getenv("INSIGHTFLOW_URL", "").strip().rstrip("/"))
+    insightflow_token: str = Field(default_factory=lambda: os.getenv("INSIGHTFLOW_TOKEN", "").strip())
+    insightflow_timeout_seconds: float = Field(
+        default_factory=lambda: float(os.getenv("INSIGHTFLOW_TIMEOUT_SECONDS", "2.0"))
+    )
+    vajra_url: str = Field(
+        default_factory=lambda: os.getenv("VAJRA_URL", "https://vajra.blackholeinfiverse.com").strip().rstrip("/")
+    )
+    vajra_secret: str = Field(
+        default_factory=lambda: (os.getenv("VAJRA_TANTRA_SECRET") or os.getenv("VAJRA_CYBER_SECRET") or "").strip()
+    )
+    vajra_timeout_seconds: float = Field(
+        default_factory=lambda: float(os.getenv("VAJRA_TIMEOUT_SECONDS", "3.0"))
+    )
+    niyantran_url: str = Field(
+        default_factory=lambda: os.getenv("NIYANTRAN_URL", "https://niyantran.blackholeinfiverse.com").strip().rstrip("/")
+    )
+    tantra_execution_key: str = Field(default_factory=lambda: os.getenv("TANTRA_EXECUTION_KEY", "").strip())
+    niyantran_tenant_id: str = Field(default_factory=lambda: os.getenv("NIYANTRAN_TENANT_ID", "cmo-agent").strip())
+    niyantran_timeout_seconds: float = Field(
+        default_factory=lambda: float(os.getenv("NIYANTRAN_TIMEOUT_SECONDS", "5.0"))
+    )
     base_dir: Path = REPO_ROOT
 
 

@@ -1,0 +1,379 @@
+{
+  "evidence_mode": "IN_PROCESS_FASTAPI_LOCAL",
+  "note": "Captured in-process via FastAPI TestClient using isolated tmp_path stores and MockTransport for PRANA; upstream services unconfigured/offline.",
+  "captured_at": "2026-12-10T10:48:11.552527+00:00",
+  "http_calls": [
+    {
+      "sample_name": "health",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "status_code": 200,
+      "trace_id": null,
+      "captured_at": "2026-12-10T10:48:10.471286+00:00"
+    },
+    {
+      "sample_name": "integrations_status",
+      "method": "GET",
+      "path": "/api/v1/integrations/status",
+      "status_code": 200,
+      "trace_id": null,
+      "captured_at": "2026-12-10T10:48:10.912503+00:00"
+    },
+    {
+      "sample_name": "prana_status",
+      "method": "GET",
+      "path": "/api/v1/prana/status",
+      "status_code": 200,
+      "trace_id": null,
+      "captured_at": "2026-12-10T10:48:10.918502+00:00"
+    },
+    {
+      "sample_name": "journey_a_query_answered",
+      "method": "POST",
+      "path": "/api/v1/query",
+      "status_code": 200,
+      "trace_id": "TRC-QRY-20261210-6B7AC7EE",
+      "captured_at": "2026-12-10T10:48:10.946981+00:00"
+    },
+    {
+      "sample_name": "journey_a_query_abstention",
+      "method": "POST",
+      "path": "/api/v1/query",
+      "status_code": 200,
+      "trace_id": "TRC-QRY-20261210-0163B559",
+      "captured_at": "2026-12-10T10:48:10.959589+00:00"
+    },
+    {
+      "sample_name": "journey_a_cxo_cfo_artha",
+      "method": "POST",
+      "path": "/api/v1/cxo/exchange",
+      "status_code": 200,
+      "trace_id": "TRC-CXO-20261210-059E48FB",
+      "captured_at": "2026-12-10T10:48:10.968964+00:00"
+    },
+    {
+      "sample_name": "journey_a_proposal_evaluate",
+      "method": "POST",
+      "path": "/api/v1/proposals/evaluate",
+      "status_code": 200,
+      "trace_id": "TRC-20261210-3F6CEA8A",
+      "captured_at": "2026-12-10T10:48:10.986830+00:00"
+    },
+    {
+      "sample_name": "journey_b_campaign_plan",
+      "method": "POST",
+      "path": "/api/v1/planning/campaigns",
+      "status_code": 201,
+      "trace_id": "TRC-PLN-20261210-2FD07975",
+      "captured_at": "2026-12-10T10:48:10.999905+00:00"
+    },
+    {
+      "sample_name": "journey_b_content_brief",
+      "method": "POST",
+      "path": "/api/v1/content/briefs",
+      "status_code": 201,
+      "trace_id": "TRC-BRF-20261210-BAB4342E",
+      "captured_at": "2026-12-10T10:48:11.016128+00:00"
+    },
+    {
+      "sample_name": "journey_b_calendar_entry",
+      "method": "POST",
+      "path": "/api/v1/calendar/entries",
+      "status_code": 201,
+      "trace_id": "TRC-CAL-20261210-DC259751",
+      "captured_at": "2026-12-10T10:48:11.026408+00:00"
+    },
+    {
+      "sample_name": "journey_b_internal_task",
+      "method": "POST",
+      "path": "/api/v1/tasks",
+      "status_code": 201,
+      "trace_id": "TRC-TSK-20261210-9F905174",
+      "captured_at": "2026-12-10T10:48:11.033408+00:00"
+    },
+    {
+      "sample_name": "journey_b_cxo_cto",
+      "method": "POST",
+      "path": "/api/v1/cxo/exchange",
+      "status_code": 200,
+      "trace_id": "TRC-CXO-20261210-0AB44A06",
+      "captured_at": "2026-12-10T10:48:11.042407+00:00"
+    },
+    {
+      "sample_name": "journey_c_artha_economics",
+      "method": "GET",
+      "path": "/api/v1/artha/economics",
+      "status_code": 200,
+      "trace_id": null,
+      "captured_at": "2026-12-10T10:48:11.048409+00:00"
+    },
+    {
+      "sample_name": "journey_c_artha_write_blocked",
+      "method": "POST",
+      "path": "/api/v1/artha/write",
+      "status_code": 403,
+      "trace_id": null,
+      "captured_at": "2026-12-10T10:48:11.055080+00:00"
+    },
+    {
+      "sample_name": "journey_c_proposal_evaluate",
+      "method": "POST",
+      "path": "/api/v1/proposals/evaluate",
+      "status_code": 200,
+      "trace_id": "TRC-20261210-CE673CAC",
+      "captured_at": "2026-12-10T10:48:11.073475+00:00"
+    },
+    {
+      "sample_name": "journey_c_placeholder_reviewer_422",
+      "method": "POST",
+      "path": "/api/v1/proposals/REQ-CAP-C-01/approve",
+      "status_code": 422,
+      "trace_id": null,
+      "captured_at": "2026-12-10T10:48:11.085924+00:00"
+    },
+    {
+      "sample_name": "journey_c_approve_200",
+      "method": "POST",
+      "path": "/api/v1/proposals/REQ-CAP-C-01/approve",
+      "status_code": 200,
+      "trace_id": "TRC-20261210-CE673CAC",
+      "captured_at": "2026-12-10T10:48:11.105127+00:00"
+    },
+    {
+      "sample_name": "journey_c_duplicate_409",
+      "method": "POST",
+      "path": "/api/v1/proposals/REQ-CAP-C-01/approve",
+      "status_code": 409,
+      "trace_id": null,
+      "captured_at": "2026-12-10T10:48:11.116554+00:00"
+    },
+    {
+      "sample_name": "journey_c_execution_gate_403",
+      "method": "POST",
+      "path": "/api/v1/execution/execute",
+      "status_code": 403,
+      "trace_id": null,
+      "captured_at": "2026-12-10T10:48:11.123555+00:00"
+    },
+    {
+      "sample_name": "ecosystem_bucket_blocked",
+      "method": "POST",
+      "path": "/api/v1/integrations/bucket/artifact",
+      "status_code": 200,
+      "trace_id": "TRC-BKT-40E4A7F6",
+      "captured_at": "2026-12-10T10:48:11.131555+00:00"
+    },
+    {
+      "sample_name": "ecosystem_insightflow_blocked",
+      "method": "POST",
+      "path": "/api/v1/integrations/insightflow/telemetry",
+      "status_code": 200,
+      "trace_id": "PLN-CMO-20261210-9024426C",
+      "captured_at": "2026-12-10T10:48:11.136554+00:00"
+    },
+    {
+      "sample_name": "ecosystem_vajra_blocked",
+      "method": "POST",
+      "path": "/api/v1/integrations/vajra/permission-check",
+      "status_code": 200,
+      "trace_id": "TRC-VJR-CAP-01",
+      "captured_at": "2026-12-10T10:48:11.142553+00:00"
+    },
+    {
+      "sample_name": "ecosystem_masterdb_offline",
+      "method": "POST",
+      "path": "/api/v1/masterdb/retrieve",
+      "status_code": 200,
+      "trace_id": "TRC-MDB-20261210-284EF8A5",
+      "captured_at": "2026-12-10T10:48:11.551458+00:00"
+    }
+  ],
+  "prana_events_emitted": [
+    {
+      "event_id": "prana-1de0045e7ffe",
+      "event_type": "state_changed",
+      "service": "CMO_AGENT",
+      "entity_id": "CXO-REQ-20261210-FFA0013C",
+      "trace_id": "TRC-CXO-20261210-059E48FB",
+      "actor": "cmo-dev-caller",
+      "timestamp": "2026-12-10T10:48:10.966957+00:00",
+      "payload": {
+        "type": "cxo_exchange",
+        "destination": "CFO_ARTHA",
+        "status": "BLOCKED"
+      }
+    },
+    {
+      "event_id": "prana-29239f05815a",
+      "event_type": "cmo_execution_started",
+      "service": "CMO_AGENT",
+      "entity_id": "REQ-CAP-A-01",
+      "trace_id": "REQ-CAP-A-01",
+      "actor": "analyst",
+      "timestamp": "2026-12-10T10:48:10.975965+00:00",
+      "payload": {
+        "title": "Q4 Enterprise Paid Search Growth Strategy",
+        "department": "Marketing"
+      }
+    },
+    {
+      "event_id": "prana-6cfa225ef443",
+      "event_type": "state_changed",
+      "service": "CMO_AGENT",
+      "entity_id": "REQ-CAP-A-01",
+      "trace_id": "TRC-20261210-3F6CEA8A",
+      "actor": "analyst",
+      "timestamp": "2026-12-10T10:48:10.984705+00:00",
+      "payload": {
+        "workflow_status": "AWAITING_APPROVAL"
+      }
+    },
+    {
+      "event_id": "prana-4c466ffb425d",
+      "event_type": "cmo_execution_started",
+      "service": "CMO_AGENT",
+      "entity_id": "PLN-CMO-20261210-9024426C",
+      "trace_id": "TRC-PLN-20261210-2FD07975",
+      "actor": "cmo-dev-caller",
+      "timestamp": "2026-12-10T10:48:10.993642+00:00",
+      "payload": {
+        "type": "campaign_plan",
+        "title": "AI Governance Suite GTM Programme"
+      }
+    },
+    {
+      "event_id": "prana-fa987fe97abf",
+      "event_type": "state_changed",
+      "service": "CMO_AGENT",
+      "entity_id": "PLN-CMO-20261210-9024426C",
+      "trace_id": "TRC-PLN-20261210-2FD07975",
+      "actor": "cmo-dev-caller",
+      "timestamp": "2026-12-10T10:48:10.998328+00:00",
+      "payload": {
+        "status": "AWAITING_APPROVAL"
+      }
+    },
+    {
+      "event_id": "prana-514dacb2eabd",
+      "event_type": "state_changed",
+      "service": "CMO_AGENT",
+      "entity_id": "BRF-CMO-20261210-BA21661B",
+      "trace_id": "TRC-BRF-20261210-BAB4342E",
+      "actor": "cmo-dev-caller",
+      "timestamp": "2026-12-10T10:48:11.014014+00:00",
+      "payload": {
+        "type": "content_brief",
+        "status": "DRAFT_AWAITING_APPROVAL",
+        "requires_legal_review": true
+      }
+    },
+    {
+      "event_id": "prana-01f8eb9554c3",
+      "event_type": "state_changed",
+      "service": "CMO_AGENT",
+      "entity_id": "CAL-CMO-20261210-FB9B8D19",
+      "trace_id": "TRC-CAL-20261210-DC259751",
+      "actor": "cmo-dev-caller",
+      "timestamp": "2026-12-10T10:48:11.024407+00:00",
+      "payload": {
+        "type": "calendar_entry",
+        "status": "PLANNED_AWAITING_APPROVAL",
+        "scheduled_date": "2026-12-12"
+      }
+    },
+    {
+      "event_id": "prana-6dfbf39c723e",
+      "event_type": "state_changed",
+      "service": "CMO_AGENT",
+      "entity_id": "TSK-CMO-20261210-F3BB50D0",
+      "trace_id": "TRC-TSK-20261210-9F905174",
+      "actor": "cmo-dev-caller",
+      "timestamp": "2026-12-10T10:48:11.031410+00:00",
+      "payload": {
+        "type": "internal_task",
+        "status": "OPEN",
+        "owner": "Pratik Bhuwad"
+      }
+    },
+    {
+      "event_id": "prana-629fb552231a",
+      "event_type": "state_changed",
+      "service": "CMO_AGENT",
+      "entity_id": "CXO-REQ-20261210-07CFB208",
+      "trace_id": "TRC-CXO-20261210-0AB44A06",
+      "actor": "cmo-dev-caller",
+      "timestamp": "2026-12-10T10:48:11.040407+00:00",
+      "payload": {
+        "type": "cxo_exchange",
+        "destination": "CTO",
+        "status": "BLOCKED"
+      }
+    },
+    {
+      "event_id": "prana-00d783cae334",
+      "event_type": "cmo_execution_started",
+      "service": "CMO_AGENT",
+      "entity_id": "REQ-CAP-C-01",
+      "trace_id": "REQ-CAP-C-01",
+      "actor": "analyst",
+      "timestamp": "2026-12-10T10:48:11.059290+00:00",
+      "payload": {
+        "title": "Q4 LinkedIn Lead Gen",
+        "department": "Marketing"
+      }
+    },
+    {
+      "event_id": "prana-1ef8b010b5f4",
+      "event_type": "state_changed",
+      "service": "CMO_AGENT",
+      "entity_id": "REQ-CAP-C-01",
+      "trace_id": "TRC-20261210-CE673CAC",
+      "actor": "analyst",
+      "timestamp": "2026-12-10T10:48:11.071383+00:00",
+      "payload": {
+        "workflow_status": "AWAITING_APPROVAL"
+      }
+    },
+    {
+      "event_id": "prana-ce30e42feb5a",
+      "event_type": "approval_granted",
+      "service": "CMO_AGENT",
+      "entity_id": "REQ-CAP-C-01",
+      "trace_id": "TRC-20261210-CE673CAC",
+      "actor": "Pratik Bhuwad - CMO Product Owner",
+      "timestamp": "2026-12-10T10:48:11.103017+00:00",
+      "payload": {
+        "decision": "APPROVED",
+        "identity_bound": false,
+        "token_subject": "cmo-dev-caller",
+        "token_auth_method": "DEV_BEARER",
+        "token_verified": false
+      }
+    },
+    {
+      "event_id": "prana-c2401f5fd85f",
+      "event_type": "completed",
+      "service": "CMO_AGENT",
+      "entity_id": "REQ-CAP-C-01",
+      "trace_id": "TRC-20261210-CE673CAC",
+      "actor": "Pratik Bhuwad - CMO Product Owner",
+      "timestamp": "2026-12-10T10:48:11.103017+00:00",
+      "payload": {
+        "status": "APPROVED"
+      }
+    },
+    {
+      "event_id": "prana-67d508d93d61",
+      "event_type": "execution_failed",
+      "service": "CMO_AGENT",
+      "entity_id": "REQ-CAP-C-01",
+      "trace_id": "REQ-CAP-C-01",
+      "actor": "CMO_AGENT",
+      "timestamp": "2026-12-10T10:48:11.122557+00:00",
+      "payload": {
+        "reason": "EXECUTION_DISABLED",
+        "action": "LAUNCH_CAMPAIGN"
+      }
+    }
+  ]
+}

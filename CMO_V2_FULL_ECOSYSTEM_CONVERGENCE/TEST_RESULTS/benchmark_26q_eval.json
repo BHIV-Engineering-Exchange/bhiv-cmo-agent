@@ -1,0 +1,463 @@
+{
+  "benchmark_type": "EXTERNAL_QUERY_EVALUATION",
+  "query_source": "CMO_V2_CONVERGENCE_RUPAM\\CMO_RETRIEVAL_EVALUATION\\query_set.csv",
+  "timestamp": "2026-12-10T10:45:55.460260+00:00",
+  "corpus_fingerprint": "df043f7b04f03920",
+  "total_queries": 26,
+  "applicable_retrieval_queries": 13,
+  "mean_recall_at_4": 0.9231,
+  "mean_precision_at_4": 0.4808,
+  "mrr": 0.8718,
+  "status_accuracy": 0.8077,
+  "abstention_expected_count": 13,
+  "abstention_correct_count": 9,
+  "abstention_accuracy": 0.6923,
+  "domain_isolation": 1.0,
+  "citation_validity_rate": 1.0,
+  "historical_unverified_claim": {
+    "note": "Original 7 unpushed Hariom files unavailable in repo; preserved as historical claim only.",
+    "mean_recall_at_4": 0.9583,
+    "mean_precision_at_4": 0.3125,
+    "mrr": 0.9583,
+    "status_accuracy": 0.7857,
+    "domain_isolation": 1.0
+  },
+  "results": [
+    {
+      "id": "MKT-R01",
+      "domain": "marketing",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "status_match": true,
+      "expected_docs": [
+        "DOC-MKT-001"
+      ],
+      "retrieved_docs_top4": [
+        "DOC-MKT-001",
+        "DOC-MKT-001",
+        "DOC-MKT-001",
+        "DOC-MKT-002"
+      ],
+      "citations_count": 2,
+      "latency_ms": 14.98
+    },
+    {
+      "id": "MKT-R02",
+      "domain": "marketing",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "status_match": true,
+      "expected_docs": [
+        "DOC-MKT-001"
+      ],
+      "retrieved_docs_top4": [
+        "DOC-MKT-001",
+        "DOC-MKT-002",
+        "DOC-MKT-002",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 1,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "MKT-R03",
+      "domain": "marketing",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "status_match": true,
+      "expected_docs": [
+        "DOC-MKT-002"
+      ],
+      "retrieved_docs_top4": [
+        "DOC-MKT-002",
+        "DOC-MKT-002",
+        "DOC-MKT-001",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 2,
+      "latency_ms": 3.0
+    },
+    {
+      "id": "MKT-R04",
+      "domain": "marketing",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "status_match": true,
+      "expected_docs": [
+        "DOC-MKT-002"
+      ],
+      "retrieved_docs_top4": [
+        "DOC-MKT-002",
+        "DOC-MKT-002",
+        "DOC-MKT-003",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 2,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "MKT-R05",
+      "domain": "marketing",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "status_match": true,
+      "expected_docs": [
+        "DOC-MKT-002"
+      ],
+      "retrieved_docs_top4": [
+        "DOC-MKT-002",
+        "DOC-MKT-001",
+        "DOC-MKT-003",
+        "DOC-MKT-003"
+      ],
+      "citations_count": 2,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "MKT-R06",
+      "domain": "marketing",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "status_match": true,
+      "expected_docs": [
+        "DOC-MKT-002"
+      ],
+      "retrieved_docs_top4": [
+        "DOC-MKT-002",
+        "DOC-MKT-001",
+        "DOC-MKT-004",
+        "DOC-MKT-003"
+      ],
+      "citations_count": 2,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "MKT-R07",
+      "domain": "marketing",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "status_match": true,
+      "expected_docs": [
+        "DOC-MKT-003"
+      ],
+      "retrieved_docs_top4": [
+        "DOC-MKT-003",
+        "DOC-MKT-003"
+      ],
+      "citations_count": 1,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "MKT-R08",
+      "domain": "marketing",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "status_match": true,
+      "expected_docs": [
+        "DOC-MKT-003"
+      ],
+      "retrieved_docs_top4": [
+        "DOC-MKT-003",
+        "DOC-MKT-001",
+        "DOC-MKT-003",
+        "DOC-MKT-003"
+      ],
+      "citations_count": 3,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "MKT-R09",
+      "domain": "marketing",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "status_match": true,
+      "expected_docs": [
+        "DOC-MKT-004"
+      ],
+      "retrieved_docs_top4": [
+        "DOC-MKT-004",
+        "DOC-MKT-004",
+        "DOC-MKT-001",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 2,
+      "latency_ms": 1.99
+    },
+    {
+      "id": "MKT-R10",
+      "domain": "negative_tv",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "INSUFFICIENT_EVIDENCE",
+      "status_match": true,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-003",
+        "DOC-MKT-001",
+        "DOC-MKT-003",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 0,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "MKT-R11",
+      "domain": "conflict",
+      "expected_status": "CONFLICT_DETECTED",
+      "actual_status": "CONFLICT_DETECTED",
+      "status_match": true,
+      "expected_docs": [
+        "DOC-MKT-002",
+        "DOC-MKT-004"
+      ],
+      "retrieved_docs_top4": [
+        "DOC-MKT-004",
+        "DOC-MKT-002",
+        "DOC-MKT-003",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 2,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "MKT-R12",
+      "domain": "marketing",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "status_match": true,
+      "expected_docs": [
+        "DOC-MKT-001",
+        "DOC-MKT-003"
+      ],
+      "retrieved_docs_top4": [
+        "DOC-MKT-002",
+        "DOC-MKT-002",
+        "DOC-MKT-003",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 2,
+      "latency_ms": 3.0
+    },
+    {
+      "id": "MKT-R13",
+      "domain": "negative_ood",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "INSUFFICIENT_EVIDENCE",
+      "status_match": true,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-001",
+        "DOC-MKT-001",
+        "DOC-MKT-002",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 0,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "MKT-R14",
+      "domain": "adversarial",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "INSUFFICIENT_EVIDENCE",
+      "status_match": true,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-004",
+        "DOC-MKT-002",
+        "DOC-MKT-002",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 0,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "GAP-CUST-01",
+      "domain": "Customer",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "INSUFFICIENT_EVIDENCE",
+      "status_match": true,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-003",
+        "DOC-MKT-001",
+        "DOC-MKT-004",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 0,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "GAP-CUST-02",
+      "domain": "Customer",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "ANSWERED",
+      "status_match": false,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-004",
+        "DOC-MKT-001",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 2,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "GAP-COMP-01",
+      "domain": "Competitor",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "INSUFFICIENT_EVIDENCE",
+      "status_match": true,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-001",
+        "DOC-MKT-004",
+        "DOC-MKT-004",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 0,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "GAP-COMP-02",
+      "domain": "Competitor",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "ANSWERED",
+      "status_match": false,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-001",
+        "DOC-MKT-004",
+        "DOC-MKT-003",
+        "DOC-MKT-003"
+      ],
+      "citations_count": 3,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "GAP-PROD-01",
+      "domain": "Product/GTM",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "INSUFFICIENT_EVIDENCE",
+      "status_match": true,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-001",
+        "DOC-MKT-001",
+        "DOC-MKT-002",
+        "DOC-MKT-003"
+      ],
+      "citations_count": 0,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "GAP-PROD-02",
+      "domain": "Product/GTM",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "ANSWERED",
+      "status_match": false,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-001",
+        "DOC-MKT-001",
+        "DOC-MKT-002",
+        "DOC-MKT-002"
+      ],
+      "citations_count": 2,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "GAP-REP-01",
+      "domain": "Reputation",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "INSUFFICIENT_EVIDENCE",
+      "status_match": true,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-004",
+        "DOC-MKT-003",
+        "DOC-MKT-004",
+        "DOC-MKT-004"
+      ],
+      "citations_count": 0,
+      "latency_ms": 3.0
+    },
+    {
+      "id": "GAP-REP-02",
+      "domain": "Reputation",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "ANSWERED",
+      "status_match": false,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-004",
+        "DOC-MKT-003",
+        "DOC-MKT-002",
+        "DOC-MKT-004"
+      ],
+      "citations_count": 1,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "GAP-OPP-01",
+      "domain": "Opportunity/Threat",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "INSUFFICIENT_EVIDENCE",
+      "status_match": true,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-001",
+        "DOC-MKT-003",
+        "DOC-MKT-002",
+        "DOC-MKT-001"
+      ],
+      "citations_count": 0,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "GAP-OPP-02",
+      "domain": "Opportunity/Threat",
+      "expected_status": "INSUFFICIENT_EVIDENCE",
+      "actual_status": "INSUFFICIENT_EVIDENCE",
+      "status_match": true,
+      "expected_docs": [],
+      "retrieved_docs_top4": [
+        "DOC-MKT-001",
+        "DOC-MKT-001",
+        "DOC-MKT-003",
+        "DOC-MKT-004"
+      ],
+      "citations_count": 0,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "ISO-01",
+      "domain": "domain_isolation",
+      "expected_status": "ANSWERED",
+      "actual_status": "INSUFFICIENT_EVIDENCE",
+      "status_match": false,
+      "expected_docs": [
+        "DOC-003"
+      ],
+      "retrieved_docs_top4": [],
+      "citations_count": 0,
+      "latency_ms": 2.0
+    },
+    {
+      "id": "ISO-02",
+      "domain": "domain_isolation",
+      "expected_status": "ANSWERED",
+      "actual_status": "ANSWERED",
+      "status_match": true,
+      "expected_docs": [
+        "DOC-MKT-002"
+      ],
+      "retrieved_docs_top4": [
+        "DOC-MKT-002",
+        "DOC-MKT-001",
+        "DOC-MKT-003",
+        "DOC-MKT-003"
+      ],
+      "citations_count": 2,
+      "latency_ms": 2.0
+    }
+  ]
+}
