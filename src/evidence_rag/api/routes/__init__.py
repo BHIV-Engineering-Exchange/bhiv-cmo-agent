@@ -9,6 +9,7 @@ from evidence_rag.api.routes.cmo_chat import router as cmo_chat_router
 from evidence_rag.api.routes.artha import router as artha_router
 from evidence_rag.api.routes.masterdb import router as masterdb_router
 from evidence_rag.api.routes.contracts import router as contracts_router
+from evidence_rag.api.routes.cmo_ops import router as cmo_ops_router
 
 __all__ = [
     "health_router",
@@ -21,4 +22,5 @@ __all__ = [
     "artha_router",
     "masterdb_router",
     "contracts_router",
+    "cmo_ops_router",
 ]

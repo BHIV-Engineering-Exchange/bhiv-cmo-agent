@@ -35,6 +35,10 @@ class APISettings(BaseModel):
     auth_jwt_public_key_path: str = Field(
         default_factory=lambda: os.getenv("AUTH_JWT_PUBLIC_KEY_PATH", "").strip()
     )
+    auth_jwks_url: str = Field(default_factory=lambda: os.getenv("AUTH_JWKS_URL", "").strip())
+    auth_jwks_timeout_seconds: float = Field(
+        default_factory=lambda: float(os.getenv("AUTH_JWKS_TIMEOUT_SECONDS", "3.0"))
+    )
     auth_jwt_secret: str = Field(
         default_factory=lambda: (os.getenv("AUTH_JWT_SECRET") or os.getenv("JWT_SECRET") or "").strip()
     )
@@ -69,6 +73,13 @@ class APISettings(BaseModel):
     )
     artha_approved_write_contracts: str = Field(
         default_factory=lambda: os.getenv("ARTHA_APPROVED_WRITE_CONTRACTS", "").strip()
+    )
+    prana_ingest_url: str = Field(
+        default_factory=lambda: os.getenv("PRANA_INGEST_URL", "http://163.128.209.18:8103/prana/ingest").strip()
+    )
+    prana_api_key: str = Field(default_factory=lambda: os.getenv("PRANA_API_KEY", "").strip())
+    prana_timeout_seconds: float = Field(
+        default_factory=lambda: float(os.getenv("PRANA_TIMEOUT_SECONDS", "2.0"))
     )
     base_dir: Path = REPO_ROOT
 

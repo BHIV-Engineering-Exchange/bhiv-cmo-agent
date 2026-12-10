@@ -8,20 +8,28 @@ Aligned with BHIV-Engineering-Exchange/bhiv-masterdb-ingestion-certification-ser
 """
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 import time
-from typing import List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
+import unicodedata
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
+import httpx
 import jwt
 from pydantic import BaseModel, Field
 
 from evidence_rag.api.config import api_settings
 
 MOCK_PLACEHOLDER_TOKENS = frozenset({"mock-rs256-test-token", "test-token", "cmo-session-dev-token"})
+_JWKS_CACHE: Dict[str, Dict[str, Any]] = {}
 
 
 class JWTAuthError(ValueError):
     """Raised when JWT validation or claim verification fails."""
+
+
+class ReviewerIdentityMismatchError(PermissionError):
+    """Raised when submitted reviewer/signer identity disagrees with verified JWT sub (CMO-P1-14)."""
 
 
 class TantraIdentity(BaseModel):
@@ -71,26 +79,97 @@ def _parse_csv_set(raw: Optional[str], fallback: Set[str]) -> Set[str]:
     return items or set(fallback)
 
 
+def resolve_rsa_key_from_jwks(
+    jwks_url: str,
+    *,
+    kid: Optional[str] = None,
+    jwks_payload: Optional[Dict[str, Any]] = None,
+    timeout_seconds: Optional[float] = None,
+) -> rsa.RSAPublicKey:
+    """Resolve an RS256 public key (>=2048-bit) from a TANTRA /.well-known/jwks.json endpoint."""
+    url = (jwks_url or "").strip()
+    if not url and jwks_payload is None:
+        raise JWTAuthError("Neither AUTH_JWT_PUBLIC_KEY nor AUTH_JWKS_URL is configured.")
+
+    data = jwks_payload
+    if data is None:
+        cached = _JWKS_CACHE.get(url)
+        if cached and (kid is None or any(k.get("kid") == kid for k in cached.get("keys", []))):
+            data = cached
+        else:
+            timeout = api_settings.auth_jwks_timeout_seconds if timeout_seconds is None else timeout_seconds
+            try:
+                with httpx.Client(timeout=timeout) as client:
+                    resp = client.get(url)
+                if resp.status_code != 200:
+                    raise JWTAuthError(f"JWKS endpoint returned HTTP {resp.status_code}.")
+                data = resp.json()
+                if isinstance(data, dict):
+                    _JWKS_CACHE[url] = data
+            except JWTAuthError:
+                raise
+            except Exception as exc:
+                raise JWTAuthError(f"Failed to fetch JWKS from '{url}': {exc}") from exc
+
+    keys = data.get("keys") if isinstance(data, dict) else None
+    if not isinstance(keys, list) or not keys:
+        raise JWTAuthError("JWKS response contains no valid keys.")
+
+    selected = None
+    if kid:
+        selected = next((k for k in keys if isinstance(k, dict) and k.get("kid") == kid), None)
+    elif len(keys) == 1 and isinstance(keys[0], dict):
+        selected = keys[0]
+    else:
+        selected = next((k for k in keys if isinstance(k, dict) and k.get("kty") == "RSA"), None)
+
+    if not selected:
+        raise JWTAuthError(f"No matching RSA signing key found in JWKS for kid='{kid}'.")
+
+    try:
+        jwk_obj = jwt.PyJWK.from_dict(selected)
+        key = jwk_obj.key
+    except Exception as exc:
+        raise JWTAuthError(f"Failed to parse JWK key: {exc}") from exc
+
+    if not isinstance(key, rsa.RSAPublicKey) or key.key_size < 2048:
+        raise JWTAuthError("JWKS signing key must be an RSA key of at least 2048 bits.")
+    return key
+
+
 def _decode_verified_jwt(
     token: str,
     *,
     strict_rs256: bool,
     public_key_pem: Optional[str],
+    jwks_url: Optional[str],
     hs256_secret: Optional[str],
     allowed_issuers: Set[str],
     allowed_audiences: Set[str],
+    jwks_payload: Optional[Dict[str, Any]] = None,
 ) -> TantraIdentity:
     """Decode and validate an RS256 (or dev HS256) JWT matching MASTERDB auth semantics."""
     try:
         header = jwt.get_unverified_header(token)
         alg = header.get("alg")
+        kid = header.get("kid")
     except Exception as exc:
         raise JWTAuthError("Bearer token is malformed or has an unreadable JWT header.") from exc
 
     if alg == "RS256":
-        if not public_key_pem:
-            raise JWTAuthError("RS256 token supplied but AUTH_JWT_PUBLIC_KEY is not configured.")
-        rsa_key = validate_rsa_public_key(public_key_pem)
+        rsa_key: Union[rsa.RSAPublicKey, str]
+        if public_key_pem:
+            rsa_key = validate_rsa_public_key(public_key_pem)
+        elif jwks_url or jwks_payload is not None:
+            rsa_key = resolve_rsa_key_from_jwks(
+                jwks_url or "",
+                kid=kid,
+                jwks_payload=jwks_payload,
+            )
+        else:
+            raise JWTAuthError(
+                "RS256 token supplied but neither AUTH_JWT_PUBLIC_KEY nor AUTH_JWKS_URL is configured."
+            )
         try:
             payload = jwt.decode(
                 token,
@@ -186,12 +265,14 @@ def verify_bearer_token(
     strict_rs256: Optional[bool] = None,
     public_key_pem: Optional[str] = None,
     public_key_path: Optional[str] = None,
+    jwks_url: Optional[str] = None,
+    jwks_payload: Optional[Dict[str, Any]] = None,
     hs256_secret: Optional[str] = None,
 ) -> TantraIdentity:
     """Verify Bearer token and resolve a TantraIdentity.
 
     - In strict RS256 mode: rejects mock placeholder strings and requires a cryptographically
-      verified RS256 JWT with valid sub, iss, aud, roles, nbf, and exp claims.
+      verified RS256 JWT with valid sub, iss, aud, roles, nbf, and exp claims (via PEM or JWKS).
     - In non-strict development/test mode: validates any supplied 3-segment JWT cleanly,
       or allows non-JWT development bearer tokens while marking is_tantra_verified=False.
     """
@@ -204,6 +285,7 @@ def verify_bearer_token(
         public_key_pem if public_key_pem is not None else api_settings.auth_jwt_public_key,
         public_key_path if public_key_path is not None else api_settings.auth_jwt_public_key_path,
     )
+    resolved_jwks_url = (api_settings.auth_jwks_url if jwks_url is None else jwks_url).strip()
     resolved_secret = hs256_secret if hs256_secret is not None else api_settings.auth_jwt_secret
     allowed_issuers = _parse_csv_set(
         api_settings.auth_jwt_issuers,
@@ -223,9 +305,11 @@ def verify_bearer_token(
             clean_token,
             strict_rs256=True,
             public_key_pem=resolved_pem,
+            jwks_url=resolved_jwks_url,
             hs256_secret=resolved_secret,
             allowed_issuers=allowed_issuers,
             allowed_audiences=allowed_audiences,
+            jwks_payload=jwks_payload,
         )
 
     # Non-strict mode: if caller passed a structured JWT (3 dot-separated parts), verify it cleanly.
@@ -237,23 +321,27 @@ def verify_bearer_token(
             raise JWTAuthError("Bearer JWT token is malformed.") from exc
         if not alg or str(alg).lower() == "none":
             raise JWTAuthError("Unsecured JWT algorithm 'none' is rejected.")
-        if alg == "RS256" and resolved_pem:
+        if alg == "RS256" and (resolved_pem or resolved_jwks_url or jwks_payload is not None):
             return _decode_verified_jwt(
                 clean_token,
                 strict_rs256=False,
                 public_key_pem=resolved_pem,
+                jwks_url=resolved_jwks_url,
                 hs256_secret=resolved_secret,
                 allowed_issuers=allowed_issuers,
                 allowed_audiences=allowed_audiences,
+                jwks_payload=jwks_payload,
             )
         if alg == "HS256" and resolved_secret:
             return _decode_verified_jwt(
                 clean_token,
                 strict_rs256=False,
                 public_key_pem=resolved_pem,
+                jwks_url=resolved_jwks_url,
                 hs256_secret=resolved_secret,
                 allowed_issuers=allowed_issuers,
                 allowed_audiences=allowed_audiences,
+                jwks_payload=jwks_payload,
             )
 
     return TantraIdentity(
@@ -264,3 +352,60 @@ def verify_bearer_token(
         is_tantra_verified=False,
         raw_token=clean_token,
     )
+
+
+def _normalize_identity_text(value: str) -> str:
+    norm = unicodedata.normalize("NFKC", value or "").casefold().strip()
+    return "".join(ch for ch in norm if unicodedata.category(ch) != "Cf").strip()
+
+
+def bind_identity_to_reviewer(
+    claimed_identity: str,
+    identity: TantraIdentity,
+    *,
+    strict: Optional[bool] = None,
+) -> Tuple[str, Dict[str, Any]]:
+    """Enforce CMO-P1-14: bind approval/sign-off reviewer_identity to verified JWT subject.
+
+    When strict RS256 mode is enabled or a real RS256/HS256 JWT was verified, the submitted
+    reviewer/signer identity must match the verified JWT `sub` claim (either exact match
+    or all subject identifier tokens present in the submitted display/title string).
+    In non-strict DEV_BEARER/AUTH_DISABLED modes, existing reviewer strings are accepted
+    while recording token provenance in binding metadata.
+    """
+    claimed_clean = (claimed_identity or "").strip()
+    enforce = api_settings.auth_strict_rs256 if strict is None else strict
+    requires_binding = enforce or identity.auth_method in ("RS256", "HS256")
+
+    if not requires_binding:
+        return claimed_clean, {
+            "identity_bound": False,
+            "token_subject": identity.actor,
+            "token_auth_method": identity.auth_method,
+            "token_verified": identity.is_tantra_verified,
+        }
+
+    actor_norm = _normalize_identity_text(identity.actor)
+    claimed_norm = _normalize_identity_text(claimed_clean)
+    actor_tokens = [w for w in re.split(r"[\s_.\-@]+", actor_norm) if len(w) >= 2]
+    claimed_tokens = set(re.split(r"[\s_.\-@,/]+", claimed_norm))
+
+    matches = bool(actor_norm and claimed_norm) and (
+        claimed_norm == actor_norm
+        or claimed_norm.startswith(actor_norm + " ")
+        or claimed_norm.startswith(actor_norm + "-")
+        or (bool(actor_tokens) and all(tok in claimed_tokens for tok in actor_tokens))
+    )
+
+    if not matches:
+        raise ReviewerIdentityMismatchError(
+            f"Verified JWT subject '{identity.actor}' does not match submitted identity '{claimed_clean}' (CMO-P1-14)."
+        )
+
+    return claimed_clean, {
+        "identity_bound": True,
+        "token_subject": identity.actor,
+        "token_auth_method": identity.auth_method,
+        "token_verified": identity.is_tantra_verified,
+        "token_issuer": identity.issuer,
+    }

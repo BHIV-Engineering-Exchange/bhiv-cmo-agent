@@ -8,6 +8,7 @@ from typing import Any, Dict, List
 from fastapi import APIRouter, Depends
 
 from evidence_rag.api.schemas import KnowledgeQueryRequest, KnowledgeQueryResponse
+from evidence_rag.api.contract_validator import validate_intelligence_output
 from evidence_rag.api.dependencies import get_workflow, verify_tantra_token
 from evidence_rag.evidence import CitationValidator
 from evidence_rag.schemas import ResponseStatus
@@ -156,6 +157,52 @@ def _build_observed_facts(
     return facts
 
 
+def _finalize_validated_query_response(
+    candidate: KnowledgeQueryResponse,
+    *,
+    query_text: str,
+    trace_id: str,
+) -> KnowledgeQueryResponse:
+    """Validate every /query response against cmo.intelligence_output.v1.1.1 at runtime (POD-06)."""
+    validation = validate_intelligence_output(candidate.model_dump())
+    if validation["valid"]:
+        return candidate
+
+    logger.error(
+        "POD-06 runtime contract validation failed for trace_id=%s: %s",
+        trace_id,
+        validation["errors"],
+    )
+    return KnowledgeQueryResponse(
+        schema_version="v1.1.1",
+        trace_id=trace_id,
+        status="ERROR",
+        evidence_ids={"document_ids": [], "chunk_ids": []},
+        observed_facts=[],
+        retrieved_evidence=[],
+        provenance=[],
+        freshness=None,
+        confidence=None,
+        inference=[],
+        assumptions=[],
+        unknowns=[
+            "Response failed cmo.intelligence_output.v1.1.1 runtime contract validation."
+        ],
+        risks=[],
+        recommendation=None,
+        limitations=[e["message"] for e in validation["errors"]],
+        error={
+            "error_code": "CONTRACT_VALIDATION_FAILED",
+            "detail": "Runtime /query payload failed cmo.intelligence_output.v1.1.1 schema validation.",
+            "validation_errors": validation["errors"],
+        },
+        query=query_text,
+        answer="ERROR: Intelligence output failed cmo.intelligence_output.v1.1.1 runtime contract validation.",
+        citations=[],
+        evidence=[],
+    )
+
+
 @router.post("/query", response_model=KnowledgeQueryResponse)
 def query_knowledge_base(
     req: KnowledgeQueryRequest,
@@ -174,27 +221,31 @@ def query_knowledge_base(
             ResponseStatus.GENERATION_UNAVAILABLE,
         ):
             mapped_status = "INVALID_INPUT" if response.status == ResponseStatus.INVALID_INPUT else "ERROR"
-            return KnowledgeQueryResponse(
-                schema_version="v1.1.1",
+            return _finalize_validated_query_response(
+                KnowledgeQueryResponse(
+                    schema_version="v1.1.1",
+                    trace_id=trace_id,
+                    status=mapped_status,
+                    evidence_ids={"document_ids": [], "chunk_ids": []},
+                    observed_facts=[],
+                    retrieved_evidence=[],
+                    provenance=[],
+                    freshness=None,
+                    confidence=None,
+                    inference=[],
+                    assumptions=[],
+                    unknowns=[response.answer],
+                    risks=[],
+                    recommendation=None,
+                    limitations=list(response.limitations or ["Execution halted prior to retrieval."]),
+                    error={"error_code": response.status.value, "detail": response.answer},
+                    query=req.query,
+                    answer=response.answer,
+                    citations=[],
+                    evidence=[],
+                ),
+                query_text=req.query,
                 trace_id=trace_id,
-                status=mapped_status,
-                evidence_ids={"document_ids": [], "chunk_ids": []},
-                observed_facts=[],
-                retrieved_evidence=[],
-                provenance=[],
-                freshness=None,
-                confidence=None,
-                inference=[],
-                assumptions=[],
-                unknowns=[response.answer],
-                risks=[],
-                recommendation=None,
-                limitations=list(response.limitations or ["Execution halted prior to retrieval."]),
-                error={"error_code": response.status.value, "detail": response.answer},
-                query=req.query,
-                answer=response.answer,
-                citations=[],
-                evidence=[],
             )
 
         # Insufficient evidence abstention: empty evidence_ids/retrieved_evidence and confidence=None (CMO-P1-13)
@@ -206,27 +257,31 @@ def query_knowledge_base(
             limitations = list(response.limitations or [
                 "Retrieval did not meet the sufficiency threshold. No answer was generated."
             ])
-            return KnowledgeQueryResponse(
-                schema_version="v1.1.1",
+            return _finalize_validated_query_response(
+                KnowledgeQueryResponse(
+                    schema_version="v1.1.1",
+                    trace_id=trace_id,
+                    status="INSUFFICIENT_EVIDENCE",
+                    evidence_ids={"document_ids": [], "chunk_ids": []},
+                    observed_facts=[],
+                    retrieved_evidence=[],
+                    provenance=[],
+                    freshness=freshness,
+                    confidence=None,
+                    inference=[],
+                    assumptions=[],
+                    unknowns=unknowns,
+                    risks=[],
+                    recommendation=None,
+                    limitations=limitations,
+                    error=None,
+                    query=req.query,
+                    answer=response.answer,
+                    citations=[],
+                    evidence=[],
+                ),
+                query_text=req.query,
                 trace_id=trace_id,
-                status="INSUFFICIENT_EVIDENCE",
-                evidence_ids={"document_ids": [], "chunk_ids": []},
-                observed_facts=[],
-                retrieved_evidence=[],
-                provenance=[],
-                freshness=freshness,
-                confidence=None,
-                inference=[],
-                assumptions=[],
-                unknowns=unknowns,
-                risks=[],
-                recommendation=None,
-                limitations=limitations,
-                error=None,
-                query=req.query,
-                answer=response.answer,
-                citations=[],
-                evidence=[],
             )
 
         # ANSWERED or CONFLICT_DETECTED
@@ -275,49 +330,57 @@ def query_knowledge_base(
                 f"Conflicting policy guidance detected on '{response.conflicting_evidence.topic}'; human policy resolution required."
             )
 
-        return KnowledgeQueryResponse(
-            schema_version="v1.1.1",
+        return _finalize_validated_query_response(
+            KnowledgeQueryResponse(
+                schema_version="v1.1.1",
+                trace_id=trace_id,
+                status=response.status.value,
+                evidence_ids={"document_ids": doc_ids, "chunk_ids": chunk_ids},
+                observed_facts=observed_facts,
+                retrieved_evidence=evidence_data,
+                provenance=provenance,
+                freshness=freshness,
+                confidence=response.confidence,
+                inference=[],
+                assumptions=[],
+                unknowns=unknowns,
+                risks=risks,
+                recommendation=None,
+                limitations=limitations,
+                error=None,
+                query=req.query,
+                answer=response.answer,
+                citations=citations_data,
+                evidence=evidence_data,
+            ),
+            query_text=req.query,
             trace_id=trace_id,
-            status=response.status.value,
-            evidence_ids={"document_ids": doc_ids, "chunk_ids": chunk_ids},
-            observed_facts=observed_facts,
-            retrieved_evidence=evidence_data,
-            provenance=provenance,
-            freshness=freshness,
-            confidence=response.confidence,
-            inference=[],
-            assumptions=[],
-            unknowns=unknowns,
-            risks=risks,
-            recommendation=None,
-            limitations=limitations,
-            error=None,
-            query=req.query,
-            answer=response.answer,
-            citations=citations_data,
-            evidence=evidence_data,
         )
     except Exception as e:
         logger.error(f"Error handling query request: {e}")
-        return KnowledgeQueryResponse(
-            schema_version="v1.1.1",
+        return _finalize_validated_query_response(
+            KnowledgeQueryResponse(
+                schema_version="v1.1.1",
+                trace_id=trace_id,
+                status="ERROR",
+                evidence_ids={"document_ids": [], "chunk_ids": []},
+                observed_facts=[],
+                retrieved_evidence=[],
+                provenance=[],
+                freshness=None,
+                confidence=None,
+                inference=[],
+                assumptions=[],
+                unknowns=["Answer could not be produced due to an internal query execution error."],
+                risks=[],
+                recommendation=None,
+                limitations=[f"Query execution failed: {str(e)}"],
+                error={"error_code": "QUERY_EXECUTION_ERROR", "detail": str(e)},
+                query=req.query,
+                answer=f"ERROR: Query execution error: {str(e)}",
+                citations=[],
+                evidence=[],
+            ),
+            query_text=req.query,
             trace_id=trace_id,
-            status="ERROR",
-            evidence_ids={"document_ids": [], "chunk_ids": []},
-            observed_facts=[],
-            retrieved_evidence=[],
-            provenance=[],
-            freshness=None,
-            confidence=None,
-            inference=[],
-            assumptions=[],
-            unknowns=["Answer could not be produced due to an internal query execution error."],
-            risks=[],
-            recommendation=None,
-            limitations=[f"Query execution failed: {str(e)}"],
-            error={"error_code": "QUERY_EXECUTION_ERROR", "detail": str(e)},
-            query=req.query,
-            answer=f"ERROR: Query execution error: {str(e)}",
-            citations=[],
-            evidence=[],
         )

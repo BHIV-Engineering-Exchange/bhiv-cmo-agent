@@ -1,0 +1,150 @@
+"""PRANA State-Transition Telemetry Client.
+
+Emits telemetry ONLY on workflow/approval state transitions (never on /query reads):
+- cmo_execution_started
+- state_changed
+- approval_granted
+- approval_rejected
+- execution_failed
+- completed
+"""
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+import uuid
+import httpx
+
+from evidence_rag.api.config import api_settings
+from evidence_rag.logging_config import setup_logger
+
+logger = setup_logger("evidence_rag.api.prana_client")
+
+PRANA_TRANSITION_EVENTS = frozenset({
+    "cmo_execution_started",
+    "completed",
+    "approval_granted",
+    "approval_rejected",
+    "execution_failed",
+    "state_changed",
+})
+
+
+class PranaClient:
+    """HTTP client pushing state-transition events to BHIV PRANA ingest endpoint."""
+
+    def __init__(
+        self,
+        ingest_url: Optional[str] = None,
+        api_key: Optional[str] = None,
+        timeout_seconds: Optional[float] = None,
+        http_client: Optional[httpx.Client] = None,
+    ) -> None:
+        self.ingest_url = (api_settings.prana_ingest_url if ingest_url is None else ingest_url).strip()
+        self.api_key = (api_settings.prana_api_key if api_key is None else api_key).strip()
+        self.timeout_seconds = (
+            api_settings.prana_timeout_seconds if timeout_seconds is None else timeout_seconds
+        )
+        self._http_client = http_client
+        self.last_event: Optional[Dict[str, Any]] = None
+        self.event_log: List[Dict[str, Any]] = []
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self.ingest_url and self.api_key)
+
+    def status_snapshot(self) -> Dict[str, Any]:
+        return {
+            "ingest_url": self.ingest_url or None,
+            "configured": self.is_configured,
+            "allowed_events": sorted(PRANA_TRANSITION_EVENTS),
+            "last_event": self.last_event,
+            "total_recorded_events": len(self.event_log),
+        }
+
+    def emit_transition(
+        self,
+        event_type: str,
+        *,
+        entity_id: str,
+        trace_id: str,
+        actor: Optional[str] = None,
+        payload: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Send a single validated PRANA state-transition event cleanly."""
+        if event_type not in PRANA_TRANSITION_EVENTS:
+            raise ValueError(
+                f"Unsupported PRANA event '{event_type}'. Allowed: {sorted(PRANA_TRANSITION_EVENTS)}"
+            )
+
+        body = {
+            "event_id": f"prana-{uuid.uuid4().hex[:12]}",
+            "event_type": event_type,
+            "service": "CMO_AGENT",
+            "entity_id": entity_id,
+            "trace_id": trace_id,
+            "actor": actor or "CMO_AGENT",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "payload": payload or {},
+        }
+
+        if not self.is_configured:
+            record = {
+                "sent": False,
+                "status": "PRANA_KEY_MISSING" if not self.api_key else "PRANA_URL_MISSING",
+                "event_type": event_type,
+                "entity_id": entity_id,
+                "trace_id": trace_id,
+            }
+            self.last_event = record
+            self.event_log.append(record)
+            return record
+
+        headers = {
+            "Content-Type": "application/json",
+            "x-prana-api-key": self.api_key,
+            "X-Trace-Id": trace_id,
+        }
+        try:
+            if self._http_client is not None:
+                resp = self._http_client.post(
+                    self.ingest_url,
+                    json=body,
+                    headers=headers,
+                    timeout=self.timeout_seconds,
+                )
+            else:
+                with httpx.Client(timeout=self.timeout_seconds) as client:
+                    resp = client.post(self.ingest_url, json=body, headers=headers)
+
+            if resp.status_code in (200, 201, 202):
+                record = {
+                    "sent": True,
+                    "status": "INGESTED",
+                    "http_status": resp.status_code,
+                    "event_type": event_type,
+                    "entity_id": entity_id,
+                    "trace_id": trace_id,
+                }
+            else:
+                record = {
+                    "sent": False,
+                    "status": f"HTTP_{resp.status_code}",
+                    "http_status": resp.status_code,
+                    "event_type": event_type,
+                    "entity_id": entity_id,
+                    "trace_id": trace_id,
+                    "detail": resp.text,
+                }
+        except Exception as exc:
+            logger.debug("PRANA ingest unavailable (%s): %s", self.ingest_url, exc)
+            record = {
+                "sent": False,
+                "status": "PRANA_UNREACHABLE",
+                "event_type": event_type,
+                "entity_id": entity_id,
+                "trace_id": trace_id,
+                "reason": str(exc),
+            }
+
+        self.last_event = record
+        self.event_log.append(record)
+        return record

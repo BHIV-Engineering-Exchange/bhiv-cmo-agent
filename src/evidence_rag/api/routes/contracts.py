@@ -9,7 +9,7 @@ from evidence_rag.api.contract_validator import (
     load_intelligence_contract_schema,
     validate_intelligence_output,
 )
-from evidence_rag.api.dependencies import get_workflow, verify_tantra_token
+from evidence_rag.api.dependencies import get_prana_client, get_workflow, verify_tantra_token
 from evidence_rag.workflow import DecisionWorkflow
 from evidence_rag.workflow_schemas import WorkflowStatus
 
@@ -47,6 +47,12 @@ def validate_intelligence_output_payload(
     return validate_intelligence_output(payload)
 
 
+@router.get("/prana/status")
+def get_prana_telemetry_status(token: str = Depends(verify_tantra_token)) -> Dict[str, Any]:
+    """Report PRANA state-transition ingest configuration and recent delivery status."""
+    return get_prana_client().status_snapshot()
+
+
 @router.get("/execution/status")
 def get_execution_guardrail_status(token: str = Depends(verify_tantra_token)) -> Dict[str, Any]:
     """Report campaign publishing / external execution safety boundary state."""
@@ -74,6 +80,12 @@ def attempt_campaign_execution(
     with a matching approved contract AND the proposal has explicit human managerial APPROVAL.
     """
     if not api_settings.cmo_execution_enabled or not api_settings.cmo_execution_approved_contract_id:
+        get_prana_client().emit_transition(
+            "execution_failed",
+            entity_id=req.proposal_id,
+            trace_id=req.proposal_id,
+            payload={"reason": "EXECUTION_DISABLED", "action": req.action},
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
