@@ -6,10 +6,14 @@ Produced: 2026-12-08 (Day 1 convergence packet). Status vocabulary: VERIFIED LIV
 
 | ID | Description | Owner | Status | Notes / Source |
 | --- | --- | --- | --- | --- |
-| `GAP-22` | Benchmark commit/folder provenance `UNKNOWN` (14-query benchmark reported at `6136be3`, Python 3.11.9) | Rhugved | `UNKNOWN` | Pending `git rev-parse HEAD` & `git remote -v` from benchmark run folder (2026-12-07 audit) |
+| `GAP-22` | Benchmark commit/folder provenance `UNKNOWN` (14-query benchmark reported at `6136be3`, Python 3.11.9) | Rhugved | `UNKNOWN` | Pending `git rev-parse HEAD` & `git remote -v` from benchmark run folder (2026-12-07 audit). **Update 2026-12-10 (Pratik's message):** the `219` passed run was at `1961bb5`; canonical commit is `e1b9388`. The commit part is answered by Pratik; the git remote of the benchmark folder is still `UNKNOWN` (owner: Rhugved). |
 | `GAP-23` | MASTERDB schema mismatch: NIYANTRAN 5-field model vs CMO `WorkflowRecord` 16-field model | Kavy, Pratik | `BLOCKED` | PO Option C (2026-12-08): keep local `records.json` for Phase 1; defer 16-field remote persistence to Phase 2 |
 | `GAP-24` | MASTERDB API format not yet verified via `/openapi.json` | Kavy, Rhugved | `BLOCKED` | Kavy confirmed REST flow (`GET /capabilities`, `GET /capabilities/{id}/contract`, `POST /capabilities/{id}/access`, `POST /capabilities/{id}/retrieve`) for `cap-cmo-marketing-intelligence` (2026-12-08) |
 | `GAP-25` | `PRANA_API_KEY` not received for `x-prana-api-key` header | Rukkaiya | `BLOCKED` | `POST http://163.128.209.18:8103/prana/ingest` marked `APPLICABLE` on state transitions only (2026-12-08) |
+| `GAP-26` | `requirements.lock` is stale (generated 2026-11-11, `numpy==2.4.6`, no `fastapi`, `uvicorn`, `PyJWT[crypto]`, `jsonschema`). `Dockerfile` and `.github/workflows/cicd.yml` install `numpy==1.26.4` and `requirements.txt`. Fix: regenerate or drop. Severity: Low. | Rhugved | `VERIFIED NON-PRODUCTION` | Confirmed by Pratik 2026-12-10 |
+| `GAP-27` | `GAP-COMP-02` (`0.2796`, `TRC-QRY-20261209-61896D3D`, cited `DOC-MKT-001`, `DOC-MKT-004`, `DOC-MKT-003` — does not address the question: `"Competitor Trademark Bidding: Prohibited across all paid search ad networks"`) and `GAP-PROD-02` (`0.2912`, `TRC-QRY-20261209-D6613E25`, cited `DOC-MKT-001`, `DOC-MKT-002` — does not address the question: `"driving a 25% increase in sales-qualified enterprise leads (SQLs)"`) returned `ANSWERED` in local capture although corpus has no Competitor or Product/GTM docs. The `PO-DEF-06` guard present in `4313a66` did not block these two queries. Whether the sufficiency floor allowed them through: `UNKNOWN` (not investigated). Severity: Medium. | Rupam and Pratik (to be confirmed) | `VERIFIED NON-PRODUCTION` | `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/LIVE_RESEARCH_EVIDENCE/RUN_RECORD.md` |
+| `GAP-28` | `logs/rag_system.log` is tracked in git and changes whenever the app runs. Severity: Low. | Rhugved | `VERIFIED NON-PRODUCTION` | `git ls-files logs` |
+| `GAP-29` | `ArthaClient` and `MasterDBPersistenceAdapter` are tested only against `httpx.MockTransport` mocks. No live URL and no live trace ID. | Rhugved | `SIMULATED` | Pratik (2026-12-10) |
 
 ## 2. Platform & Integration Blockers
 
@@ -29,8 +33,16 @@ Produced: 2026-12-08 (Day 1 convergence packet). Status vocabulary: VERIFIED LIV
 
 | ID | Description | Owner | Status | Source |
 | --- | --- | --- | --- | --- |
+<<<<<<< HEAD
 | `CMO-P1-14` | `reviewer_identity` / `signer_identity` bound to JWT `sub` when TANTRA RS256/JWKS token verified; dev fallback explicitly flags `identity_bound=false` | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/routes/proposals.py`, `src/evidence_rag/api/routes/governance.py`, `tests/functional/test_convergence_runtime_items.py` |
 | `POD-06` | `/query` emits `schema_version="v1.1.1"` and runs `validate_intelligence_output` at runtime (returning structured error + `confidence: null` on failure) | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/schemas.py`, `src/evidence_rag/api/routes/query.py`, `tests/functional/test_convergence_runtime_items.py`, `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/API_REQUEST_RESPONSE_SAMPLES/journey_a_01_query_answered_v1_1_1.json` |
+=======
+| `CMO-P1-14` | `reviewer_identity` / `signer_identity` validated from request body, not bound to JWT `sub` claim | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/routes/proposals.py`, `src/evidence_rag/api/routes/governance.py` |
+| `POD-06` | `/query` still emits `schema_version="v1.1.0"` (4 hardcoded places) and does not run `validate_intelligence_output` at runtime | Rhugved | `PROPOSED` | `src/evidence_rag/api/schemas.py`, `src/evidence_rag/api/routes/query.py`. **Update:** fixed in `09ace26` (`PO-DEF-01`); `8` of `8` local responses emit `v1.1.1`. Runtime validation (`POD-06`) is open. |
+
+## Situation notes
+- `09ace26` was authored by `RupamPatne07` in `src/` (Rhugved's module) while Rhugved was on leave. Rhugved's review and Pratik's written authorization are open.
+>>>>>>> 1d8f7f7 (docs(day4): record 6/8 local abstention result, canonical commit e1b9388, stale lockfile, authorship of 09ace26 and stale schema_version notes)
 
 ## 4. Pratik-Confirmed Owner / ETA Action Items (2026-12-08)
 
