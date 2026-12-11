@@ -14,6 +14,9 @@ Produced: 2026-12-08 (Day 1 convergence packet). Status vocabulary: VERIFIED LIV
 | `GAP-27` | `GAP-CUST-02`, `GAP-COMP-02`, `GAP-PROD-02`, `GAP-REP-02` previously returned `ANSWERED` (`0.6923` = `9/13` abstention accuracy in `20dee93`) | Rhugved / Rupam / Pratik | `VERIFIED NON-PRODUCTION` | **Closed locally in `be9678a` (`2026-12-11`):** fixed via word-boundary short-token matching in `retrieval.py` + consolidated `_should_abstain_unbacked_query()` in `generation.py`. Updated `benchmark_26q_eval.json` hits **`13/13` (`abstention_accuracy = 1.0`, `status_accuracy = 0.9615`)** (`ISO-01` abstains on `marketing_index` by domain isolation). |
 | `GAP-28` | `logs/rag_system.log` is tracked in git and changes whenever the app runs. Severity: Low. | Rhugved | `VERIFIED NON-PRODUCTION` | `git ls-files logs` |
 | `GAP-29` | `ArthaClient` and `MasterDBPersistenceAdapter` are tested only against `httpx.MockTransport` mocks. No live URL and no live trace ID. | Rhugved | `SIMULATED` | Pratik (2026-12-10) |
+| `GAP-30` | `benchmark_26q_eval.json` `REPORTED` `abstention_accuracy=0.6923` (`9/13`, `recall=0.9231`); `GAP-CUST-02`, `GAP-COMP-02`, `GAP-PROD-02`, `GAP-REP-02` returned `ANSWERED`, `ISO-01` returned `INSUFFICIENT_EVIDENCE`. **Update (2026-12-11, `49d8fa1`):** Pratik `REPORTED` `243 passed in 13.16s` and `abstention_accuracy = 1.0` (`13/13 POD-12 PASS`, closed locally). | Rhugved / Pratik | `VERIFIED NON-PRODUCTION` | `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/ABSTENTION_FAILURE_ANALYSIS.md` |
+| `GAP-31` | `BIQOS_SYSTEM_INTEGRATION_MATRIX.csv` and `CXO_INTEGRATION_MATRIX.csv` on `origin` mark mock-only rows (`PRANA`, `Bucket`, `InsightFlow`, `VAJRA`, `ARTHA`, `Workflow Executor`, `CXO Suite`) as `VERIFIED NON-PRODUCTION` instead of `SIMULATED` or `PROPOSED`. | Rhugved | `SIMULATED` | `origin/feat/cmo-v2-convergence-po` |
+| `GAP-32` | `GAP-22`: Rhugved's `EOD_DAY3_RHUGVED.md` & `HANDOVER.md` list `Rupam072006/evidence-grounded-rag` as remote, which differs from `BHIV-Engineering-Exchange/bhiv-cmo-agent`: `UNKNOWN`. | Rhugved | `UNKNOWN` | `origin/feat/cmo-v2-convergence-po` |
 
 ## 2. Platform & Integration Blockers
 
@@ -34,11 +37,11 @@ Produced: 2026-12-08 (Day 1 convergence packet). Status vocabulary: VERIFIED LIV
 | ID | Description | Owner | Status | Source |
 | --- | --- | --- | --- | --- |
 | `CMO-P1-14` | `reviewer_identity` / `signer_identity` bound to JWT `sub` when TANTRA RS256/JWKS token verified; dev fallback explicitly flags `identity_bound=false` | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/routes/proposals.py`, `src/evidence_rag/api/routes/governance.py`, `tests/functional/test_convergence_runtime_items.py` |
-| `POD-06` | `/query` emits `schema_version="v1.1.1"` (`PO-DEF-01` from `09ace26`) and runs `validate_intelligence_output` at runtime (returning structured error + `confidence: null` on failure) | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/schemas.py`, `src/evidence_rag/api/routes/query.py`, `tests/functional/test_convergence_runtime_items.py`, `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/API_REQUEST_RESPONSE_SAMPLES/journey_a_01_query_answered_v1_1_1.json` |
+| `POD-06` | `/query` emits `schema_version="v1.1.1"` (`09ace26` `PO-DEF-01`) and runs `validate_intelligence_output` at runtime (`5da638b`, returning structured error + `confidence: null` on failure) | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/schemas.py`, `src/evidence_rag/api/routes/query.py`, `tests/functional/test_convergence_runtime_items.py`, `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/API_REQUEST_RESPONSE_SAMPLES/journey_a_01_query_answered_v1_1_1.json` |
 
 ## Situation notes
 - `09ace26` (authored by `RupamPatne07` while Rhugved was on leave) reviewed and confirmed by Rhugved on 2026-12-11 (`schemas.py`, `query.py`, `generation.py`, `test_phase1_convergence_alignment.py`); integrated cleanly with `5da638b` and `be9678a`.
-- External mock-only integration rows updated to `SIMULATED` in integration matrices per Status Vocabulary (`GAP-31`).
+- External mock-only integration rows updated to `SIMULATED` / `BLOCKED` in integration matrices per Status Vocabulary (`GAP-31`).
 
 ## 4. Pratik-Confirmed Owner / ETA Action Items (2026-12-08)
 

@@ -1,4 +1,5 @@
-Produced: 2026-12-10 (`VERIFIED NON-PRODUCTION`). Updated runtime baseline: `be9678a` / `49d8fa1` (incorporating Rupam's `2026-12-10` `d1311d1` notes; superseding `2b7f264`).
+Produced: 2026-12-10 (`VERIFIED NON-PRODUCTION`). Updated runtime baseline: `be9678a` / `49d8fa1` (incorporating Rupam's `2026-12-10` `d1311d1` and `2026-12-11` `6feebd4` notes; superseding `2b7f264`).
+Canonical baseline note: `e1b9388` (Pratik) prior to `5da638b` -> `20dee93` -> `be9678a` convergence commits.
 
 # CMO Agent V2 — Developer & Operator Handover
 
@@ -32,6 +33,9 @@ This is the handover guide for **CMO Agent V2**, an evidence-grounded decision-s
 - **Standalone Validators:** `validate_examples_v1_1_1.py` (`3/3`) and `validate_phase1_samples_v1_1_1.py` (`3/3`).
 
 ---
+### Baseline & Defect History (`1d8f7f7`, `3201d18`, `49d8fa1`)
+- **Historical baselines:** `219` at `1961bb5`; `228/229` at `42ba949` (Rupam); `229/229` at `e1b9388` (Pratik); `242` at `20dee93`/`93c7fad` (26Q abstention `0.6923`, Pratik verdict `NOT ACCEPTED` in `3201d18`); `243/243` + `13/13` POD-12 abstention at `be9678a` / `49d8fa1`.
+- **History note:** `EOD_DAY1_RUPAM.md` line 35 says `/query` emits `v1.1.0`; updated in `09ace26` (`PO-DEF-01`, reviewed/confirmed by Rhugved) and `5da638b` (`POD-06` runtime validation).
 
 ## 4. How to Run, Reproduce Tests & Debug (`VERIFIED NON-PRODUCTION`)
 - **Python Environment:** Use **Python 3.11.9** in a clean **venv** (`numpy==1.26.4`). Install from `requirements.txt` (do **not** rely on `requirements.lock` alone — `requirements.lock` is stale per `GAP-26`, installs `numpy 2.4.6`, and omits `fastapi`, `uvicorn`, `PyJWT[crypto]`, `jsonschema`; `Dockerfile` and CI install `numpy==1.26.4` and `requirements.txt`).
