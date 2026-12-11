@@ -5,9 +5,9 @@
 | **Document ID** | `CMO-PO-12` |
 | **Version** | `1.0.0` (Day 3 Verification Run) |
 | **Owner** | Pratik Bhuwad — CMO Product Owner |
-| **Branch / Baseline** | `feat/cmo-v2-convergence-po` @ `09ace26` (reconciled with Rupam's `PO-DEF-01` & `PO-DEF-06` fixes) |
-| **Environment Exercised** | Local FastAPI `TestClient(create_app())` in isolated `.venv` (Python 3.11.9, `numpy==1.26.4`) — `VERIFIED NON-PRODUCTION` |
-| **Current PO Verdict** | **`NOT ACCEPTED`** *(Day 3 19:00 IST gate — `PO-DEF-01` & `PO-DEF-06` now FIXED locally on `09ace26`, but `PO-DEF-02` live search, Rhugved on leave, zero `VERIFIED LIVE` integrations, and no deployed target remain release-blocking)* |
+| **Branch / Baseline** | `feat/cmo-v2-convergence-po` @ `93c7fad` (reconciled with Rhugved's `5da638b`, `20dee93`, `93c7fad`) |
+| **Environment Exercised** | Local isolated `.venv` (Python 3.11.9, `numpy==1.26.4`, `NO_PROXY=127.0.0.1,localhost`) — `VERIFIED NON-PRODUCTION` |
+| **Current PO Verdict** | **`NOT ACCEPTED`** *(Locally hardened `242/242` on `93c7fad`, but `26Q` abstention `69.23% < 100%` (`POD-12`), `PO-DEF-02` live search missing, zero `VERIFIED LIVE` integrations, no deployed target, and Independent Tester reproduction pending)* |
 
 ---
 
@@ -36,16 +36,19 @@
 
 ---
 
-## 2. Abstention & Contract Fixes Verified on `09ace26` (`PO-DEF-06` & `PO-DEF-01`)
+## 2. Runtime & Benchmark Verification on `93c7fad`
 
-- **`PO-DEF-01` (`FIXED` on `09ace26`):** `src/evidence_rag/api/schemas.py` and `src/evidence_rag/api/routes/query.py` now emit `"schema_version": "v1.1.1"`.
-- **`PO-DEF-06` (`FIXED` on `09ace26`):** `src/evidence_rag/generation.py` now enforces an abstention guard for unbacked live-research queries, returning `INSUFFICIENT_EVIDENCE` with `confidence: null` (`TRC-QRY-20261209-B2838FF0`).
-- **Regression & Functional Re-Run on `09ace26`:** **`62 passed in 6.46s`** (`test_phase1_convergence_alignment.py` + all 6 functional journey suites).
+- **Full `pytest tests/` (verified locally):** **`242 passed in 13.69s`** (0 failed, 0 skipped).
+- **Journeys A, B, C, Failure Suite & Phase 1 Alignment:** **`11 passed in 2.19s`** (`tests/functional/test_convergence_journeys_and_failure_suite.py` + `tests/regression/test_phase1_convergence_alignment.py`).
+- **Closed Runtime Items (`VERIFIED NON-PRODUCTION`):** `POD-06` (`/query` `v1.1.1` + `validate_intelligence_output()`), `CMO-P1-14` (JWT `sub` binding), `GAP-22` (`--queries`/`--output` CLI flags), `cmo_ops.py` (`/api/v1/planning/campaigns`, `/content/briefs`, `/calendar/entries`, `/tasks`, `/cxo/exchange`), and fail-closed ecosystem adapters.
+- **26Q Benchmark Finding (`CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/TEST_RESULTS/benchmark_26q_eval.json`):**
+  - `mean_recall_at_4=0.9231` (`>= 90%` PASS), `domain_isolation=1.0` (PASS), `citation_validity_rate=1.0` (PASS).
+  - **`abstention_accuracy=0.6923` (`9/13`) — FAIL (`POD-12` requires `100%`):** `GAP-CUST-02`, `GAP-COMP-02`, `GAP-PROD-02`, and `GAP-REP-02` returned `ANSWERED` instead of `INSUFFICIENT_EVIDENCE`, and `ISO-01` returned `INSUFFICIENT_EVIDENCE` instead of `ANSWERED`.
 
 ---
 
 ## 3. PO Decisions on Open Convergence Items
 
-1. **Rhugved's Blocked Items (On Leave 2–3 Days):** Keep **`BLOCKED`** for the 72-hour gate (`POD-06`, `CMO-P1-14`, `GAP-22`, deployment, live search path, `--queries`/`--output` flags) unless leadership assigns an interim runtime owner.
+1. **Runtime & Benchmark Follow-Up:** Rhugved's `93c7fad` closes `POD-06`, `CMO-P1-14`, and `GAP-22` locally; remaining code-level blocker is the `26Q` abstention gap (`69.23%` vs. `100%` `POD-12` gate).
 2. **Platform Owner Confirmations:** Confirmed **Nupur (`MDU`)**, **Prakash (`VAJRA`)**, **Ashmit (`ARTHA` / `MANTRA` / `YANTRA`)**, and **Rudra (`Workflow Executor`)** as recorded in `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/BIQOS_SYSTEM_INTEGRATION_MATRIX.csv`.
 3. **MASTERDB `WorkflowRecord` Persistence:** **Option C** locked — keep local `records.json` for Phase 1; remote `NIYANTRAN` / `WorkflowRecord` persistence remains `BLOCKED` until Phase 2 schema approval.
