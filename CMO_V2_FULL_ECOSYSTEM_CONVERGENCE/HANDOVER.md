@@ -36,7 +36,7 @@ This is the handover guide for **CMO Agent V2**, an evidence-grounded decision-s
 ## 4. How to Run, Reproduce Tests & Debug (`VERIFIED NON-PRODUCTION`)
 - **Python Environment:** Python `3.11.9` in `.venv` (`numpy==1.26.4`). Install dependencies from `requirements.txt` (not `requirements.lock` alone).
 - **Proxy Note:** If a local HTTP proxy intercepts loopback traffic, set `NO_PROXY=127.0.0.1,localhost`.
-- **Run Full Pytest Suite (`242 passed in 17.73s`):**
+- **Run Full Pytest Suite (`243 passed in 17.85s`):**
   ```powershell
   .\.venv\Scripts\python.exe -m pytest tests/ -v --tb=short
   ```

@@ -1,7 +1,8 @@
 # Deployment Proof & Environment Status (`DEPLOYMENT_PROOF`)
 
-**Status:** `BLOCKED` (Live/Staging Cloud Deployment) | `VERIFIED NON-PRODUCTION` (Static Compose Config Validation & In-Process Health Probe)  
-**Branch / Release Candidate Commit:** `feat/cmo-v2-convergence-po` at `20dee93`  
+**Status:** `BLOCKED` (Live/Staging Cloud Deployment; CI VM deployment is restricted to `main` branch only) | `VERIFIED NON-PRODUCTION` (Static Compose Config Validation & In-Process Health Probe)  
+**Formal PO Acceptance Verdict:** `NOT ACCEPTED` until deployed target, live integration traces, and Independent Tester sign-off are complete (`VERIFIED NON-PRODUCTION` complete with `13/13` POD-12 abstention accuracy)  
+**Branch / Release Candidate Commit:** `feat/cmo-v2-convergence-po` (see latest `git log -1`)  
 **Owner:** Rhugved (Runtime / Integration)
 
 ---

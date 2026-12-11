@@ -250,3 +250,22 @@ def test_benchmark_cli_supports_external_queries_and_output(tmp_path) -> None:
     assert data["abstention_expected_count"] == 2
     assert data["abstention_correct_count"] == 2
     assert data["abstention_accuracy"] == 1.0
+
+
+def test_pod12_26q_abstention_accuracy_is_100_percent(tmp_path) -> None:
+    """POD-12 gate: all 13/13 expected abstention queries in query_set.csv must abstain."""
+    import sys
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    import evaluate_cmo_marketing_reproducible as eval_mod
+
+    csv_path = REPO_ROOT / "CMO_V2_CONVERGENCE_RUPAM" / "CMO_RETRIEVAL_EVALUATION" / "query_set.csv"
+    out_file = tmp_path / "pod12_26q_eval.json"
+    eval_mod.main(["--queries", str(csv_path), "--output", str(out_file)])
+
+    data = json.loads(out_file.read_text(encoding="utf-8"))
+    assert data["abstention_expected_count"] == 13
+    assert data["abstention_correct_count"] == 13
+    assert data["abstention_accuracy"] == 1.0
+    statuses = {row["id"]: row["actual_status"] for row in data["results"]}
+    for qid in ("GAP-CUST-02", "GAP-COMP-02", "GAP-PROD-02", "GAP-REP-02"):
+        assert statuses[qid] == "INSUFFICIENT_EVIDENCE"

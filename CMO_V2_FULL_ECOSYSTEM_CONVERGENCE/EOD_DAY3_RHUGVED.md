@@ -24,11 +24,12 @@ Produced: 2026-12-10 (`VERIFIED NON-PRODUCTION`). Status: Local runtime & eviden
 - **Docker Compose validation:** `docker compose config --quiet` and `docker compose -f docker-compose.production.template.yml config --quiet`
 
 ## 4. Tests, counts, pass/fail and raw logs
-- **Full Pytest Suite:** `242 passed` (`0` failed, `0` skipped) in `17.73s` (`TEST_RESULTS/full_pytest_raw_output.txt` recorded `242 passed in 17.80s`).
-- **Security / Approval / Integration Suite:** `64 passed` (`0` failed) in `5.45s` (`APPROVAL_AND_SECURITY_TESTS/security_approval_pytest_raw_output.txt`).
+- **Full Pytest Suite:** `243 passed` (`0` failed, `0` skipped) in `17.85s` (`TEST_RESULTS/full_pytest_raw_output.txt`).
+- **Security / Approval / Integration Suite:** `65 passed` (`0` failed) in `5.59s` (`APPROVAL_AND_SECURITY_TESTS/security_approval_pytest_raw_output.txt`).
 - **Journeys A, B, C & Failure Suite:** `4 passed` (`0` failed) in `1.21s` (`test_convergence_journeys_and_failure_suite.py`).
 - **14Q Benchmark (`benchmark_14q_eval.json`):** `mean_recall_at_4=1.0`, `mean_precision_at_4=0.5455`, `mrr=0.9394`, `status_accuracy=1.0`, `abstention_accuracy=1.0`, `domain_isolation=1.0`, `citation_validity_rate=1.0`.
-- **26Q Convergence CSV Benchmark (`benchmark_26q_eval.json`):** `total_queries=26`, `applicable_retrieval_queries=13`, `mean_recall_at_4=0.9231`, `mean_precision_at_4=0.4808`, `mrr=0.8718`, `status_accuracy=0.8077`, `abstention_expected_count=13`, `abstention_correct_count=9`, `abstention_accuracy=0.6923`, `domain_isolation=1.0`, `citation_validity_rate=1.0`.
+- **26Q Convergence CSV Benchmark (`benchmark_26q_eval.json`):** `total_queries=26`, `applicable_retrieval_queries=13`, `mean_recall_at_4=0.9231`, `mean_precision_at_4=0.4808`, `mrr=0.8718`, `status_accuracy=0.9615`, `abstention_expected_count=13`, `abstention_correct_count=13`, `abstention_accuracy=1.0` (POD-12 100% gate passed), `domain_isolation=1.0`, `citation_validity_rate=1.0`.
+- **Formal PO Acceptance Posture:** `NOT ACCEPTED` (`VERIFIED NON-PRODUCTION` complete; cloud deployment runs on `main` branch only and awaits target VM/credentials + live integration traces + Independent Tester sign-off).
 - **Docker Compose Config Check (`DEPLOYMENT_PROOF/docker_compose_validation_output.txt`):** Dev & Prod templates exited `0` (Docker daemon not running locally on workstation; remote VM deploy `BLOCKED`).
 
 ## 5. Integration status by capability
