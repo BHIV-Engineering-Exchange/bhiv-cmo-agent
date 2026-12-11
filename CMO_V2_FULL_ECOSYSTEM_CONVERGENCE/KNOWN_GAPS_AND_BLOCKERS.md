@@ -14,6 +14,9 @@ Produced: 2026-12-08 (Day 1 convergence packet). Status vocabulary: VERIFIED LIV
 | `GAP-27` | `GAP-COMP-02` (`0.2796`, `TRC-QRY-20261209-61896D3D`, cited `DOC-MKT-001`, `DOC-MKT-004`, `DOC-MKT-003` — does not address the question: `"Competitor Trademark Bidding: Prohibited across all paid search ad networks"`) and `GAP-PROD-02` (`0.2912`, `TRC-QRY-20261209-D6613E25`, cited `DOC-MKT-001`, `DOC-MKT-002` — does not address the question: `"driving a 25% increase in sales-qualified enterprise leads (SQLs)"`) returned `ANSWERED` in local capture although corpus has no Competitor or Product/GTM docs. The `PO-DEF-06` guard present in `4313a66` did not block these two queries. Whether the sufficiency floor allowed them through: `UNKNOWN` (not investigated). Severity: Medium. | Rupam and Pratik (to be confirmed) | `VERIFIED NON-PRODUCTION` | `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/LIVE_RESEARCH_EVIDENCE/RUN_RECORD.md` |
 | `GAP-28` | `logs/rag_system.log` is tracked in git and changes whenever the app runs. Severity: Low. | Rhugved | `VERIFIED NON-PRODUCTION` | `git ls-files logs` |
 | `GAP-29` | `ArthaClient` and `MasterDBPersistenceAdapter` are tested only against `httpx.MockTransport` mocks. No live URL and no live trace ID. | Rhugved | `SIMULATED` | Pratik (2026-12-10) |
+| `GAP-30` | `benchmark_26q_eval.json` `REPORTED` `abstention_accuracy=0.6923` (`9/13`, `recall=0.9231`); `GAP-CUST-02`, `GAP-COMP-02`, `GAP-PROD-02`, `GAP-REP-02` returned `ANSWERED`, `ISO-01` returned `INSUFFICIENT_EVIDENCE`. | Rhugved / Pratik | `VERIFIED NON-PRODUCTION` | `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/ABSTENTION_FAILURE_ANALYSIS.md` |
+| `GAP-31` | `BIQOS_SYSTEM_INTEGRATION_MATRIX.csv` and `CXO_INTEGRATION_MATRIX.csv` on `origin` mark mock-only rows (`PRANA`, `Bucket`, `InsightFlow`, `VAJRA`, `ARTHA`, `Workflow Executor`, `CXO Suite`) as `VERIFIED NON-PRODUCTION` instead of `SIMULATED` or `PROPOSED`. | Rhugved | `SIMULATED` | `origin/feat/cmo-v2-convergence-po` |
+| `GAP-32` | `GAP-22`: Rhugved's `EOD_DAY3_RHUGVED.md` & `HANDOVER.md` list `Rupam072006/evidence-grounded-rag` as remote, which differs from `BHIV-Engineering-Exchange/bhiv-cmo-agent`: `UNKNOWN`. | Rhugved | `UNKNOWN` | `origin/feat/cmo-v2-convergence-po` |
 
 ## 2. Platform & Integration Blockers
 
@@ -33,16 +36,11 @@ Produced: 2026-12-08 (Day 1 convergence packet). Status vocabulary: VERIFIED LIV
 
 | ID | Description | Owner | Status | Source |
 | --- | --- | --- | --- | --- |
-<<<<<<< HEAD
 | `CMO-P1-14` | `reviewer_identity` / `signer_identity` bound to JWT `sub` when TANTRA RS256/JWKS token verified; dev fallback explicitly flags `identity_bound=false` | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/routes/proposals.py`, `src/evidence_rag/api/routes/governance.py`, `tests/functional/test_convergence_runtime_items.py` |
-| `POD-06` | `/query` emits `schema_version="v1.1.1"` and runs `validate_intelligence_output` at runtime (returning structured error + `confidence: null` on failure) | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/schemas.py`, `src/evidence_rag/api/routes/query.py`, `tests/functional/test_convergence_runtime_items.py`, `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/API_REQUEST_RESPONSE_SAMPLES/journey_a_01_query_answered_v1_1_1.json` |
-=======
-| `CMO-P1-14` | `reviewer_identity` / `signer_identity` validated from request body, not bound to JWT `sub` claim | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/routes/proposals.py`, `src/evidence_rag/api/routes/governance.py` |
-| `POD-06` | `/query` still emits `schema_version="v1.1.0"` (4 hardcoded places) and does not run `validate_intelligence_output` at runtime | Rhugved | `PROPOSED` | `src/evidence_rag/api/schemas.py`, `src/evidence_rag/api/routes/query.py`. **Update:** fixed in `09ace26` (`PO-DEF-01`); `8` of `8` local responses emit `v1.1.1`. Runtime validation (`POD-06`) is open. |
+| `POD-06` | `/query` emits `schema_version="v1.1.1"` (`09ace26` `PO-DEF-01`) and runs `validate_intelligence_output` at runtime (`5da638b`, returning structured error + `confidence: null` on failure) | Rhugved | `VERIFIED NON-PRODUCTION` | `src/evidence_rag/api/schemas.py`, `src/evidence_rag/api/routes/query.py`, `tests/functional/test_convergence_runtime_items.py`, `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/API_REQUEST_RESPONSE_SAMPLES/journey_a_01_query_answered_v1_1_1.json` |
 
 ## Situation notes
 - `09ace26` was authored by `RupamPatne07` in `src/` (Rhugved's module) while Rhugved was on leave. Rhugved's review and Pratik's written authorization are open.
->>>>>>> 1d8f7f7 (docs(day4): record 6/8 local abstention result, canonical commit e1b9388, stale lockfile, authorship of 09ace26 and stale schema_version notes)
 
 ## 4. Pratik-Confirmed Owner / ETA Action Items (2026-12-08)
 
