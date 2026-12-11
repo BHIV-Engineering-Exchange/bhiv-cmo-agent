@@ -1,4 +1,5 @@
 Produced: 2026-12-11. Status: PROPOSED draft. Results marked REPORTED were not run by Rupam.
+> **Update (2026-12-11, `49d8fa1` / `be9678a`):** Pratik `REPORTED` that `be9678a` / `49d8fa1` fixed all 4 non-abstaining `26Q` queries (`GAP-CUST-02`, `GAP-COMP-02`, `GAP-PROD-02`, `GAP-REP-02`), achieving `243 passed in 13.16s` and `abstention_accuracy = 1.0` (`13/13 POD-12 PASS`, `VERIFIED NON-PRODUCTION` / `REPORTED`).
 
 # Abstention Failure Analysis (`benchmark_26q_eval.json`)
 
