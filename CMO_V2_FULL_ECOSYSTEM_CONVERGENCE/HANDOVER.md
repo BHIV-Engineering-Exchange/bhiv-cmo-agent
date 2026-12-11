@@ -1,4 +1,9 @@
+<<<<<<< HEAD
 Produced: 2026-12-10 (`VERIFIED NON-PRODUCTION`). Updated runtime baseline: `20dee93` (superseding Rupam's 2026-12-09 `2b7f264` draft).
+=======
+Produced: 2026-12-09. Status: PROPOSED draft. Baseline: 2b7f264.
+Baseline updated 2026-12-10: canonical commit e1b9388 (Pratik). Text above was written at the earlier baseline. src, tests, configs, data and scripts are identical between 4313a66 and e1b9388.
+>>>>>>> 1d8f7f7 (docs(day4): record 6/8 local abstention result, canonical commit e1b9388, stale lockfile, authorship of 09ace26 and stale schema_version notes)
 
 # CMO Agent V2 — Developer & Operator Handover
 
@@ -26,12 +31,30 @@ This is the handover guide for **CMO Agent V2**, an evidence-grounded decision-s
 
 ---
 
+<<<<<<< HEAD
 ## 3. Canonical Intelligence Contract (`cmo.intelligence_output.v1.1.1`)
 - **Schema File:** `CMO_V2_CONVERGENCE_RUPAM/CMO_INTELLIGENCE_OUTPUT_CONTRACTS/v1.1.1/intelligence_output.v1.1.1.schema.json`
 - **Runtime Enforcement:** `src/evidence_rag/api/contract_validator.py` runs inside `/api/v1/query` (`query.py`) and is exposed at `/api/v1/contracts/intelligence-output/validate`. Validation failure returns a structured error object with `confidence: null`.
 - **Standalone Validators:** `validate_examples_v1_1_1.py` (`3/3`) and `validate_phase1_samples_v1_1_1.py` (`3/3`).
 
 ---
+=======
+## 4. How to Reproduce the Test Baseline (`VERIFIED NON-PRODUCTION`)
+- **Python & environment:** Use **Python 3.11.9** in a clean **venv** (isolated Python environment) outside the repo folder, with `numpy==1.26.4`.
+- **Dependencies:** Install from `requirements.txt` (do **not** rely on `requirements.lock` alone — `requirements.lock` installs `numpy 2.4.6` and omits `fastapi` and `uvicorn`; confirmed stale by Pratik 2026-12-10; install `numpy==1.26.4` and `requirements.txt`, as the `Dockerfile` and CI do).
+- **Proxy note:** If a local HTTP proxy exists on the machine, set `NO_PROXY=127.0.0.1,localhost` before running `pytest`; otherwise `test_masterdb_persistence_adapter_graceful_offline` receives HTTP `400` from the proxy instead of connection refused.
+- **Recorded baseline at commit `42ba949`:** `229 collected, 228 passed, 1 failed` (`tests/functional/test_api_endpoints.py::test_masterdb_persistence_adapter_graceful_offline` failed due to local proxy; passes `1 passed` with `NO_PROXY=127.0.0.1,localhost`).
+- **Canonical baseline (Pratik, 2026-12-10):** `e1b9388`; `219` at `1961bb5`; `228` of `229` at `42ba949` (Rupam); `229` of `229` at `e1b9388` `REPORTED` by Pratik.
+
+## 5. Known Defects and Owners (From Repo Files)
+- **`POD-06` (`/query` schema version & runtime validation):** `/query` still emits `"v1.1.0"` in 4 places (`src/evidence_rag/api/schemas.py`, `src/evidence_rag/api/routes/query.py`) and does not call `validate_intelligence_output` at runtime. **Owner:** Rhugved.
+  - **Update:** Fixed in `09ace26` (`PO-DEF-01`); `8` of `8` local responses emit `v1.1.1`. Runtime validation on `/query` (`POD-06`) is still open. `09ace26` was authored by `RupamPatne07` and changes `src/evidence_rag/api/routes/query.py`, `api/schemas.py` and `generation.py` (Rhugved's module) plus `tests/regression/test_phase1_convergence_alignment.py`. Rhugved was on leave. Rhugved's review is pending. Pratik's commit `4313a66` reports the fixes as verified; written authorization for the `src` edit: `UNKNOWN`.
+  - **History note:** `EOD_DAY1_RUPAM.md` line 35 says `/query` emits `v1.1.0`. That was true on Day 1 and is kept as history.
+- **`CMO-P1-14` (Unbound `reviewer_identity`):** `reviewer_identity` / `signer_identity` is read from the request body instead of the verified JWT `sub` claim (`src/evidence_rag/api/routes/proposals.py`, `src/evidence_rag/api/routes/governance.py`). **Owner:** Rhugved.
+- **`GAP-22` (Benchmark provenance):** `6136be3` benchmark folder/remote provenance is `UNKNOWN`; `scripts/evaluate_cmo_marketing_reproducible.py` lacks `--queries`/`--output` flags. **Owner:** Rhugved.
+- **`embedding_model.pkl`:** Uses `pickle` serialization (`src/evidence_rag/`). **Owner:** Rhugved.
+- **Local `records.json` fallback:** `MasterDBPersistenceAdapter` falls back to local `records.json` (`src/evidence_rag/api/masterdb_client.py`). **Owner:** Rhugved / Kavy.
+>>>>>>> 1d8f7f7 (docs(day4): record 6/8 local abstention result, canonical commit e1b9388, stale lockfile, authorship of 09ace26 and stale schema_version notes)
 
 ## 4. How to Run, Reproduce Tests & Debug (`VERIFIED NON-PRODUCTION`)
 - **Python Environment:** Python `3.11.9` in `.venv` (`numpy==1.26.4`). Install dependencies from `requirements.txt` (not `requirements.lock` alone).
@@ -69,7 +92,16 @@ This is the handover guide for **CMO Agent V2**, an evidence-grounded decision-s
    - **CI/CD VM Rollback (`.github/workflows/cicd.yml`):** On `deploy` failure, the `Rollback on deployment failure` job automatically reads the last `SUCCESS` / `ROLLBACK_SUCCESS` / `BASELINE` 7-char SHA from `docs/RELEASE_HISTORY.md`, rewrites `docker-compose.production.yml`, runs `docker compose -f docker-compose.production.yml up -d --remove-orphans`, verifies `cmo-agent-api-prod` + `http://127.0.0.1:8035/health`, and logs `ROLLBACK_SUCCESS` or `ROLLBACK_FAILED`.
    - **Manual Emergency Rollback:** Stop runtime actions by setting `CMO_EXECUTION_ENABLED=false` and `ARTHA_READ_ONLY=true`, revert container tag to last known good SHA, or run `docker compose -f docker-compose.production.yml down`.
 
+<<<<<<< HEAD
 ---
+=======
+## 8. Safe Working Rules
+- Always check `git status` and `git branch` before making any change.
+- Never run `git push --force`, `git reset --hard`, or `git clean`.
+- Take a backup or work in a separate clone before any destructive step.
+- Commits `c4f180b` and `e1b9388` say `'(local, not pushed)'` in their messages but are pushed. Do not amend them.
+- `logs/rag_system.log` is tracked and changes when the app runs. Never stage it.
+>>>>>>> 1d8f7f7 (docs(day4): record 6/8 local abstention result, canonical commit e1b9388, stale lockfile, authorship of 09ace26 and stale schema_version notes)
 
 ## 6. Current Runtime Defects, Blockers & Integration Status
 - **Closed Locally (`VERIFIED NON-PRODUCTION` at `5da638b` / `20dee93`):**

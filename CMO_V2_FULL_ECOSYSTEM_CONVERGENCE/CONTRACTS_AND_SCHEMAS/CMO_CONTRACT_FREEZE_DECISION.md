@@ -29,7 +29,7 @@ Produced: 2026-12-07 Day 1 convergence. Status: PROPOSED. MDU registration: BLOC
 - **`v1.1.1` to next:** Remove 5 legacy fields (target Phase 2, 31 Dec 2026) (Source: Pratik Bhuwad decision, 2026-12-07).
 
 ## 5. Open items
-- **Rhugved:** Change emitted `schema_version` to `v1.1.1` in `/query` (4 hardcoded places in `src/evidence_rag/api/schemas.py` and `src/evidence_rag/api/routes/query.py`) (Source: `src/evidence_rag/api/schemas.py`, `src/evidence_rag/api/routes/query.py`).
+- **Rhugved:** Change emitted `schema_version` to `v1.1.1` in `/query` (4 hardcoded places in `src/evidence_rag/api/schemas.py` and `src/evidence_rag/api/routes/query.py`) (Source: `src/evidence_rag/api/schemas.py`, `src/evidence_rag/api/routes/query.py`). Update: done in `09ace26` (`PO-DEF-01`). Runtime validation (`POD-06`) remains open.
 - **Rhugved:** Add runtime `v1.1.1` validation to `/query` (`POD-06`) (Source: Pratik Bhuwad decision, 2026-12-07; `src/evidence_rag/api/routes/query.py`).
 - **Hariom and Pratik:** Submit `v1.1.1` to MDU (`CMO-P1-10`, `BLK-004`) (Source: Pratik Bhuwad decision, 2026-12-07).
 - **Rhugved:** Confirm `git rev-parse HEAD` and `git remote -v` from benchmark run folder (`GAP-22`) (Source: 2026-12-07 audit).

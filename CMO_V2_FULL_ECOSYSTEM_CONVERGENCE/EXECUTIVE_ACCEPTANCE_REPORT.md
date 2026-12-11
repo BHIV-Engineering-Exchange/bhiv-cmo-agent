@@ -4,8 +4,8 @@
 |---|---|
 | **Document ID** | `CMO-EXEC-ACCEPT-01` |
 | **Target Decision Gate** | 19:00 IST, 9 December 2026 |
-| **Branch / Baseline** | `feat/cmo-v2-convergence-po` (`09ace26`) |
-| **Owners** | Pratik Bhuwad (Product) \| Rupam Patne (Intelligence) \| Rhugved (Runtime / Integration — on leave 2–3 days) |
+| **Branch / Baseline** | `feat/cmo-v2-convergence-po` (`93c7fad`) |
+| **Owners** | Pratik Bhuwad (Product) \| Rupam Patne (Intelligence) \| Rhugved (Runtime / Integration) |
 | **Final Verdict** | **`NOT ACCEPTED`** |
 
 ---
@@ -19,8 +19,8 @@ Per Section 11 of the **3-Day Full Ecosystem Convergence Execution, Deployment &
 At the Day 3 gate, the verdict is **`NOT ACCEPTED`** because:
 - **Zero integrations are `VERIFIED LIVE`** (`CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/BIQOS_SYSTEM_INTEGRATION_MATRIX.csv` truthfully records all 13 systems as `BLOCKED`, `PROPOSED`, or `UNKNOWN`).
 - **No deployed release candidate exists** in a declared staging/production environment with live health checks, rollback proof, or Independent Tester reproduction.
-- **High-severity runtime/live-search blockers remain open** (`PO-DEF-02` no live web search path; `/query` runtime JSON Schema validation still pending `POD-06`, though `PO-DEF-01` `v1.1.1` emission and `PO-DEF-06` abstention guard were fixed locally on `09ace26`).
-- **Runtime/Integration owner (Rhugved) is on leave for 2–3 days**, blocking all runtime fixes and deployment unless reassigned by leadership.
+- **26Q Abstention Threshold Not Met (`POD-12`):** `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/TEST_RESULTS/benchmark_26q_eval.json` reports `abstention_accuracy=0.6923` (`9/13`), failing the `100%` `POD-12` requirement (`GAP-CUST-02`, `GAP-COMP-02`, `GAP-PROD-02`, `GAP-REP-02`, plus `ISO-01`).
+- **Live web search path remains missing (`PO-DEF-02`)** and **Independent Tester** reproduction against `HANDOVER.md` is still pending *(note: `POD-06`, `CMO-P1-14`, `GAP-22`, `cmo_ops.py`, and fail-closed adapters were closed locally on `93c7fad`)*.
 
 ---
 
@@ -30,8 +30,9 @@ Despite the external and runtime blockers, the **local vertical slice and intell
 
 | Area | Verified Evidence | Status |
 |---|---|---|
-| **Full Pytest Suite (Rupam, `42ba949`)** | `228/229 passed` (`229/229 passed` with `NO_PROXY=127.0.0.1,localhost`) in Python 3.11.9 + `numpy==1.26.4` | `VERIFIED NON-PRODUCTION` |
-| **Journey & Integration Suites (Pratik, `09ace26`)** | `62/62 passed in 6.46s` (`test_phase1_convergence_alignment.py` + Command Center, LinkedIn Acceptance, Day 3 Scenarios, API Endpoints, ARTHA, MASTERDB E2E) | `VERIFIED NON-PRODUCTION` |
+| **Full Pytest Suite (Verified on `93c7fad`)** | `242/242 passed in 13.69s` (`0` failed, `0` skipped) in Python 3.11.9 + `numpy==1.26.4` (`NO_PROXY=127.0.0.1,localhost`) | `VERIFIED NON-PRODUCTION` |
+| **Journeys A–C & Alignment Suites (`93c7fad`)** | `11/11 passed in 2.19s` (`test_convergence_journeys_and_failure_suite.py` + `test_phase1_convergence_alignment.py`) | `VERIFIED NON-PRODUCTION` |
+| **14Q & 26Q Benchmarks (`93c7fad`)** | 14Q: `recall@4=1.0`, `abstention=1.0`; 26Q: `recall@4=0.9231`, `domain_isolation=1.0`, `citation_validity=1.0`, **`abstention=0.6923` (`9/13`, below `100%` `POD-12`)** | `VERIFIED NON-PRODUCTION` |
 | **Canonical Contract (`cmo.intelligence_output.v1.1.1`)** | Frozen in `CMO_CONTRACT_FREEZE_DECISION.md`; `3/3` examples & `3/3` `/query` samples pass schema validation (`validation_output_v1_1_1.txt`, `validation_output_phase4_v1_1_1.txt`) | `PROPOSED` (MDU `BLOCKED`) |
 | **Governance Hard-Stops & Replay Protection** | Journey C verified `AWAITING_APPROVAL` (`approval: null`), `422` placeholder rejection, valid named approval, and `409 Conflict` replay protection | `VERIFIED NON-PRODUCTION` |
 | **Simulation Honesty (`POD-03`)** | `/api/v1/dashboard/budget-summary` explicitly returns `simulated=True` + `simulation_notice` | `VERIFIED NON-PRODUCTION` |
@@ -59,18 +60,17 @@ Despite the external and runtime blockers, the **local vertical slice and intell
 
 ## 4. Material Defects & Ownership Decisions
 
-1. **`PO-DEF-06` (Abstention Guard — `FIXED` locally on `09ace26`):** `src/evidence_rag/generation.py` now abstains with `INSUFFICIENT_EVIDENCE` and `confidence: null` on unbacked live-research queries (verified on Journey A2 `TRC-QRY-20261209-B2838FF0`).
-2. **`PO-DEF-01` (Runtime Contract — `v1.1.1` emission `FIXED` on `09ace26`; runtime validation pending `POD-06`):** `schemas.py` and `query.py` now emit `"schema_version": "v1.1.1"`; full runtime JSON Schema validation remains pending.
+1. **26Q Abstention Gap (`POD-12` — `69.23%` vs. `100%`):** `GAP-CUST-02`, `GAP-COMP-02`, `GAP-PROD-02`, and `GAP-REP-02` returned `ANSWERED` instead of `INSUFFICIENT_EVIDENCE`, and `ISO-01` returned `INSUFFICIENT_EVIDENCE` instead of `ANSWERED` (`benchmark_26q_eval.json`).
+2. **Closed Locally on `93c7fad` (`VERIFIED NON-PRODUCTION`):** `POD-06` (`/query` `v1.1.1` + `validate_intelligence_output()`), `CMO-P1-14` (JWT `sub` binding), `GAP-22` (`--queries`/`--output`), `cmo_ops.py` ops/CXO routes, and fail-closed ecosystem adapters.
 3. **`PO-DEF-02` (High — Live Research):** No live web search path exists in `src/evidence_rag/`; local corpus has zero docs for the 5 convergence research topics.
-4. **PO Decision on Rhugved's Absence:** All Rhugved-owned runtime/integration items (`POD-06`, `CMO-P1-14`, `GAP-22`, deployment, live search, `--queries`/`--output` flags) are kept **`BLOCKED`** until leadership assigns an interim runtime owner or Rhugved returns.
-5. **PO Confirmation of Platform Owners:** **Nupur (`MDU`)**, **Prakash (`VAJRA`)**, **Ashmit (`ARTHA` / `MANTRA` / `YANTRA`)**, and **Rudra (`Workflow Executor`)** confirmed.
+4. **PO Confirmation of Platform Owners:** **Nupur (`MDU`)**, **Prakash (`VAJRA`)**, **Ashmit (`ARTHA` / `MANTRA` / `YANTRA`)**, and **Rudra (`Workflow Executor`)** confirmed.
 
 ---
 
 ## 5. Conditions to Re-Submit for Acceptance
 
-1. Assign an interim runtime owner (or wait for Rhugved's return) to fix **`PO-DEF-06`** and **`PO-DEF-01`**.
-2. Confirm or obtain an approved live research path (`PO-DEF-02`) and Dev credentials/URLs (`TANTRA`, `MASTERDB`, `PRANA_API_KEY`, `Bucket`, `ARTHA`).
+1. Fix the 5 mismatched queries in the 26Q benchmark (`GAP-CUST-02`, `GAP-COMP-02`, `GAP-PROD-02`, `GAP-REP-02`, `ISO-01`) to reach `100%` `Abstention Accuracy` (`POD-12`).
+2. Confirm or obtain an approved live research path (`PO-DEF-02`) and Dev credentials/URLs (`TANTRA`, `MASTERDB`, `PRANA_API_KEY`, `Bucket`, `InsightFlow`, `VAJRA`, `ARTHA`, `Niyantran`).
 3. Deploy the release candidate to the declared target environment with health check and rollback proof.
 4. Capture live request/response samples and trace IDs for each available integration.
 5. Complete **Independent Tester** reproduction of Journeys A, B, and C from `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/HANDOVER.md`.
