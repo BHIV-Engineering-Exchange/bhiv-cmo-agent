@@ -24,8 +24,8 @@ Produced: 2026-12-10 (`VERIFIED NON-PRODUCTION`). Status: Local runtime & eviden
 - **Docker Compose validation:** `docker compose config --quiet` and `docker compose -f docker-compose.production.template.yml config --quiet`
 
 ## 4. Tests, counts, pass/fail and raw logs
-- **Full Pytest Suite:** `244 passed` (`0` failed, `0` skipped) in `18.01s` (`TEST_RESULTS/full_pytest_raw_output.txt`).
-- **Security / Approval / Integration Suite:** `66 passed` (`0` failed) in `5.77s` (`APPROVAL_AND_SECURITY_TESTS/security_approval_pytest_raw_output.txt`).
+- **Full Pytest Suite:** `246 passed` (`0` failed, `0` skipped) in `13.70s` (`TEST_RESULTS/full_pytest_raw_output.txt`).
+- **Security / Approval / Integration Suite:** `68 passed` (`0` failed) in `4.45s` (`APPROVAL_AND_SECURITY_TESTS/security_approval_pytest_raw_output.txt`).
 - **Journeys A, B, C & Failure Suite:** `4 passed` (`0` failed) in `1.21s` (`test_convergence_journeys_and_failure_suite.py`).
 - **Live Local Uvicorn TCP Probe (`DEPLOYMENT_PROOF/local_uvicorn_health_probe.txt`):** `GET /health` & `GET /api/v1/health` -> `200 OK` (`e84f23c`).
 - **14Q Benchmark (`benchmark_14q_eval.json`):** `mean_recall_at_4=1.0`, `mean_precision_at_4=0.5455`, `mrr=0.9394`, `status_accuracy=1.0`, `abstention_accuracy=1.0`, `domain_isolation=1.0`, `citation_validity_rate=1.0`.
@@ -34,9 +34,10 @@ Produced: 2026-12-10 (`VERIFIED NON-PRODUCTION`). Status: Local runtime & eviden
 - **Docker Compose Config Check (`DEPLOYMENT_PROOF/docker_compose_validation_output.txt`):** Dev & Prod templates exited `0` (Docker Desktop daemon stopped locally; remote VM deploy `BLOCKED`).
 
 ## 5. Integration status by capability
-- `POD-06`, `CMO-P1-14`, `GAP-22`, `CMO_OPS_SUITE` (`/planning`, `/content/briefs`, `/calendar`, `/tasks`, `/cxo/exchange`): `VERIFIED NON-PRODUCTION`.
-- `PRANA`, `Bucket`, `InsightFlow`, `VAJRA`, `ARTHA`, `Workflow Executor (Niyantran)`, `CXO Suite`: `VERIFIED NON-PRODUCTION` locally via fail-closed checks + `MockTransport` tests; live remote calls remain `BLOCKED` pending upstream credentials/URLs.
-- `TANTRA` (`BLK-001`), `MASTERDB` (`BLK-002`, `GAP-23`, `GAP-24`), `MDU` (`CMO-P1-10`, `BLK-004`), Live Search Path: `BLOCKED`.
+- **VERIFIED LIVE (`2026-12-12`, `live_vajra_and_artha_probes.json`):** `VAJRA` (`POST /api/governance/canonical-digest` -> `HTTP 200 OK` `TRC-VJR-LIVE-DIG-01`; `POST /api/v1/permission/check` -> `HTTP 403 DENY` `TRC-VJR-LIVE-CHK-01`).
+- **Live Reachable / Credential-Blocked:** `ARTHA` (`GET /api/v1/ledger/summary` reached after stripping `/dashboard`, returning `HTTP 401 User not found`, trace `TRC-20261212-b9abf239`); `Workflow Executor / Niyantran` (`TANTRA_EXECUTION_KEY` configured in local `.env`, execution gated OFF `CMO_EXECUTION_ENABLED=false`).
+- **`SIMULATED` / Local `BLOCKED`:** `PRANA` (`PRANA_API_KEY` empty), `Bucket` (`BUCKET_API_KEY` empty & timed out), `InsightFlow` (`INSIGHTFLOW_URL`/`TOKEN` empty), `CXO Suite`.
+- **`BLOCKED`:** `TANTRA` (`BLK-001`), `MASTERDB` (`BLK-002`, `GAP-23`, `GAP-24`), `MDU` (`CMO-P1-10`, `BLK-004`), Live Search Path.
 - `MANTRA`, `YANTRA`, `BIQOS`: `UNKNOWN`.
 
 ## 6. Trace IDs and evidence paths

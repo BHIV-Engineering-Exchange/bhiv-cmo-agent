@@ -195,3 +195,35 @@ def test_niyantran_workflow_executor_gate_and_mock_execution(tmp_path, monkeypat
         assert payload["approved_by"] == "Pratik Bhuwad - CMO Product Owner"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_vajra_canonical_digest_endpoint(tmp_path) -> None:
+    def vajra_handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/governance/canonical-digest"
+        return httpx.Response(
+            200,
+            json={"byte_length": 18, "content_digest": "sha256:abc", "record_count": 1},
+        )
+
+    app = create_app()
+    vajra = VajraClient(
+        base_url="https://vajra.blackholeinfiverse.com",
+        secret="vjr-test-sec",
+        http_client=httpx.Client(transport=httpx.MockTransport(vajra_handler)),
+    )
+    app.dependency_overrides[dependencies.get_vajra_client] = lambda: vajra
+    try:
+        client = TestClient(app)
+        resp = client.post(
+            "/api/v1/integrations/vajra/canonical-digest",
+            headers=AUTH_HEADERS,
+            json={"payload": {"k": "v"}, "trace_id": "TRC-VJR-DIG-01"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["ok"] is True
+        assert body["status"] == "VERIFIED_RESPONSE"
+        assert body["data"]["content_digest"] == "sha256:abc"
+        assert resp.headers.get("X-Trace-Id") == "TRC-VJR-DIG-01"
+    finally:
+        app.dependency_overrides.clear()

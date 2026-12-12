@@ -1,0 +1,103 @@
+{
+  "evidence_mode": "LIVE_UPSTREAM_FROM_FASTAPI_LOCAL",
+  "captured_at": "2026-12-12T06:10:15.510900+00:00",
+  "vajra_live_canonical_digest": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/integrations/vajra/canonical-digest",
+      "trace_id": "TRC-VJR-LIVE-DIG-01"
+    },
+    "response": {
+      "status_code": 200,
+      "body": {
+        "ok": true,
+        "status": "VERIFIED_RESPONSE",
+        "service": "VAJRA",
+        "method": "POST",
+        "path": "/api/governance/canonical-digest",
+        "http_status": 200,
+        "trace_id": "TRC-VJR-LIVE-DIG-01",
+        "data": {
+          "byte_length": 114,
+          "content_digest": "sha256:eb3f5aae4080affd45b12150ece61e00a5fc426934817ed4b58195604cdaad97",
+          "record_count": 1
+        },
+        "timestamp": "2026-12-12T06:10:13.951137+00:00"
+      }
+    }
+  },
+  "vajra_live_permission_check": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/integrations/vajra/permission-check",
+      "trace_id": "TRC-VJR-LIVE-CHK-01"
+    },
+    "response": {
+      "status_code": 200,
+      "body": {
+        "ok": false,
+        "status": "HTTP_403",
+        "service": "VAJRA",
+        "method": "POST",
+        "path": "/api/v1/permission/check",
+        "http_status": 403,
+        "trace_id": "TRC-VJR-LIVE-CHK-01",
+        "data": {
+          "allowed": false,
+          "state": "",
+          "reason": "DENY: No permission records found for subject",
+          "trace_id": "TRC-VJR-LIVE-CHK-01",
+          "evaluated_at": 1797055814
+        },
+        "reason": "VAJRA rejected POST /api/v1/permission/check with HTTP 403.",
+        "timestamp": "2026-12-12T06:10:14.255423+00:00"
+      }
+    }
+  },
+  "artha_live_readonly_economics": {
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/artha/economics"
+    },
+    "response": {
+      "status_code": 200,
+      "body": {
+        "contract_name": "cmo.artha_economics.v2",
+        "agent_id": "AGT-PI-04",
+        "connection_status": "ARTHA_UNCONNECTED",
+        "read_only": true,
+        "live_balance_status": "UNKNOWN",
+        "ledger_summary": null,
+        "dashboard_summary": null,
+        "marketing_expenses": [],
+        "chain_integrity": null,
+        "policy_cap_reference": "Refer to grounded policy corpus for pre-approved budget caps when ARTHA live balance is UNKNOWN.",
+        "warnings": [
+          "ARTHA HTTP 401 (User not found) [trace_id=cmo-artha-193488571ec4]",
+          "ARTHA HTTP 401 (User not found) [trace_id=cmo-artha-1876ae158ac7]",
+          "ARTHA HTTP 401 (User not found) [trace_id=cmo-artha-30a2486fd9b7]"
+        ],
+        "fetched_at": "2026-12-12T06:10:15.502023+00:00"
+      }
+    }
+  },
+  "artha_write_blocked_403": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/artha/write"
+    },
+    "response": {
+      "status_code": 403,
+      "body": {
+        "detail": {
+          "error_code": "ARTHA_READ_ONLY_CONTRACT_REQUIRED",
+          "contract_id": "none",
+          "method": "POST",
+          "upstream_path": "/api/v1/expenses",
+          "read_only": true,
+          "message": "ARTHA integration is strictly read-only; no approved write contract is enabled in runtime policy."
+        }
+      }
+    }
+  }
+}

@@ -54,6 +54,11 @@ class VajraPermissionCheckBody(BaseModel):
     trace_id: Optional[str] = None
 
 
+class VajraCanonicalDigestBody(BaseModel):
+    payload: Dict[str, Any] = Field(default_factory=dict)
+    trace_id: Optional[str] = None
+
+
 @router.get("/integrations/status")
 def get_all_integrations_status(
     adapter: MasterDBPersistenceAdapter = Depends(get_persistence_adapter),
@@ -145,5 +150,19 @@ def check_vajra_permission(
         resource=body.resource,
         trace_id=trace_id,
     )
+    response.headers["X-Trace-Id"] = trace_id
+    return res
+
+
+@router.post("/integrations/vajra/canonical-digest")
+def compute_vajra_canonical_digest(
+    body: VajraCanonicalDigestBody,
+    response: Response,
+    vajra: VajraClient = Depends(get_vajra_client),
+    token: str = Depends(verify_tantra_token),
+) -> Dict[str, Any]:
+    """Compute canonical SHA-256 governance digest via VAJRA."""
+    trace_id = body.trace_id or f"TRC-VJR-{uuid.uuid4().hex[:8].upper()}"
+    res = vajra.canonical_digest(payload=body.payload, trace_id=trace_id)
     response.headers["X-Trace-Id"] = trace_id
     return res

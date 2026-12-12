@@ -143,9 +143,13 @@ class ArthaClient:
         approved_write_contracts: Optional[List[ArthaContractSpec]] = None,
         http_client: Optional[httpx.Client] = None,
     ) -> None:
-        self.artha_url = (
+        raw_url = (
             api_settings.artha_url if artha_url is None else artha_url
         ).strip().rstrip("/")
+        # Strip UI /dashboard suffix so API calls hit /api/v1/* instead of Vite SPA HTML fallback
+        if raw_url.endswith("/dashboard"):
+            raw_url = raw_url[:-len("/dashboard")]
+        self.artha_url = raw_url
         self.api_token = (
             api_settings.artha_api_token if api_token is None else api_token
         ).strip()
@@ -185,7 +189,8 @@ class ArthaClient:
         bearer_token: Optional[str] = None,
         trace_id: Optional[str] = None,
     ) -> Dict[str, str]:
-        token = (bearer_token or self.api_token or "").strip()
+        # Prefer dedicated scoped ARTHA API token when configured over local CMO caller token
+        token = (self.api_token or bearer_token or "").strip()
         headers = {
             "Accept": "application/json",
             "X-Trace-Id": trace_id or f"cmo-artha-{uuid.uuid4().hex[:12]}",
@@ -335,11 +340,31 @@ class ArthaClient:
         try:
             resp = self._send_request("GET", url, params=params, headers=headers)
 
+            content_type = (resp.headers.get("content-type") or "").lower()
             if resp.status_code >= 400:
+                detail = f"ARTHA returned HTTP {resp.status_code} for GET {clean_path}."
+                if "json" in content_type and resp.content:
+                    try:
+                        err_json = resp.json()
+                        msg = err_json.get("message") or err_json.get("detail")
+                        up_trace = err_json.get("trace_id")
+                        if msg:
+                            detail = f"ARTHA HTTP {resp.status_code} ({msg})"
+                        if up_trace:
+                            detail += f" [trace_id={up_trace}]"
+                    except Exception:
+                        pass
                 return (
                     ArthaConnectionStatus.UNCONNECTED,
                     None,
-                    f"ARTHA returned HTTP {resp.status_code} for GET {clean_path}.",
+                    detail,
+                )
+
+            if "html" in content_type or resp.text.lstrip().lower().startswith("<!doctype"):
+                return (
+                    ArthaConnectionStatus.UNCONNECTED,
+                    None,
+                    f"ARTHA returned HTML SPA fallback instead of JSON for GET {clean_path}.",
                 )
 
             payload = resp.json()
