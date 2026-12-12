@@ -1,0 +1,275 @@
+"""Tests for POD-06 runtime /query validation, CMO-P1-14 JWT binding, TANTRA JWKS, PRANA transitions, and benchmark CLI."""
+from datetime import datetime, timedelta, timezone
+import json
+from typing import Any, Dict, List, Tuple
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+import httpx
+import jwt
+
+from evidence_rag.api import cmo_store, config as api_config, dependencies
+from evidence_rag.api.app import create_app
+from evidence_rag.api.prana_client import PranaClient
+from evidence_rag.api.routes import query as query_route
+from evidence_rag.api.security import verify_bearer_token
+from evidence_rag.config import REPO_ROOT
+from evidence_rag.record_store import RecordStore
+from evidence_rag.workflow import DecisionWorkflow
+
+
+def _make_rsa_jwk_pair(kid: str = "tantra-key-1") -> Tuple[Any, Dict[str, Any]]:
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    jwk_dict = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(private_key.public_key()))
+    jwk_dict["kid"] = kid
+    jwk_dict["use"] = "sig"
+    jwk_dict["alg"] = "RS256"
+    return private_key, {"keys": [jwk_dict]}
+
+
+def test_pod06_query_runtime_validation_returns_structured_error_on_failure(tmp_path, monkeypatch) -> None:
+    wf = DecisionWorkflow(record_store=RecordStore(tmp_path / "pod06_records"))
+    wf.ensure_index()
+    app = create_app()
+    app.dependency_overrides[dependencies.get_workflow] = lambda: wf
+    headers = {"Authorization": "Bearer mock-rs256-test-token"}
+
+    try:
+        client = TestClient(app)
+        # Valid runtime path still emits v1.1.1 and passes runtime contract validation
+        ok_resp = client.post(
+            "/api/v1/query",
+            headers=headers,
+            json={"query": "What is the maximum allowable budget allocation for any single Q4 campaign proposal?"},
+        )
+        assert ok_resp.status_code == 200
+        ok_body = ok_resp.json()
+        assert ok_body["schema_version"] == "v1.1.1"
+        assert ok_body["status"] == "ANSWERED"
+
+        # Simulate a runtime contract validation defect in the constructed response
+        monkeypatch.setattr(
+            query_route,
+            "validate_intelligence_output",
+            lambda _payload: {
+                "contract_id": "cmo.intelligence_output.v1.1.1",
+                "valid": False,
+                "error_count": 1,
+                "errors": [{"path": "confidence", "message": "synthetic contract failure"}],
+            },
+        )
+        fail_resp = client.post(
+            "/api/v1/query",
+            headers=headers,
+            json={"query": "What is the maximum allowable budget allocation for any single Q4 campaign proposal?"},
+        )
+        assert fail_resp.status_code == 200
+        fail_body = fail_resp.json()
+        assert fail_body["schema_version"] == "v1.1.1"
+        assert fail_body["status"] == "ERROR"
+        assert fail_body["confidence"] is None
+        assert fail_body["evidence_ids"] == {"document_ids": [], "chunk_ids": []}
+        assert fail_body["error"]["error_code"] == "CONTRACT_VALIDATION_FAILED"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tantra_jwks_verification_and_cmo_p1_14_identity_binding(tmp_path, monkeypatch) -> None:
+    priv_key, jwks_payload = _make_rsa_jwk_pair(kid="tantra-dev-01")
+    now = datetime.now(timezone.utc)
+    token_pratik = jwt.encode(
+        {
+            "sub": "Pratik Bhuwad",
+            "roles": ["ecosystem-reader", "operator"],
+            "iss": "tantra-sarathi",
+            "aud": "masterdb",
+            "iat": now,
+            "nbf": now,
+            "exp": now + timedelta(minutes=20),
+        },
+        priv_key,
+        algorithm="RS256",
+        headers={"kid": "tantra-dev-01"},
+    )
+
+    # Direct JWKS resolution test (tantra-sarathi + masterdb + ecosystem-reader)
+    identity = verify_bearer_token(token_pratik, strict_rs256=True, jwks_payload=jwks_payload)
+    assert identity.actor == "Pratik Bhuwad"
+    assert "ecosystem-reader" in identity.roles
+    assert identity.issuer == "tantra-sarathi"
+    assert identity.is_tantra_verified is True
+
+    # Setup strict RS256 app using JWKS endpoint mock via monkeypatch
+    monkeypatch.setattr(api_config.api_settings, "auth_strict_rs256", True)
+    monkeypatch.setattr(api_config.api_settings, "auth_jwt_public_key", "")
+    monkeypatch.setattr(api_config.api_settings, "auth_jwks_url", "http://localhost:3001/.well-known/jwks.json")
+    from evidence_rag.api import security as sec_mod
+    sec_mod._JWKS_CACHE["http://localhost:3001/.well-known/jwks.json"] = jwks_payload
+
+    wf = DecisionWorkflow(record_store=RecordStore(tmp_path / "p1_14_records"))
+    wf.ensure_index()
+    store = cmo_store.CMOStore(data_dir=tmp_path / "p1_14_gov")
+    prana_calls: List[Tuple[str, Dict[str, Any], str]] = []
+
+    def prana_handler(request: httpx.Request) -> httpx.Response:
+        prana_calls.append(
+            (
+                request.headers.get("x-prana-api-key", ""),
+                json.loads(request.content.decode("utf-8")),
+                request.url.path,
+            )
+        )
+        return httpx.Response(202, json={"accepted": True})
+
+    prana = PranaClient(
+        ingest_url="http://163.128.209.18:8103/prana/ingest",
+        api_key="test-prana-key-123",
+        http_client=httpx.Client(transport=httpx.MockTransport(prana_handler)),
+    )
+    prev_prana = dependencies._prana_client
+    dependencies._prana_client = prana
+    app = create_app()
+    app.dependency_overrides[dependencies.get_workflow] = lambda: wf
+    app.dependency_overrides[cmo_store.get_cmo_store] = lambda: store
+
+    try:
+        client = TestClient(app)
+        jwt_headers = {"Authorization": f"Bearer {token_pratik}"}
+
+        # Evaluate two proposals (emits cmo_execution_started + state_changed per evaluate)
+        for pid in ("REQ-P1-14-OK", "REQ-P1-14-REJ"):
+            ev = client.post(
+                "/api/v1/proposals/evaluate",
+                headers=jwt_headers,
+                json={
+                    "proposal_id": pid,
+                    "title": "Q4 Paid Search Campaign",
+                    "proposal_text": "Allocate $15,000 for Paid Search (Google Ads).",
+                    "requested_budget": 15000.0,
+                    "channel": "Paid Search (Google Ads)",
+                },
+            )
+            assert ev.status_code == 200
+
+        # Mismatched reviewer_identity rejected with 403 Forbidden (CMO-P1-14)
+        spoof = client.post(
+            "/api/v1/proposals/REQ-P1-14-OK/approve",
+            headers=jwt_headers,
+            json={"reviewer_identity": "Rupam Patne - Lead", "decision_notes": "Attempted spoof."},
+        )
+        assert spoof.status_code == 403
+        assert "CMO-P1-14" in spoof.json()["detail"]
+
+        # Matching reviewer_identity succeeds and records IDENTITY_BOUND
+        ok_app = client.post(
+            "/api/v1/proposals/REQ-P1-14-OK/approve",
+            headers=jwt_headers,
+            json={"reviewer_identity": "Pratik Bhuwad - CMO Product Owner", "decision_notes": "Verified identity match."},
+        )
+        assert ok_app.status_code == 200
+        history_actions = [h.get("action") for h in ok_app.json()["history"]]
+        assert "IDENTITY_BOUND" in history_actions
+
+        # Reject also binds identity & emits approval_rejected + completed
+        ok_rej = client.post(
+            "/api/v1/proposals/REQ-P1-14-REJ/reject",
+            headers=jwt_headers,
+            json={"reviewer_identity": "Pratik Bhuwad - CMO Product Owner", "decision_notes": "Deferred to Q1."},
+        )
+        assert ok_rej.status_code == 200
+
+        # 5-Gate governance sign-off also enforces CMO-P1-14
+        gate_spoof = client.post(
+            "/api/v1/governance/decisions/DEC-001/sign-off",
+            headers=jwt_headers,
+            json={
+                "action": "APPROVED",
+                "signer_identity": "Someone Else",
+                "signer_role": "CMO",
+                "notes": "Attempted mismatched signer.",
+            },
+        )
+        assert gate_spoof.status_code == 403
+
+        # Read-only /query MUST NOT emit any PRANA events
+        before_query_count = len(prana_calls)
+        q_resp = client.post(
+            "/api/v1/query",
+            headers=jwt_headers,
+            json={"query": "What is the maximum allowable budget allocation for any single Q4 campaign proposal?"},
+        )
+        assert q_resp.status_code == 200
+        assert len(prana_calls) == before_query_count
+
+        # Blocked execution emits execution_failed
+        exec_resp = client.post(
+            "/api/v1/execution/execute",
+            headers=jwt_headers,
+            json={"proposal_id": "REQ-P1-14-OK", "action": "PUBLISH_CAMPAIGN"},
+        )
+        assert exec_resp.status_code == 403
+
+        # PRANA status endpoint never exposes API key
+        p_status = client.get("/api/v1/prana/status", headers=jwt_headers).json()
+        assert p_status["configured"] is True
+        assert "test-prana-key-123" not in json.dumps(p_status)
+
+        emitted_types = [body["event_type"] for _, body, _ in prana_calls]
+        assert "cmo_execution_started" in emitted_types
+        assert "state_changed" in emitted_types
+        assert "approval_granted" in emitted_types
+        assert "approval_rejected" in emitted_types
+        assert "completed" in emitted_types
+        assert "execution_failed" in emitted_types
+        assert all(key == "test-prana-key-123" for key, _, _ in prana_calls)
+    finally:
+        dependencies._prana_client = prev_prana
+        app.dependency_overrides.clear()
+
+
+def test_benchmark_cli_supports_external_queries_and_output(tmp_path) -> None:
+    import sys
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    import evaluate_cmo_marketing_reproducible as eval_mod
+
+    custom_queries = tmp_path / "abstention_only.json"
+    custom_queries.write_text(
+        json.dumps([
+            {"id": "AB-1", "query": "What is our Q4 competitor pricing in EMEA?", "expected_status": "INSUFFICIENT_EVIDENCE"},
+            {"id": "AB-2", "query": "What are the safety procedures for offshore deep-sea oil drilling?", "expected_status": "INSUFFICIENT_EVIDENCE"},
+        ]),
+        encoding="utf-8",
+    )
+    out_file = tmp_path / "custom_eval.json"
+    eval_mod.main(["--queries", str(custom_queries), "--output", str(out_file)])
+
+    assert out_file.exists()
+    data = json.loads(out_file.read_text(encoding="utf-8"))
+    assert data["total_queries"] == 2
+    assert data["applicable_retrieval_queries"] == 0
+    assert data["mean_recall_at_4"] is None
+    assert data["abstention_expected_count"] == 2
+    assert data["abstention_correct_count"] == 2
+    assert data["abstention_accuracy"] == 1.0
+
+
+def test_pod12_26q_abstention_accuracy_is_100_percent(tmp_path) -> None:
+    """POD-12 gate: all 13/13 expected abstention queries in query_set.csv must abstain."""
+    import sys
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    import evaluate_cmo_marketing_reproducible as eval_mod
+
+    csv_path = REPO_ROOT / "CMO_V2_CONVERGENCE_RUPAM" / "CMO_RETRIEVAL_EVALUATION" / "query_set.csv"
+    out_file = tmp_path / "pod12_26q_eval.json"
+    eval_mod.main(["--queries", str(csv_path), "--output", str(out_file)])
+
+    data = json.loads(out_file.read_text(encoding="utf-8"))
+    assert data["abstention_expected_count"] == 13
+    assert data["abstention_correct_count"] == 13
+    assert data["abstention_accuracy"] == 1.0
+    assert data["status_accuracy"] == 1.0
+    assert data["mean_recall_at_4"] == 1.0
+    assert data["domain_isolation"] == 1.0
+    statuses = {row["id"]: row["actual_status"] for row in data["results"]}
+    assert statuses["ISO-01"] == "ANSWERED"
+    for qid in ("GAP-CUST-02", "GAP-COMP-02", "GAP-PROD-02", "GAP-REP-02"):
+        assert statuses[qid] == "INSUFFICIENT_EVIDENCE"

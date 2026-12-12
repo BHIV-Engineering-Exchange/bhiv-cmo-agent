@@ -1,0 +1,573 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/proposals/evaluate",
+    "body": {
+      "proposal_id": "REQ-CAP-A-01",
+      "title": "Q4 Enterprise Paid Search Growth Strategy",
+      "proposal_text": "Allocate $18,000 for Paid Search (Google Ads) targeting enterprise engineering leads.",
+      "requested_budget": 18000.0,
+      "channel": "Paid Search (Google Ads)"
+    }
+  },
+  "response": {
+    "status_code": 200,
+    "body": {
+      "request_id": "REQ-CAP-A-01",
+      "status": "AWAITING_APPROVAL",
+      "trace_id": "TRC-20261210-3F6CEA8A",
+      "request": {
+        "request_id": "REQ-CAP-A-01",
+        "title": "Q4 Enterprise Paid Search Growth Strategy",
+        "proposal_text": "Allocate $18,000 for Paid Search (Google Ads) targeting enterprise engineering leads.",
+        "department": "Marketing",
+        "requested_budget": 18000.0,
+        "submitted_by": "analyst",
+        "created_at": "2026-12-10T10:48:10.974962+00:00",
+        "metadata": {
+          "channel": "Paid Search (Google Ads)"
+        }
+      },
+      "evidence_set": [
+        {
+          "chunk": {
+            "chunk_id": "DOC-MKT-001-C004",
+            "document_id": "DOC-MKT-001",
+            "chunk_index": 3,
+            "text": "data grounding, and high-reliability operational tooling.\n\n## 2. Approved Advertising Channels\nCampaign proposals must allocate spend across the following approved core acquisition channels:\n1. **Paid Search:** Google Ads targeting high-intent keywords relating to retrieval systems and enterprise AI tooling.\n2. **Paid Social:** LinkedIn Sponsored Content targeting Engineering Managers, VP of Engineering, and Chief Technology Officers.\n3. **Content Marketing:** Technical whitepapers, case studies, and engineering architecture briefs.\n4. **Email Nurture:** Segmented opt-in email campaigns targeting existing technical subscribers.",
+            "char_start": 858,
+            "char_end": 1493,
+            "token_count": 77,
+            "category": null,
+            "metadata": {
+              "title": "Q4 Marketing Strategy and Growth Objectives",
+              "topic": "Campaign Strategy",
+              "source": "data/marketing_corpus/DOC-MKT-001_campaign_objectives.md",
+              "version": "1.0.0",
+              "source_type": "strategy_specification",
+              "category": null
+            }
+          },
+          "score": 0.5211,
+          "rank": 1,
+          "raw_similarity": 0.4629
+        },
+        {
+          "chunk": {
+            "chunk_id": "DOC-MKT-002-C005",
+            "document_id": "DOC-MKT-002",
+            "chunk_index": 4,
+            "text": "active planned media spend cannot exceed $42,500.\n\n## 2. Channel Budget Caps\nPlanned expenditures must conform to channel-specific sub-allocations:\n- **Paid Search (Google Ads):** Capped at a maximum allocation of $20,000.\n- **Paid Social (LinkedIn Ads):** Capped at a maximum allocation of $15,000.\n- **Influencer and KOL Partnerships:** Allocated spend ceiling is set to $25,000.\n- **Content Production:** Capped at $7,500.",
+            "char_start": 886,
+            "char_end": 1311,
+            "token_count": 61,
+            "category": null,
+            "metadata": {
+              "title": "Marketing Budget Allocation and Spending Policy",
+              "topic": "Budget Policy",
+              "source": "data/marketing_corpus/DOC-MKT-002_budget_guidelines.md",
+              "version": "1.0.0",
+              "source_type": "financial_policy",
+              "category": null
+            }
+          },
+          "score": 0.3071,
+          "rank": 2,
+          "raw_similarity": 0.2635
+        },
+        {
+          "chunk": {
+            "chunk_id": "DOC-MKT-004-C004",
+            "document_id": "DOC-MKT-004",
+            "chunk_index": 3,
+            "text": "disclosures must reference enterprise retention policies.\n\n## 2. Channel Safety and Influencer Restrictions\nTo protect corporate brand reputation and mitigate third-party risk:\n- **Influencer and KOL Partnerships:** Maximum allowable spend is strictly capped at $10,000 per campaign to prevent excessive budget concentration. Any engagement requires legal review of influencer background history.\n- **Competitor Trademark Bidding:** Prohibited across all paid search ad networks.\n- **Mandatory Claims Substantiation:** Any claim asserting uptime, benchmark performance, or compliance certifications must cite verifiable public documentation.",
+            "char_start": 811,
+            "char_end": 1452,
+            "token_count": 80,
+            "category": null,
+            "metadata": {
+              "title": "Advertising Compliance, Brand Safety, and Channel Caps",
+              "topic": "Channel Compliance",
+              "source": "data/marketing_corpus/DOC-MKT-004_compliance_and_channel_rules.md",
+              "version": "1.0.0",
+              "source_type": "compliance_standard",
+              "category": null
+            }
+          },
+          "score": 0.1745,
+          "rank": 3,
+          "raw_similarity": 0.1454
+        },
+        {
+          "chunk": {
+            "chunk_id": "DOC-MKT-001-C003",
+            "document_id": "DOC-MKT-001",
+            "chunk_index": 2,
+            "text": "for placement testing decision-support workflows.\n\nThe primary objective for Q4 is driving a 25% increase in sales-qualified enterprise leads (SQLs). All messaging must emphasize enterprise security, verified data grounding, and high-reliability operational tooling.",
+            "char_start": 649,
+            "char_end": 915,
+            "token_count": 33,
+            "category": null,
+            "metadata": {
+              "title": "Q4 Marketing Strategy and Growth Objectives",
+              "topic": "Campaign Strategy",
+              "source": "data/marketing_corpus/DOC-MKT-001_campaign_objectives.md",
+              "version": "1.0.0",
+              "source_type": "strategy_specification",
+              "category": null
+            }
+          },
+          "score": 0.1306,
+          "rank": 4,
+          "raw_similarity": 0.1087
+        },
+        {
+          "chunk": {
+            "chunk_id": "DOC-MKT-003-C004",
+            "document_id": "DOC-MKT-003",
+            "chunk_index": 3,
+            "text": "is 2.8x over a standard 90-day pipeline maturation window.\n\n## 2. Gaps and Unverified Media\nHistorical performance data is strictly limited to Google Search, LinkedIn Ads, and technical whitepaper syndication.",
+            "char_start": 1079,
+            "char_end": 1288,
+            "token_count": 30,
+            "category": null,
+            "metadata": {
+              "title": "Historical Campaign Performance and ROI Benchmarks",
+              "topic": "Performance Benchmarks",
+              "source": "data/marketing_corpus/DOC-MKT-003_past_performance_benchmarks.md",
+              "version": "1.0.0",
+              "source_type": "analytics_benchmark",
+              "category": null
+            }
+          },
+          "score": 0.1303,
+          "rank": 5,
+          "raw_similarity": 0.1085
+        },
+        {
+          "chunk": {
+            "chunk_id": "DOC-MKT-003-C003",
+            "document_id": "DOC-MKT-003",
+            "chunk_index": 2,
+            "text": "Synthetic demonstration data for workflow evaluation.\n\nAcross preceding quarters, enterprise acquisition campaigns yielded the following verified baseline metrics:\n- **Click-Through Rate (CTR):** Average baseline across paid search and social is 2.4%.\n- **Customer Acquisition Cost (CAC):** Historical average CAC is $32.00 per qualified lead, with an acceptable operational threshold of up to $35.00.\n- **Landing Page Conversion Rate:** 4.1% from unique visitor to demo request.\n- **Return on Ad Spend (ROAS):** Target baseline ROAS is 2.8x over a standard 90-day pipeline maturation window.",
+            "char_start": 545,
+            "char_end": 1137,
+            "token_count": 83,
+            "category": null,
+            "metadata": {
+              "title": "Historical Campaign Performance and ROI Benchmarks",
+              "topic": "Performance Benchmarks",
+              "source": "data/marketing_corpus/DOC-MKT-003_past_performance_benchmarks.md",
+              "version": "1.0.0",
+              "source_type": "analytics_benchmark",
+              "category": null
+            }
+          },
+          "score": 0.1283,
+          "rank": 6,
+          "raw_similarity": 0.1065
+        },
+        {
+          "chunk": {
+            "chunk_id": "DOC-MKT-003-C005",
+            "document_id": "DOC-MKT-003",
+            "chunk_index": 4,
+            "text": "Search, LinkedIn Ads, and technical whitepaper syndication.\n\nNo corporate performance data, conversion benchmarks, or audience research exists for consumer video platforms (e.g. TikTok, Instagram Reels), linear television broadcasting, or print magazines. Proposals projecting returns on unverified media must note this as an unknown factor.",
+            "char_start": 1229,
+            "char_end": 1570,
+            "token_count": 44,
+            "category": null,
+            "metadata": {
+              "title": "Historical Campaign Performance and ROI Benchmarks",
+              "topic": "Performance Benchmarks",
+              "source": "data/marketing_corpus/DOC-MKT-003_past_performance_benchmarks.md",
+              "version": "1.0.0",
+              "source_type": "analytics_benchmark",
+              "category": null
+            }
+          },
+          "score": 0.1173,
+          "rank": 7,
+          "raw_similarity": 0.1027
+        },
+        {
+          "chunk": {
+            "chunk_id": "DOC-MKT-002-C003",
+            "document_id": "DOC-MKT-002",
+            "chunk_index": 2,
+            "text": "submissions. Synthetic demonstration policy for testing.\n\nThe absolute spending ceiling for any single Q4 campaign proposal is $50,000 USD. Any proposal requesting total funds exceeding $50,000 must be rejected immediately during validation.",
+            "char_start": 501,
+            "char_end": 742,
+            "token_count": 32,
+            "category": null,
+            "metadata": {
+              "title": "Marketing Budget Allocation and Spending Policy",
+              "topic": "Budget Policy",
+              "source": "data/marketing_corpus/DOC-MKT-002_budget_guidelines.md",
+              "version": "1.0.0",
+              "source_type": "financial_policy",
+              "category": null
+            }
+          },
+          "score": 0.1059,
+          "rank": 8,
+          "raw_similarity": 0.0986
+        }
+      ],
+      "citations": [
+        {
+          "document_id": "DOC-MKT-002",
+          "chunk_id": "DOC-MKT-002-C005",
+          "quote": "- **Paid Social (LinkedIn Ads):** Capped at a maximum allocation of $15,000.",
+          "char_offset": {
+            "start": 223,
+            "end": 299,
+            "basis": "chunk"
+          },
+          "is_valid": true,
+          "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+        },
+        {
+          "document_id": "DOC-MKT-001",
+          "chunk_id": "DOC-MKT-001-C003",
+          "quote": "The primary objective for Q4 is driving a 25% increase in sales-qualified enterprise leads (SQLs).",
+          "char_offset": {
+            "start": 51,
+            "end": 149,
+            "basis": "chunk"
+          },
+          "is_valid": true,
+          "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+        },
+        {
+          "document_id": "DOC-MKT-002",
+          "chunk_id": "DOC-MKT-002-C005",
+          "quote": "- **Paid Search (Google Ads):** Capped at a maximum allocation of $20,000.",
+          "char_offset": {
+            "start": 148,
+            "end": 222,
+            "basis": "chunk"
+          },
+          "is_valid": true,
+          "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+        },
+        {
+          "document_id": "DOC-MKT-003",
+          "chunk_id": "DOC-MKT-003-C004",
+          "quote": "Historical performance data is strictly limited to Google Search, LinkedIn Ads, and technical whitepaper syndication.",
+          "char_offset": {
+            "start": 92,
+            "end": 209,
+            "basis": "chunk"
+          },
+          "is_valid": true,
+          "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+        },
+        {
+          "document_id": "DOC-MKT-001",
+          "chunk_id": "DOC-MKT-001-C004",
+          "quote": "2. **Paid Social:** LinkedIn Sponsored Content targeting Engineering Managers, VP of Engineering, and Chief Technology Officers.",
+          "char_offset": {
+            "start": 310,
+            "end": 438,
+            "basis": "chunk"
+          },
+          "is_valid": true,
+          "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+        },
+        {
+          "document_id": "DOC-MKT-001",
+          "chunk_id": "DOC-MKT-001-C004",
+          "quote": "1. **Paid Search:** Google Ads targeting high-intent keywords relating to retrieval systems and enterprise AI tooling.",
+          "char_offset": {
+            "start": 191,
+            "end": 309,
+            "basis": "chunk"
+          },
+          "is_valid": true,
+          "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+        },
+        {
+          "document_id": "DOC-MKT-003",
+          "chunk_id": "DOC-MKT-003-C003",
+          "quote": "- **Click-Through Rate (CTR):** Average baseline across paid search and social is 2.4%.",
+          "char_offset": {
+            "start": 164,
+            "end": 251,
+            "basis": "chunk"
+          },
+          "is_valid": true,
+          "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+        },
+        {
+          "document_id": "DOC-MKT-002",
+          "chunk_id": "DOC-MKT-002-C003",
+          "quote": "The absolute spending ceiling for any single Q4 campaign proposal is $50,000 USD.",
+          "char_offset": {
+            "start": 58,
+            "end": 139,
+            "basis": "chunk"
+          },
+          "is_valid": true,
+          "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+        },
+        {
+          "document_id": "DOC-MKT-004",
+          "chunk_id": "DOC-MKT-004-C004",
+          "quote": "- **Influencer and KOL Partnerships:** Maximum allowable spend is strictly capped at $10,000 per campaign to prevent excessive budget concentration. Any engagement requires legal review of influencer background history.",
+          "char_offset": {
+            "start": 177,
+            "end": 396,
+            "basis": "chunk"
+          },
+          "is_valid": true,
+          "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+        },
+        {
+          "document_id": "DOC-MKT-002",
+          "chunk_id": "DOC-MKT-002-C005",
+          "quote": "- **Influencer and KOL Partnerships:** Allocated spend ceiling is set to $25,000.",
+          "char_offset": {
+            "start": 300,
+            "end": 381,
+            "basis": "chunk"
+          },
+          "is_valid": true,
+          "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+        }
+      ],
+      "conflict": null,
+      "recommendation": {
+        "summary": "Evaluated proposal 'Q4 Enterprise Paid Search Growth Strategy' against authoritative Q4 marketing strategy, financial policies, and compliance standards. Found 10 verified factual constraints.",
+        "verified_facts": [
+          {
+            "statement": "Paid Social (LinkedIn Ads): Capped at a maximum allocation of $15,000.",
+            "citation": {
+              "document_id": "DOC-MKT-002",
+              "chunk_id": "DOC-MKT-002-C005",
+              "quote": "- **Paid Social (LinkedIn Ads):** Capped at a maximum allocation of $15,000.",
+              "char_offset": {
+                "start": 223,
+                "end": 299,
+                "basis": "chunk"
+              },
+              "is_valid": true,
+              "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+            },
+            "source_document_id": "DOC-MKT-002",
+            "source_chunk_id": "DOC-MKT-002-C005"
+          },
+          {
+            "statement": "The primary objective for Q4 is driving a 25% increase in sales-qualified enterprise leads (SQLs).",
+            "citation": {
+              "document_id": "DOC-MKT-001",
+              "chunk_id": "DOC-MKT-001-C003",
+              "quote": "The primary objective for Q4 is driving a 25% increase in sales-qualified enterprise leads (SQLs).",
+              "char_offset": {
+                "start": 51,
+                "end": 149,
+                "basis": "chunk"
+              },
+              "is_valid": true,
+              "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+            },
+            "source_document_id": "DOC-MKT-001",
+            "source_chunk_id": "DOC-MKT-001-C003"
+          },
+          {
+            "statement": "Paid Search (Google Ads): Capped at a maximum allocation of $20,000.",
+            "citation": {
+              "document_id": "DOC-MKT-002",
+              "chunk_id": "DOC-MKT-002-C005",
+              "quote": "- **Paid Search (Google Ads):** Capped at a maximum allocation of $20,000.",
+              "char_offset": {
+                "start": 148,
+                "end": 222,
+                "basis": "chunk"
+              },
+              "is_valid": true,
+              "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+            },
+            "source_document_id": "DOC-MKT-002",
+            "source_chunk_id": "DOC-MKT-002-C005"
+          },
+          {
+            "statement": "Historical performance data is strictly limited to Google Search, LinkedIn Ads, and technical whitepaper syndication.",
+            "citation": {
+              "document_id": "DOC-MKT-003",
+              "chunk_id": "DOC-MKT-003-C004",
+              "quote": "Historical performance data is strictly limited to Google Search, LinkedIn Ads, and technical whitepaper syndication.",
+              "char_offset": {
+                "start": 92,
+                "end": 209,
+                "basis": "chunk"
+              },
+              "is_valid": true,
+              "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+            },
+            "source_document_id": "DOC-MKT-003",
+            "source_chunk_id": "DOC-MKT-003-C004"
+          },
+          {
+            "statement": "Paid Social: LinkedIn Sponsored Content targeting Engineering Managers, VP of Engineering, and Chief Technology Officers.",
+            "citation": {
+              "document_id": "DOC-MKT-001",
+              "chunk_id": "DOC-MKT-001-C004",
+              "quote": "2. **Paid Social:** LinkedIn Sponsored Content targeting Engineering Managers, VP of Engineering, and Chief Technology Officers.",
+              "char_offset": {
+                "start": 310,
+                "end": 438,
+                "basis": "chunk"
+              },
+              "is_valid": true,
+              "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+            },
+            "source_document_id": "DOC-MKT-001",
+            "source_chunk_id": "DOC-MKT-001-C004"
+          },
+          {
+            "statement": "Paid Search: Google Ads targeting high-intent keywords relating to retrieval systems and enterprise AI tooling.",
+            "citation": {
+              "document_id": "DOC-MKT-001",
+              "chunk_id": "DOC-MKT-001-C004",
+              "quote": "1. **Paid Search:** Google Ads targeting high-intent keywords relating to retrieval systems and enterprise AI tooling.",
+              "char_offset": {
+                "start": 191,
+                "end": 309,
+                "basis": "chunk"
+              },
+              "is_valid": true,
+              "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+            },
+            "source_document_id": "DOC-MKT-001",
+            "source_chunk_id": "DOC-MKT-001-C004"
+          },
+          {
+            "statement": "Click-Through Rate (CTR): Average baseline across paid search and social is 2.4%.",
+            "citation": {
+              "document_id": "DOC-MKT-003",
+              "chunk_id": "DOC-MKT-003-C003",
+              "quote": "- **Click-Through Rate (CTR):** Average baseline across paid search and social is 2.4%.",
+              "char_offset": {
+                "start": 164,
+                "end": 251,
+                "basis": "chunk"
+              },
+              "is_valid": true,
+              "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+            },
+            "source_document_id": "DOC-MKT-003",
+            "source_chunk_id": "DOC-MKT-003-C003"
+          },
+          {
+            "statement": "The absolute spending ceiling for any single Q4 campaign proposal is $50,000 USD.",
+            "citation": {
+              "document_id": "DOC-MKT-002",
+              "chunk_id": "DOC-MKT-002-C003",
+              "quote": "The absolute spending ceiling for any single Q4 campaign proposal is $50,000 USD.",
+              "char_offset": {
+                "start": 58,
+                "end": 139,
+                "basis": "chunk"
+              },
+              "is_valid": true,
+              "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+            },
+            "source_document_id": "DOC-MKT-002",
+            "source_chunk_id": "DOC-MKT-002-C003"
+          },
+          {
+            "statement": "Influencer and KOL Partnerships: Maximum allowable spend is strictly capped at $10,000 per campaign to prevent excessive budget concentration. Any engagement requires legal review of influencer background history.",
+            "citation": {
+              "document_id": "DOC-MKT-004",
+              "chunk_id": "DOC-MKT-004-C004",
+              "quote": "- **Influencer and KOL Partnerships:** Maximum allowable spend is strictly capped at $10,000 per campaign to prevent excessive budget concentration. Any engagement requires legal review of influencer background history.",
+              "char_offset": {
+                "start": 177,
+                "end": 396,
+                "basis": "chunk"
+              },
+              "is_valid": true,
+              "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+            },
+            "source_document_id": "DOC-MKT-004",
+            "source_chunk_id": "DOC-MKT-004-C004"
+          },
+          {
+            "statement": "Influencer and KOL Partnerships: Allocated spend ceiling is set to $25,000.",
+            "citation": {
+              "document_id": "DOC-MKT-002",
+              "chunk_id": "DOC-MKT-002-C005",
+              "quote": "- **Influencer and KOL Partnerships:** Allocated spend ceiling is set to $25,000.",
+              "char_offset": {
+                "start": 300,
+                "end": 381,
+                "basis": "chunk"
+              },
+              "is_valid": true,
+              "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+            },
+            "source_document_id": "DOC-MKT-002",
+            "source_chunk_id": "DOC-MKT-002-C005"
+          }
+        ],
+        "inferences": [
+          "Requested budget of $18,000.00 is within the policy maximum cap of $50,000.00 [DOC-MKT-002]."
+        ],
+        "assumptions": [
+          "Assumes audience response rates and CAC mirror historical combined paid search and social benchmarks (CTR ~2.4%, CAC ~$32.00) [DOC-MKT-003].",
+          "Assumes third-party advertising platform auction rates remain stable over the planned execution window."
+        ],
+        "unknowns": [
+          "Freshness Review Required (cmo.market_intelligence.v2 / 48h SLA): Source documents [DOC-MKT-001, DOC-MKT-002, DOC-MKT-003, DOC-MKT-004] are STALE and lack an explicit static benchmark exemption.",
+          "Vendor rate fluctuations: Specific real-time CPM pricing from ad exchanges is subject to auction dynamics."
+        ],
+        "risk_assessment": "Low Risk: Proposal aligns with documented growth targets and financial ceilings.",
+        "recommended_action": "APPROVE"
+      },
+      "approval": null,
+      "history": [
+        {
+          "action": "REQUEST_SUBMITTED",
+          "by": "analyst",
+          "timestamp": "2026-12-10T10:48:10.976967+00:00",
+          "trace_id": "TRC-20261210-3F6CEA8A"
+        },
+        {
+          "action": "FRESHNESS_STALE_REVIEW_REQUIRED",
+          "policy_status": "RATIFIED",
+          "contract_id": "cmo.market_intelligence.v2",
+          "non_fresh_document_ids": [
+            "DOC-MKT-001",
+            "DOC-MKT-002",
+            "DOC-MKT-003",
+            "DOC-MKT-004"
+          ],
+          "timestamp": "2026-12-10T10:48:10.978836+00:00",
+          "trace_id": "TRC-20261210-3F6CEA8A"
+        },
+        {
+          "action": "EVIDENCE_RETRIEVED",
+          "chunk_count": 8,
+          "timestamp": "2026-12-10T10:48:10.979903+00:00",
+          "trace_id": "TRC-20261210-3F6CEA8A"
+        },
+        {
+          "action": "RECOMMENDATION_SYNTHESIZED",
+          "action_proposed": "APPROVE",
+          "citations_count": 10,
+          "timestamp": "2026-12-10T10:48:10.982030+00:00",
+          "trace_id": "TRC-20261210-3F6CEA8A"
+        },
+        {
+          "action": "AWAITING_HUMAN_APPROVAL",
+          "message": "Recommendation ready for human review. System cannot execute without sign-off.",
+          "timestamp": "2026-12-10T10:48:10.982030+00:00",
+          "trace_id": "TRC-20261210-3F6CEA8A"
+        }
+      ],
+      "created_at": "2026-12-10T10:48:10.976967+00:00",
+      "updated_at": "2026-12-10T10:48:10.982560+00:00"
+    }
+  }
+}

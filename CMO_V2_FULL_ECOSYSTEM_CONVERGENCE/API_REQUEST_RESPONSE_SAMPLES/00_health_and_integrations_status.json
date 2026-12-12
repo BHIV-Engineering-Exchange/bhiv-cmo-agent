@@ -1,0 +1,131 @@
+{
+  "health": {
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/health",
+      "body": null
+    },
+    "response": {
+      "status_code": 200,
+      "body": {
+        "status": "ok",
+        "version": "2.0.0",
+        "path": "Path B",
+        "kernel_status": "READY",
+        "index_fingerprint": "3dc1043ae20e75128b2460fb6fe7c8b03d126d4109e15998e53cda7446238836",
+        "persistence_status": "READY",
+        "masterdb_status": "LOCAL_STORE_FALLBACK",
+        "timestamp": "2026-12-10T10:48:10.469288+00:00"
+      }
+    }
+  },
+  "integrations_status": {
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/integrations/status",
+      "body": null
+    },
+    "response": {
+      "status_code": 200,
+      "body": {
+        "checked_at": "2026-12-10T10:48:10.513288+00:00",
+        "tantra": {
+          "strict_rs256": false,
+          "jwks_url": null,
+          "public_key_configured": false
+        },
+        "masterdb": {
+          "connected": false,
+          "status": "LOCAL_STORE_FALLBACK",
+          "base_url": "http://127.0.0.1:19999",
+          "reason": "timed out",
+          "last_pravah_sync": null
+        },
+        "artha": {
+          "contract_name": "cmo.artha_economics.v2",
+          "agent_id": "AGT-PI-04",
+          "artha_url": null,
+          "connection_status": "ARTHA_UNCONNECTED",
+          "mode": "READ_ONLY",
+          "read_only": true,
+          "write_contract_approved": false,
+          "approved_write_contracts": [],
+          "upstream_health": null,
+          "fallback_reason": "ARTHA_URL is not configured; operating in read-only unconnected fallback mode.",
+          "checked_at": "2026-12-10T10:48:10.910501+00:00"
+        },
+        "prana": {
+          "ingest_url": "http://163.128.209.18:8103/prana/ingest",
+          "configured": true,
+          "allowed_events": [
+            "approval_granted",
+            "approval_rejected",
+            "cmo_execution_started",
+            "completed",
+            "execution_failed",
+            "state_changed"
+          ],
+          "last_event": null,
+          "total_recorded_events": 0
+        },
+        "bucket": {
+          "service": "BUCKET",
+          "base_url": null,
+          "configured": false,
+          "status": "BLOCKED_NOT_CONFIGURED",
+          "last_call": null,
+          "call_count": 0
+        },
+        "insightflow": {
+          "service": "INSIGHTFLOW",
+          "base_url": null,
+          "configured": false,
+          "status": "BLOCKED_NOT_CONFIGURED",
+          "last_call": null,
+          "call_count": 0
+        },
+        "vajra": {
+          "service": "VAJRA",
+          "base_url": null,
+          "configured": false,
+          "status": "BLOCKED_NOT_CONFIGURED",
+          "last_call": null,
+          "call_count": 0
+        },
+        "workflow_executor_niyantran": {
+          "service": "WORKFLOW_EXECUTOR_NIYANTRAN",
+          "base_url": null,
+          "configured": false,
+          "status": "BLOCKED_NOT_CONFIGURED",
+          "last_call": null,
+          "call_count": 0,
+          "execution_enabled": false
+        }
+      }
+    }
+  },
+  "prana_status": {
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/prana/status",
+      "body": null
+    },
+    "response": {
+      "status_code": 200,
+      "body": {
+        "ingest_url": "http://163.128.209.18:8103/prana/ingest",
+        "configured": true,
+        "allowed_events": [
+          "approval_granted",
+          "approval_rejected",
+          "cmo_execution_started",
+          "completed",
+          "execution_failed",
+          "state_changed"
+        ],
+        "last_event": null,
+        "total_recorded_events": 0
+      }
+    }
+  }
+}

@@ -29,14 +29,54 @@ class KnowledgeQueryRequest(BaseModel):
 
 
 class KnowledgeQueryResponse(BaseModel):
-    """Evidence-grounded response to a marketing knowledge question."""
+    """Evidence-grounded response aligned with cmo.intelligence_output.v1.1 and Path B legacy fields."""
+    # Canonical cmo.intelligence_output.v1.1 fields
+    schema_version: str = Field(default="v1.1.1")
+    trace_id: str
+    status: str = Field(default="ANSWERED")
+    evidence_ids: Dict[str, List[str]] = Field(
+        default_factory=lambda: {"document_ids": [], "chunk_ids": []}
+    )
+    observed_facts: List[Dict[str, Any]] = Field(default_factory=list)
+    retrieved_evidence: List[Dict[str, Any]] = Field(default_factory=list)
+    provenance: List[Dict[str, Any]] = Field(default_factory=list)
+    freshness: Optional[Dict[str, Any]] = None
+    confidence: Optional[float] = None
+    inference: List[str] = Field(default_factory=list)
+    assumptions: List[str] = Field(default_factory=list)
+    unknowns: List[str] = Field(default_factory=list)
+    risks: List[Dict[str, Any]] = Field(default_factory=list)
+    recommendation: Optional[Dict[str, Any]] = None
+    limitations: List[str] = Field(default_factory=list)
+    error: Optional[Dict[str, Any]] = None
+
+    # Backward-compatible /query response fields
     query: str
     answer: str
-    confidence: float
     citations: List[Dict[str, Any]] = Field(default_factory=list)
     evidence: List[Dict[str, Any]] = Field(default_factory=list)
-    trace_id: str
     timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+    def to_v1_1_dict(self) -> Dict[str, Any]:
+        """Project strictly onto the 16 fields of cmo.intelligence_output.v1.1.schema.json."""
+        return {
+            "schema_version": self.schema_version,
+            "trace_id": self.trace_id,
+            "status": self.status,
+            "evidence_ids": self.evidence_ids,
+            "observed_facts": self.observed_facts,
+            "retrieved_evidence": self.retrieved_evidence,
+            "provenance": self.provenance,
+            "freshness": self.freshness,
+            "confidence": self.confidence,
+            "inference": self.inference,
+            "assumptions": self.assumptions,
+            "unknowns": self.unknowns,
+            "risks": self.risks,
+            "recommendation": self.recommendation,
+            "limitations": self.limitations,
+            "error": self.error,
+        }
 
 
 class ProposalEvaluateRequest(BaseModel):

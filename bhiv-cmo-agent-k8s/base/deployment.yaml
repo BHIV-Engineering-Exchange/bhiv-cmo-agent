@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cmo-agent-api
+  namespace: cmo-agent
+  labels:
+    app.kubernetes.io/name: cmo-agent-api
+    app.kubernetes.io/part-of: bhiv-platform
+spec:
+  # Keep at one replica until filesystem-backed record writes are made
+  # safe for multiple concurrent application instances.
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cmo-agent-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cmo-agent-api
+        app.kubernetes.io/part-of: bhiv-platform
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cmo-agent-api
+          image: docker.io/bhiv/cmo-agent-api:REPLACE_WITH_GIT_SHA
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: cmo-agent-config
+            - secretRef:
+                name: cmo-agent-secrets
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 18
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: workflow-records
+              mountPath: /app/data/workflow_records
+            - name: application-logs
+              mountPath: /app/logs
+      volumes:
+        - name: workflow-records
+          persistentVolumeClaim:
+            claimName: cmo-agent-records
+        - name: application-logs
+          persistentVolumeClaim:
+            claimName: cmo-agent-logs

@@ -3,14 +3,33 @@ from typing import Optional
 from fastapi import Header, HTTPException, status
 
 from evidence_rag.workflow import DecisionWorkflow
+from evidence_rag.api.artha_client import ArthaClient
+from evidence_rag.api.cmo_ops_store import CMOOpsStore
+from evidence_rag.api.ecosystem_clients import (
+    BucketClient,
+    CXOReceiverClient,
+    InsightFlowClient,
+    NiyantranClient,
+    VajraClient,
+)
 from evidence_rag.api.masterdb_client import MasterDBPersistenceAdapter
+from evidence_rag.api.prana_client import PranaClient
 from evidence_rag.api.config import api_settings
+from evidence_rag.api.security import JWTAuthError, TantraIdentity, verify_bearer_token
 from evidence_rag.logging_config import setup_logger
 
 logger = setup_logger("evidence_rag.api.dependencies")
 
 _workflow_instance: Optional[DecisionWorkflow] = None
 _persistence_adapter: Optional[MasterDBPersistenceAdapter] = None
+_artha_client: Optional[ArthaClient] = None
+_prana_client: Optional[PranaClient] = None
+_ops_store: Optional[CMOOpsStore] = None
+_bucket_client: Optional[BucketClient] = None
+_insightflow_client: Optional[InsightFlowClient] = None
+_vajra_client: Optional[VajraClient] = None
+_niyantran_client: Optional[NiyantranClient] = None
+_cxo_client: Optional[CXOReceiverClient] = None
 
 
 def get_persistence_adapter() -> MasterDBPersistenceAdapter:
@@ -19,6 +38,70 @@ def get_persistence_adapter() -> MasterDBPersistenceAdapter:
     if _persistence_adapter is None:
         _persistence_adapter = MasterDBPersistenceAdapter()
     return _persistence_adapter
+
+
+def get_artha_client() -> ArthaClient:
+    """Return singleton read-only-by-default ArthaClient."""
+    global _artha_client
+    if _artha_client is None:
+        _artha_client = ArthaClient()
+    return _artha_client
+
+
+def get_prana_client() -> PranaClient:
+    """Return singleton PRANA state-transition telemetry client."""
+    global _prana_client
+    if _prana_client is None:
+        _prana_client = PranaClient()
+    return _prana_client
+
+
+def get_ops_store() -> CMOOpsStore:
+    """Return singleton CMOOpsStore for planning, briefs, calendar, tasks, and CXO logs."""
+    global _ops_store
+    if _ops_store is None:
+        _ops_store = CMOOpsStore()
+    return _ops_store
+
+
+def get_bucket_client() -> BucketClient:
+    """Return singleton BucketClient."""
+    global _bucket_client
+    if _bucket_client is None:
+        _bucket_client = BucketClient()
+    return _bucket_client
+
+
+def get_insightflow_client() -> InsightFlowClient:
+    """Return singleton InsightFlowClient."""
+    global _insightflow_client
+    if _insightflow_client is None:
+        _insightflow_client = InsightFlowClient()
+    return _insightflow_client
+
+
+def get_vajra_client() -> VajraClient:
+    """Return singleton VajraClient."""
+    global _vajra_client
+    if _vajra_client is None:
+        _vajra_client = VajraClient()
+    return _vajra_client
+
+
+def get_niyantran_client() -> NiyantranClient:
+    """Return singleton NiyantranClient (Workflow Executor)."""
+    global _niyantran_client
+    if _niyantran_client is None:
+        _niyantran_client = NiyantranClient()
+    return _niyantran_client
+
+
+def get_cxo_client() -> CXOReceiverClient:
+    """Return singleton CXOReceiverClient for configured cross-CXO endpoints."""
+    global _cxo_client
+    if _cxo_client is None:
+        _cxo_client = CXOReceiverClient()
+    return _cxo_client
 
 
 def get_workflow() -> DecisionWorkflow:
@@ -33,21 +116,23 @@ def get_workflow() -> DecisionWorkflow:
     return _workflow_instance
 
 
-def verify_tantra_token(authorization: Optional[str] = Header(None)) -> str:
-    """Enforce TANTRA Bearer token authentication on protected endpoints.
-
-    In test and development environments, standard test tokens (such as
-    'mock-rs256-test-token', 'CMO_AGENT', or non-empty bearer tokens) are accepted.
-    In strict production posture, RS256 token verification is enforced.
-    """
+def resolve_tantra_identity(authorization: Optional[str] = Header(None)) -> TantraIdentity:
+    """Resolve and cryptographically validate a TANTRA/MASTERDB Bearer identity."""
     if not api_settings.auth_enabled:
-        return "AUTH_DISABLED"
+        return TantraIdentity(
+            actor="auth-disabled",
+            roles=["viewer"],
+            auth_method="AUTH_DISABLED",
+            issuer=None,
+            is_tantra_verified=False,
+            raw_token="AUTH_DISABLED",
+        )
 
     if not authorization or not authorization.strip():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing Authorization header. An authoritative Bearer token is required.",
-            headers={"WWW-Authenticate": "Bearer"}
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     parts = authorization.strip().split()
@@ -55,23 +140,34 @@ def verify_tantra_token(authorization: Optional[str] = Header(None)) -> str:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Malformed Authorization header. Format must be 'Bearer <token>'.",
-            headers={"WWW-Authenticate": "Bearer"}
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     token = parts[1].strip()
-    if not token:
+    try:
+        return verify_bearer_token(token)
+    except JWTAuthError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Bearer token cannot be empty.",
-            headers={"WWW-Authenticate": "Bearer"}
-        )
+            detail=str(exc),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
 
-    # In strict production mode, reject placeholder mock tokens
-    if api_settings.auth_strict_rs256 and token in ("mock-rs256-test-token", "test-token"):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Mock tokens are rejected under strict RS256 production governance.",
-            headers={"WWW-Authenticate": "Bearer"}
-        )
 
-    return token
+def verify_tantra_token(authorization: Optional[str] = Header(None)) -> str:
+    """Enforce TANTRA Bearer token authentication on protected endpoints and return raw token."""
+    return resolve_tantra_identity(authorization=authorization).raw_token
+
+
+def resolve_identity_from_raw_token(token: Optional[str]) -> TantraIdentity:
+    """Resolve TantraIdentity from a raw Bearer token already accepted by verify_tantra_token."""
+    if not api_settings.auth_enabled or token == "AUTH_DISABLED":
+        return TantraIdentity(
+            actor="auth-disabled",
+            roles=["viewer"],
+            auth_method="AUTH_DISABLED",
+            issuer=None,
+            is_tantra_verified=False,
+            raw_token=token or "AUTH_DISABLED",
+        )
+    return verify_bearer_token(token or "")

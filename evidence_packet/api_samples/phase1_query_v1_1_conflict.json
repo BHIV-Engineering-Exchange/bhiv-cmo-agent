@@ -1,0 +1,284 @@
+{
+  "schema_version": "v1.1.0",
+  "trace_id": "TRC-QRY-20261204-9A31B91C",
+  "status": "CONFLICT_DETECTED",
+  "evidence_ids": {
+    "document_ids": [
+      "DOC-MKT-004",
+      "DOC-MKT-002",
+      "DOC-MKT-003",
+      "DOC-MKT-001"
+    ],
+    "chunk_ids": [
+      "DOC-MKT-004-C004",
+      "DOC-MKT-002-C005",
+      "DOC-MKT-003-C003",
+      "DOC-MKT-001-C003"
+    ]
+  },
+  "observed_facts": [
+    {
+      "statement": "active planned media spend cannot exceed $42,500.",
+      "source_document_id": "DOC-MKT-002",
+      "source_chunk_id": "DOC-MKT-002-C005",
+      "citation": {
+        "document_id": "DOC-MKT-002",
+        "chunk_id": "DOC-MKT-002-C005",
+        "quote": "active planned media spend cannot exceed $42,500.",
+        "char_offset": {
+          "start": 0,
+          "end": 49,
+          "basis": "chunk"
+        },
+        "is_valid": true,
+        "validation_reason": "Verified in retrieved context."
+      }
+    },
+    {
+      "statement": "Channel Safety and Influencer Restrictions",
+      "source_document_id": "DOC-MKT-004",
+      "source_chunk_id": "DOC-MKT-004-C004",
+      "citation": {
+        "document_id": "DOC-MKT-004",
+        "chunk_id": "DOC-MKT-004-C004",
+        "quote": "Channel Safety and Influencer Restrictions",
+        "char_offset": {
+          "start": 65,
+          "end": 107,
+          "basis": "chunk"
+        },
+        "is_valid": true,
+        "validation_reason": "Verified in retrieved context."
+      }
+    },
+    {
+      "statement": "Channel Safety and Influencer Restrictions\nTo protect corporate brand reputation and mitigate third-party risk:\n- **Influencer and KOL Partnerships:** Maximum allowable spend is strictly capped at $10,000 per campaign to prevent excessive budget concentration.",
+      "source_document_id": "DOC-MKT-004",
+      "source_chunk_id": "DOC-MKT-004-C004",
+      "citation": {
+        "document_id": "DOC-MKT-004",
+        "chunk_id": "DOC-MKT-004-C004",
+        "quote": "Channel Safety and Influencer Restrictions\nTo protect corporate brand reputation and mitigate third-party risk:\n- **Influencer and KOL Partnerships:** Maximum allowable spend is strictly capped at $10,000 per campaign to prevent excessive budget concentration.",
+        "char_offset": {
+          "start": 65,
+          "end": 325,
+          "basis": "chunk"
+        },
+        "is_valid": true,
+        "validation_reason": "Verified conflicting source statement."
+      }
+    }
+  ],
+  "retrieved_evidence": [
+    {
+      "document_id": "DOC-MKT-004",
+      "chunk_id": "DOC-MKT-004-C004",
+      "score": 0.4749,
+      "rank": 1,
+      "raw_similarity": 0.4082,
+      "text": "disclosures must reference enterprise retention policies.\n\n## 2. Channel Safety and Influencer Restrictions\nTo protect corporate brand reputation and mitigate third-party risk:\n- **Influencer and KOL Partnerships:** Maximum allowable spend is strictly capped at $10,000 per campaign to prevent excessive budget concentration. Any engagement requires legal review of influencer background history.\n- **Competitor Trademark Bidding:** Prohibited across all paid search ad networks.\n- **Mandatory Claims Substantiation:** Any claim asserting uptime, benchmark performance, or compliance certifications must cite verifiable public documentation."
+    },
+    {
+      "document_id": "DOC-MKT-002",
+      "chunk_id": "DOC-MKT-002-C005",
+      "score": 0.3127,
+      "rank": 2,
+      "raw_similarity": 0.246,
+      "text": "active planned media spend cannot exceed $42,500.\n\n## 2. Channel Budget Caps\nPlanned expenditures must conform to channel-specific sub-allocations:\n- **Paid Search (Google Ads):** Capped at a maximum allocation of $20,000.\n- **Paid Social (LinkedIn Ads):** Capped at a maximum allocation of $15,000.\n- **Influencer and KOL Partnerships:** Allocated spend ceiling is set to $25,000.\n- **Content Production:** Capped at $7,500."
+    },
+    {
+      "document_id": "DOC-MKT-003",
+      "chunk_id": "DOC-MKT-003-C003",
+      "score": 0.1234,
+      "rank": 3,
+      "raw_similarity": 0.1101,
+      "text": "Synthetic demonstration data for workflow evaluation.\n\nAcross preceding quarters, enterprise acquisition campaigns yielded the following verified baseline metrics:\n- **Click-Through Rate (CTR):** Average baseline across paid search and social is 2.4%.\n- **Customer Acquisition Cost (CAC):** Historical average CAC is $32.00 per qualified lead, with an acceptable operational threshold of up to $35.00.\n- **Landing Page Conversion Rate:** 4.1% from unique visitor to demo request.\n- **Return on Ad Spend (ROAS):** Target baseline ROAS is 2.8x over a standard 90-day pipeline maturation window."
+    },
+    {
+      "document_id": "DOC-MKT-001",
+      "chunk_id": "DOC-MKT-001-C003",
+      "score": 0.1088,
+      "rank": 4,
+      "raw_similarity": 0.1088,
+      "text": "for placement testing decision-support workflows.\n\nThe primary objective for Q4 is driving a 25% increase in sales-qualified enterprise leads (SQLs). All messaging must emphasize enterprise security, verified data grounding, and high-reliability operational tooling."
+    }
+  ],
+  "provenance": [
+    {
+      "document_id": "DOC-MKT-004",
+      "owner": null,
+      "rights": "SYNTHETIC_PREPROD_ONLY",
+      "access_classification": "INTERNAL_NON_PRODUCTION",
+      "provenance_ref": "data/marketing_corpus/DOC-MKT-004_compliance_and_channel_rules.md",
+      "source_type": "compliance_standard",
+      "version": "1.0.0",
+      "content_hash": "f72bad34afae58787c4d4a5701f8f802f482a9c061982fdc046514adf75b0728"
+    },
+    {
+      "document_id": "DOC-MKT-002",
+      "owner": null,
+      "rights": "SYNTHETIC_PREPROD_ONLY",
+      "access_classification": "INTERNAL_NON_PRODUCTION",
+      "provenance_ref": "data/marketing_corpus/DOC-MKT-002_budget_guidelines.md",
+      "source_type": "financial_policy",
+      "version": "1.0.0",
+      "content_hash": "aa73f3c83031e92f37ba82bb6ed36e1bc15009689b97e2dbee9e1eefe5c02037"
+    },
+    {
+      "document_id": "DOC-MKT-003",
+      "owner": null,
+      "rights": "SYNTHETIC_PREPROD_ONLY",
+      "access_classification": "INTERNAL_NON_PRODUCTION",
+      "provenance_ref": "data/marketing_corpus/DOC-MKT-003_past_performance_benchmarks.md",
+      "source_type": "analytics_benchmark",
+      "version": "1.0.0",
+      "content_hash": "0fffe465b65e743f48fbbacfcc8761fe40b4ee66f0e768bbd561bf2878b3ecee"
+    },
+    {
+      "document_id": "DOC-MKT-001",
+      "owner": null,
+      "rights": "SYNTHETIC_PREPROD_ONLY",
+      "access_classification": "INTERNAL_NON_PRODUCTION",
+      "provenance_ref": "data/marketing_corpus/DOC-MKT-001_campaign_objectives.md",
+      "source_type": "strategy_specification",
+      "version": "1.0.0",
+      "content_hash": "64bc48b651a43274d514ea6d4da1056c02e78c22b64180652083241dc5d2b83d"
+    }
+  ],
+  "freshness": {
+    "sla_hours": 48.0,
+    "policy_status": "RATIFIED",
+    "requires_human_review": true,
+    "non_fresh_document_ids": [
+      "DOC-MKT-001",
+      "DOC-MKT-002",
+      "DOC-MKT-003",
+      "DOC-MKT-004"
+    ],
+    "results": [
+      {
+        "document_id": "DOC-MKT-001",
+        "status": "STALE",
+        "is_fresh": false,
+        "requires_human_review": true,
+        "age_hours": 1914.28,
+        "max_age_hours": 48.0,
+        "timestamp_checked": "2026-09-15T10:00:00Z",
+        "reason": "Source age 1914.28h exceeds RATIFIED 48.0h freshness SLA; human review or refresh required."
+      },
+      {
+        "document_id": "DOC-MKT-002",
+        "status": "STALE",
+        "is_fresh": false,
+        "requires_human_review": true,
+        "age_hours": 1889.28,
+        "max_age_hours": 48.0,
+        "timestamp_checked": "2026-09-16T11:00:00Z",
+        "reason": "Source age 1889.28h exceeds RATIFIED 48.0h freshness SLA; human review or refresh required."
+      },
+      {
+        "document_id": "DOC-MKT-003",
+        "status": "STALE",
+        "is_fresh": false,
+        "requires_human_review": true,
+        "age_hours": 1862.28,
+        "max_age_hours": 48.0,
+        "timestamp_checked": "2026-09-17T14:00:00Z",
+        "reason": "Source age 1862.28h exceeds RATIFIED 48.0h freshness SLA; human review or refresh required."
+      },
+      {
+        "document_id": "DOC-MKT-004",
+        "status": "STALE",
+        "is_fresh": false,
+        "requires_human_review": true,
+        "age_hours": 1836.28,
+        "max_age_hours": 48.0,
+        "timestamp_checked": "2026-09-18T16:00:00Z",
+        "reason": "Source age 1836.28h exceeds RATIFIED 48.0h freshness SLA; human review or refresh required."
+      }
+    ]
+  },
+  "confidence": 0.4952,
+  "inference": [],
+  "assumptions": [],
+  "unknowns": [
+    "Conflicting policy guidance detected on 'Influencer partnership spend ceiling ($25,000 vs $10,000)'; human policy resolution required."
+  ],
+  "risks": [
+    {
+      "id": "RSK-CONFLICT-001",
+      "risk": "Contradictory specifications detected regarding Influencer partnership spend ceiling ($25,000 vs $10,000): DOC-MKT-002 (DOC-MKT-002-C005) contradicts DOC-MKT-004 (DOC-MKT-004-C004).",
+      "severity": "HIGH"
+    }
+  ],
+  "recommendation": null,
+  "limitations": [
+    "Confidence metric reflects lexical and semantic representation overlap; it is not a calibrated Bayesian posterior probability.",
+    "Contradictory knowledge sources detected; answer presents multiple perspectives.",
+    "Freshness SLA notice (cmo.market_intelligence.v2 / 48h): Retrieved source(s) [DOC-MKT-001, DOC-MKT-002, DOC-MKT-003, DOC-MKT-004] require freshness review or static benchmark exemption."
+  ],
+  "error": null,
+  "query": "What is the influencer and KOL partnership spend cap conflict?",
+  "answer": "CONFLICT DETECTED: Contradictory evidence exists in the knowledge base regarding 'Influencer partnership spend ceiling ($25,000 vs $10,000)'.\n\nContradictory specifications detected regarding Influencer partnership spend ceiling ($25,000 vs $10,000): DOC-MKT-002 (DOC-MKT-002-C005) contradicts DOC-MKT-004 (DOC-MKT-004-C004).\n\nDocumented contradictions:\n- [DOC-MKT-002:DOC-MKT-002-C005]: active planned media spend cannot exceed $42,500.\n- [DOC-MKT-004:DOC-MKT-004-C004]: Channel Safety and Influencer Restrictions\nTo protect corporate brand reputation and mitigate third-party risk:\n- **Influencer and KOL Partnerships:** Maximum allowable spend is strictly capped at $10,000 per campaign to prevent excessive budget concentration.",
+  "citations": [
+    {
+      "document_id": "DOC-MKT-002",
+      "chunk_id": "DOC-MKT-002-C005",
+      "quote": "active planned media spend cannot exceed $42,500.",
+      "char_offset": {
+        "start": 0,
+        "end": 49,
+        "basis": "chunk"
+      },
+      "is_valid": true,
+      "validation_reason": "Verified in retrieved context."
+    },
+    {
+      "document_id": "DOC-MKT-004",
+      "chunk_id": "DOC-MKT-004-C004",
+      "quote": "Channel Safety and Influencer Restrictions",
+      "char_offset": {
+        "start": 65,
+        "end": 107,
+        "basis": "chunk"
+      },
+      "is_valid": true,
+      "validation_reason": "Verified in retrieved context."
+    }
+  ],
+  "evidence": [
+    {
+      "document_id": "DOC-MKT-004",
+      "chunk_id": "DOC-MKT-004-C004",
+      "score": 0.4749,
+      "rank": 1,
+      "raw_similarity": 0.4082,
+      "text": "disclosures must reference enterprise retention policies.\n\n## 2. Channel Safety and Influencer Restrictions\nTo protect corporate brand reputation and mitigate third-party risk:\n- **Influencer and KOL Partnerships:** Maximum allowable spend is strictly capped at $10,000 per campaign to prevent excessive budget concentration. Any engagement requires legal review of influencer background history.\n- **Competitor Trademark Bidding:** Prohibited across all paid search ad networks.\n- **Mandatory Claims Substantiation:** Any claim asserting uptime, benchmark performance, or compliance certifications must cite verifiable public documentation."
+    },
+    {
+      "document_id": "DOC-MKT-002",
+      "chunk_id": "DOC-MKT-002-C005",
+      "score": 0.3127,
+      "rank": 2,
+      "raw_similarity": 0.246,
+      "text": "active planned media spend cannot exceed $42,500.\n\n## 2. Channel Budget Caps\nPlanned expenditures must conform to channel-specific sub-allocations:\n- **Paid Search (Google Ads):** Capped at a maximum allocation of $20,000.\n- **Paid Social (LinkedIn Ads):** Capped at a maximum allocation of $15,000.\n- **Influencer and KOL Partnerships:** Allocated spend ceiling is set to $25,000.\n- **Content Production:** Capped at $7,500."
+    },
+    {
+      "document_id": "DOC-MKT-003",
+      "chunk_id": "DOC-MKT-003-C003",
+      "score": 0.1234,
+      "rank": 3,
+      "raw_similarity": 0.1101,
+      "text": "Synthetic demonstration data for workflow evaluation.\n\nAcross preceding quarters, enterprise acquisition campaigns yielded the following verified baseline metrics:\n- **Click-Through Rate (CTR):** Average baseline across paid search and social is 2.4%.\n- **Customer Acquisition Cost (CAC):** Historical average CAC is $32.00 per qualified lead, with an acceptable operational threshold of up to $35.00.\n- **Landing Page Conversion Rate:** 4.1% from unique visitor to demo request.\n- **Return on Ad Spend (ROAS):** Target baseline ROAS is 2.8x over a standard 90-day pipeline maturation window."
+    },
+    {
+      "document_id": "DOC-MKT-001",
+      "chunk_id": "DOC-MKT-001-C003",
+      "score": 0.1088,
+      "rank": 4,
+      "raw_similarity": 0.1088,
+      "text": "for placement testing decision-support workflows.\n\nThe primary objective for Q4 is driving a 25% increase in sales-qualified enterprise leads (SQLs). All messaging must emphasize enterprise security, verified data grounding, and high-reliability operational tooling."
+    }
+  ],
+  "timestamp": "2026-12-04T04:16:53.127129+00:00"
+}

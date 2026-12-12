@@ -1,6 +1,6 @@
 """Proposal lifecycle routes: intake evaluation, approval, rejection, replay, and audit."""
 import uuid
-from typing import List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -10,7 +10,13 @@ from evidence_rag.api.schemas import (
     ProposalRejectionRequest,
 )
 from evidence_rag.workflow_schemas import WorkflowRequest, WorkflowRecord, WorkflowStatus
-from evidence_rag.api.dependencies import get_workflow, verify_tantra_token
+from evidence_rag.api.dependencies import (
+    get_prana_client,
+    get_workflow,
+    resolve_identity_from_raw_token,
+    verify_tantra_token,
+)
+from evidence_rag.api.security import ReviewerIdentityMismatchError, bind_identity_to_reviewer
 from evidence_rag.workflow import DecisionWorkflow, validate_reviewer_identity
 from evidence_rag.logging_config import setup_logger
 
@@ -50,6 +56,15 @@ def evaluate_proposal(
         metadata=metadata
     )
 
+    prana = get_prana_client()
+    prana.emit_transition(
+        "cmo_execution_started",
+        entity_id=request_id,
+        trace_id=request_id,
+        actor=req.submitted_by or "analyst",
+        payload={"title": req.title, "department": req.department or "Marketing"},
+    )
+
     record = workflow.evaluate_proposal(wf_req)
     # Verification of hard stop: Must not be auto-approved
     if record.status == WorkflowStatus.APPROVED:
@@ -58,7 +73,80 @@ def evaluate_proposal(
         record.approval = None
         record = workflow.record_store.save_record(record)
 
+    transition_event = (
+        "execution_failed"
+        if record.status in (WorkflowStatus.INVALID_REQUEST, WorkflowStatus.INDEX_UNAVAILABLE)
+        else "state_changed"
+    )
+    prana.emit_transition(
+        transition_event,
+        entity_id=record.request_id,
+        trace_id=record.trace_id,
+        actor=req.submitted_by or "analyst",
+        payload={"workflow_status": record.status.value},
+    )
+
     return record
+
+
+def _apply_bound_decision(
+    *,
+    proposal_id: str,
+    decision: str,
+    reviewer_identity: str,
+    decision_notes: str,
+    workflow: DecisionWorkflow,
+    token: str,
+) -> WorkflowRecord:
+    """Validate reviewer identity, bind to JWT claims (CMO-P1-14), record decision, and emit PRANA events."""
+    try:
+        clean_reviewer = validate_reviewer_identity(reviewer_identity)
+        caller_identity = resolve_identity_from_raw_token(token)
+        clean_reviewer, binding_meta = bind_identity_to_reviewer(clean_reviewer, caller_identity)
+    except ReviewerIdentityMismatchError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+    try:
+        updated = workflow.submit_approval(
+            request_id=proposal_id,
+            decision=decision,
+            reviewer=clean_reviewer,
+            notes=decision_notes,
+        )
+        # Preserve HUMAN_APPROVED / HUMAN_REJECTED as latest history[-1] while recording identity binding
+        identity_event = {
+            "action": "IDENTITY_BOUND",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            **binding_meta,
+        }
+        if updated.history:
+            updated.history[-1].update(binding_meta)
+            updated.history.insert(-1, identity_event)
+        else:
+            updated.history.append(identity_event)
+        updated = workflow.record_store.save_record(updated)
+        prana = get_prana_client()
+        prana.emit_transition(
+            "approval_granted" if decision == "APPROVED" else "approval_rejected",
+            entity_id=proposal_id,
+            trace_id=updated.trace_id,
+            actor=clean_reviewer,
+            payload={"decision": decision, **binding_meta},
+        )
+        prana.emit_transition(
+            "completed",
+            entity_id=proposal_id,
+            trace_id=updated.trace_id,
+            actor=clean_reviewer,
+            payload={"status": updated.status.value},
+        )
+        return updated
+    except ValueError as e:
+        if "already finalized" in str(e).lower():
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 @router.post("/proposals/{proposal_id}/approve", response_model=WorkflowRecord)
@@ -97,25 +185,16 @@ def approve_proposal(
             detail=f"Proposal '{proposal_id}' is in state '{record.status.value}' and cannot be approved."
         )
 
-    # 4. Reviewer validation
-    try:
-        clean_reviewer = validate_reviewer_identity(req.reviewer_identity)
-    except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
-
+    # 4. Reviewer validation, JWT binding (CMO-P1-14), persistence, and PRANA telemetry
     notes = req.decision_notes or "Managerial approval granted based on documented Q4 strategic alignment."
-    try:
-        updated = workflow.submit_approval(
-            request_id=proposal_id,
-            decision="APPROVED",
-            reviewer=clean_reviewer,
-            notes=notes
-        )
-        return updated
-    except ValueError as e:
-        if "already finalized" in str(e).lower():
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    return _apply_bound_decision(
+        proposal_id=proposal_id,
+        decision="APPROVED",
+        reviewer_identity=req.reviewer_identity,
+        decision_notes=notes,
+        workflow=workflow,
+        token=token,
+    )
 
 
 @router.post("/proposals/{proposal_id}/reject", response_model=WorkflowRecord)
@@ -156,23 +235,14 @@ def reject_proposal(
             detail=f"Proposal '{proposal_id}' is in state '{record.status.value}' and cannot be rejected."
         )
 
-    try:
-        clean_reviewer = validate_reviewer_identity(req.reviewer_identity)
-    except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
-
-    try:
-        updated = workflow.submit_approval(
-            request_id=proposal_id,
-            decision="REJECTED",
-            reviewer=clean_reviewer,
-            notes=req.decision_notes
-        )
-        return updated
-    except ValueError as e:
-        if "already finalized" in str(e).lower():
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    return _apply_bound_decision(
+        proposal_id=proposal_id,
+        decision="REJECTED",
+        reviewer_identity=req.reviewer_identity,
+        decision_notes=req.decision_notes,
+        workflow=workflow,
+        token=token,
+    )
 
 
 @router.post("/proposals/{proposal_id}/replay", response_model=WorkflowRecord)

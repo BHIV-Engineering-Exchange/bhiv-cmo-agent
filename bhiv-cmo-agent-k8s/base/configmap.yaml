@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cmo-agent-config
+  namespace: cmo-agent
+data:
+  ENVIRONMENT: "production"
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  API_AUTH_ENABLED: "true"
+  AUTH_STRICT_RS256: "false"
+  MASTERDB_URL: "http://REPLACE_WITH_MASTERDB_SERVICE:8000"
+  MASTERDB_APP_ID: "CMO_AGENT"
+  MASTERDB_CAPABILITY_ID: "cap-cmo-marketing-intelligence"
+  RAG_LOG_LEVEL: "INFO"
+  RAG_LOG_FILE: "/app/logs/cmo_service.log"
+  RAG_RANDOM_SEED: "42"
+  RAG_GENERATION_MODE: "mock"
+  GROQ_MODEL: "llama-3.3-70b-versatile"
+  GEMINI_MODEL: "gemini-1.5-flash"
+  GROK_MODEL: "grok-beta"

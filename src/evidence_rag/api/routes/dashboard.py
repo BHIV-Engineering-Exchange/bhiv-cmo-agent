@@ -8,7 +8,7 @@ Endpoints:
 - GET /dashboard/forecast-and-risks (or /api/v1/analytics/forecast, /api/v1/governance/risks)
 """
 from typing import Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 
 from evidence_rag.api.cmo_schemas import (
     KPISummaryResponse,
@@ -28,49 +28,59 @@ router = APIRouter(tags=["Executive Dashboard"])
 
 @router.get("/dashboard/kpis", response_model=KPISummaryResponse)
 def get_dashboard_kpis(
+    response: Response,
     period: Optional[str] = Query(default="Q4-FY26", description="Reporting period (e.g. Q4-FY26, FY26, MTD)"),
     store: CMOStore = Depends(get_cmo_store),
     token: str = Depends(verify_tantra_token),
 ) -> KPISummaryResponse:
-    """Return executive KPI summary cards with revenue contribution, pipeline, CAC, brand health, ROI, and NPS."""
+    """Return executive KPI summary cards (SIMULATED fixture data until live ERP wiring)."""
+    response.headers["X-CMO-Data-Status"] = "SIMULATED"
     return store.get_kpis(period=period)
 
 
 @router.get("/dashboard/strategy-progress", response_model=StrategyProgressResponse)
 @router.get("/strategy/okrs", response_model=StrategyProgressResponse, include_in_schema=False)
 def get_strategy_progress(
+    response: Response,
     store: CMOStore = Depends(get_cmo_store),
     token: str = Depends(verify_tantra_token),
 ) -> StrategyProgressResponse:
-    """Return Strategy and OKR progress across strategic initiatives."""
+    """Return Strategy and OKR progress across strategic initiatives (SIMULATED fixture data)."""
+    response.headers["X-CMO-Data-Status"] = "SIMULATED"
     return store.get_strategy_progress()
 
 
 @router.get("/dashboard/campaign-portfolio", response_model=CampaignPortfolioResponse)
 @router.get("/campaigns", response_model=CampaignPortfolioResponse, include_in_schema=False)
 def get_campaign_portfolio(
+    response: Response,
     store: CMOStore = Depends(get_cmo_store),
     token: str = Depends(verify_tantra_token),
 ) -> CampaignPortfolioResponse:
-    """Return active campaign portfolio distribution across categories."""
+    """Return active campaign portfolio distribution across categories (SIMULATED fixture data)."""
+    response.headers["X-CMO-Data-Status"] = "SIMULATED"
     return store.get_campaign_portfolio()
 
 
 @router.get("/dashboard/budget-summary", response_model=BudgetSummaryResponse)
 @router.get("/budget/summary", response_model=BudgetSummaryResponse, include_in_schema=False)
 def get_budget_summary(
+    response: Response,
     store: CMOStore = Depends(get_cmo_store),
     token: str = Depends(verify_tantra_token),
 ) -> BudgetSummaryResponse:
-    """Return total marketing budget, commitments, spend, and forecast ROI."""
+    """Return total marketing budget, commitments, spend, and forecast ROI (SIMULATED fixture data)."""
+    response.headers["X-CMO-Data-Status"] = "SIMULATED"
     return store.get_budget_summary()
 
 
 @router.get("/dashboard/forecast-and-risks", response_model=ForecastAndRisksResponse)
 @router.get("/analytics/forecast", response_model=ForecastAndRisksResponse, include_in_schema=False)
 def get_forecast_and_risks(
+    response: Response,
     store: CMOStore = Depends(get_cmo_store),
     token: str = Depends(verify_tantra_token),
 ) -> ForecastAndRisksResponse:
-    """Return monthly pipeline forecast, operational risk watchlist, and team capacity."""
+    """Return monthly pipeline forecast, operational risk watchlist, and team capacity (SIMULATED fixture data)."""
+    response.headers["X-CMO-Data-Status"] = "SIMULATED"
     return store.get_forecast_and_risks()
