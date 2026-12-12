@@ -266,6 +266,10 @@ def test_pod12_26q_abstention_accuracy_is_100_percent(tmp_path) -> None:
     assert data["abstention_expected_count"] == 13
     assert data["abstention_correct_count"] == 13
     assert data["abstention_accuracy"] == 1.0
+    assert data["status_accuracy"] == 1.0
+    assert data["mean_recall_at_4"] == 1.0
+    assert data["domain_isolation"] == 1.0
     statuses = {row["id"]: row["actual_status"] for row in data["results"]}
+    assert statuses["ISO-01"] == "ANSWERED"
     for qid in ("GAP-CUST-02", "GAP-COMP-02", "GAP-PROD-02", "GAP-REP-02"):
         assert statuses[qid] == "INSUFFICIENT_EVIDENCE"

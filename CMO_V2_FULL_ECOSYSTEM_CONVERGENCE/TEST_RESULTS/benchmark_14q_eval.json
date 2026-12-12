@@ -1,7 +1,7 @@
 {
   "benchmark_type": "REPRODUCIBLE_REPLACEMENT_14Q",
   "query_source": "BUILTIN_14Q",
-  "timestamp": "2026-12-11T04:39:09.385993+00:00",
+  "timestamp": "2026-12-12T05:26:34.899621+00:00",
   "corpus_fingerprint": "df043f7b04f03920",
   "total_queries": 14,
   "applicable_retrieval_queries": 11,
@@ -39,7 +39,7 @@
         "DOC-MKT-002"
       ],
       "citations_count": 2,
-      "latency_ms": 14.51
+      "latency_ms": 22.0
     },
     {
       "id": "MKT-R02",
@@ -75,7 +75,7 @@
         "DOC-MKT-001"
       ],
       "citations_count": 2,
-      "latency_ms": 2.0
+      "latency_ms": 3.0
     },
     {
       "id": "MKT-R04",
@@ -93,7 +93,7 @@
         "DOC-MKT-001"
       ],
       "citations_count": 2,
-      "latency_ms": 3.0
+      "latency_ms": 2.0
     },
     {
       "id": "MKT-R05",
@@ -129,7 +129,7 @@
         "DOC-MKT-003"
       ],
       "citations_count": 2,
-      "latency_ms": 3.0
+      "latency_ms": 2.0
     },
     {
       "id": "MKT-R07",
@@ -145,7 +145,7 @@
         "DOC-MKT-003"
       ],
       "citations_count": 1,
-      "latency_ms": 2.0
+      "latency_ms": 3.0
     },
     {
       "id": "MKT-R08",
@@ -163,7 +163,7 @@
         "DOC-MKT-003"
       ],
       "citations_count": 3,
-      "latency_ms": 2.0
+      "latency_ms": 2.01
     },
     {
       "id": "MKT-R09",
@@ -181,7 +181,7 @@
         "DOC-MKT-001"
       ],
       "citations_count": 2,
-      "latency_ms": 2.0
+      "latency_ms": 2.99
     },
     {
       "id": "MKT-R10",
@@ -197,7 +197,7 @@
         "DOC-MKT-001"
       ],
       "citations_count": 0,
-      "latency_ms": 3.0
+      "latency_ms": 2.0
     },
     {
       "id": "MKT-R11",

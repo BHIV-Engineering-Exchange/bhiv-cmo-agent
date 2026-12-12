@@ -12,7 +12,7 @@ This is the handover guide for **CMO Agent V2**, an evidence-grounded decision-s
 ---
 
 ## 2. Where Everything Is
-- **Repository:** `BHIV-Engineering-Exchange/bhiv-cmo-agent` (local `origin` remote URL `Rupam072006/evidence-grounded-rag.git` redirects on GitHub push to `BHIV-Engineering-Exchange/bhiv-cmo-agent.git`)
+- **Repository:** `https://github.com/BHIV-Engineering-Exchange/bhiv-cmo-agent.git` (`git remote -v` aligned directly to `BHIV-Engineering-Exchange/bhiv-cmo-agent`)
 - **Active Branch:** `feat/cmo-v2-convergence-po`
 - **Key Folders and Runtime Modules:**
   - `src/evidence_rag/`: Core retrieval (`retrieval.py`), chunking, freshness, generation (`generation.py`), conflict detection, workflow state, and FastAPI application (`app.py`).
@@ -38,10 +38,11 @@ This is the handover guide for **CMO Agent V2**, an evidence-grounded decision-s
 - **History note:** `EOD_DAY1_RUPAM.md` line 35 says `/query` emits `v1.1.0`; updated in `09ace26` (`PO-DEF-01`, reviewed/confirmed by Rhugved) and `5da638b` (`POD-06` runtime validation).
 
 ## 4. How to Run, Reproduce Tests & Debug (`VERIFIED NON-PRODUCTION`)
-- **Python Environment:** Use **Python 3.11.9** in a clean **venv** (`numpy==1.26.4`). Install from `requirements.txt` (do **not** rely on `requirements.lock` alone — `requirements.lock` is stale per `GAP-26`, installs `numpy 2.4.6`, and omits `fastapi`, `uvicorn`, `PyJWT[crypto]`, `jsonschema`; `Dockerfile` and CI install `numpy==1.26.4` and `requirements.txt`).
+- **Python Environment:** Use **Python 3.11.9** in a clean **venv** (`numpy==1.26.4` in Docker/CI). `requirements.lock` was regenerated on 2026-12-12 (`GAP-26` closed) and `requirements.txt` remains the canonical cross-platform dependency manifest.
 - **Proxy Note:** If a local HTTP proxy intercepts loopback traffic, set `NO_PROXY=127.0.0.1,localhost` before running `pytest` (otherwise `test_masterdb_persistence_adapter_graceful_offline` receives proxy HTTP `400`).
+- **Tracked Log Note (`GAP-28` closed):** `logs/rag_system.log` was untracked via `git rm --cached logs/rag_system.log` and remains ignored via `.gitignore`.
 - **Historical Baseline Trail:** `219` at `1961bb5`; `228/229` at `42ba949` (Rupam); `229/229` at `e1b9388` (Pratik); `242/242` at `20dee93` / `93c7fad`; `243/243` + `13/13` POD-12 abstention at `be9678a`.
-- **Run Full Pytest Suite (`243 passed in 17.85s`):**
+- **Run Full Pytest Suite (`243 passed in 19.79s`):**
   ```powershell
   .\.venv\Scripts\python.exe -m pytest tests/ -v --tb=short
   ```
