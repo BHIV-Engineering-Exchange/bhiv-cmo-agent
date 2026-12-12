@@ -10,6 +10,7 @@ from evidence_rag.api.config import api_settings
 from evidence_rag.api.dependencies import (
     get_artha_client,
     get_bucket_client,
+    get_cxo_client,
     get_insightflow_client,
     get_niyantran_client,
     get_persistence_adapter,
@@ -19,6 +20,7 @@ from evidence_rag.api.dependencies import (
 )
 from evidence_rag.api.ecosystem_clients import (
     BucketClient,
+    CXOReceiverClient,
     InsightFlowClient,
     NiyantranClient,
     VajraClient,
@@ -61,6 +63,7 @@ def get_all_integrations_status(
     insightflow: InsightFlowClient = Depends(get_insightflow_client),
     vajra: VajraClient = Depends(get_vajra_client),
     niyantran: NiyantranClient = Depends(get_niyantran_client),
+    cxo: CXOReceiverClient = Depends(get_cxo_client),
     token: str = Depends(verify_tantra_token),
 ) -> Dict[str, Any]:
     """Return honest configuration & connection posture across all shared BHIV integrations."""
@@ -77,6 +80,7 @@ def get_all_integrations_status(
         "bucket": bucket.status_snapshot(),
         "insightflow": insightflow.status_snapshot(),
         "vajra": vajra.status_snapshot(),
+        "cxo_suite": cxo.status_summary(),
         "workflow_executor_niyantran": {
             **niyantran.status_snapshot(),
             "execution_enabled": bool(

@@ -112,6 +112,11 @@ class APISettings(BaseModel):
     niyantran_timeout_seconds: float = Field(
         default_factory=lambda: float(os.getenv("NIYANTRAN_TIMEOUT_SECONDS", "5.0"))
     )
+    cxo_endpoints_json: str = Field(default_factory=lambda: os.getenv("CXO_ENDPOINTS_JSON", "").strip())
+    cxo_api_key: str = Field(default_factory=lambda: os.getenv("CXO_API_KEY", "").strip())
+    cxo_timeout_seconds: float = Field(
+        default_factory=lambda: float(os.getenv("CXO_TIMEOUT_SECONDS", "3.0"))
+    )
     base_dir: Path = REPO_ROOT
 
 

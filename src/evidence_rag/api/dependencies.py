@@ -7,6 +7,7 @@ from evidence_rag.api.artha_client import ArthaClient
 from evidence_rag.api.cmo_ops_store import CMOOpsStore
 from evidence_rag.api.ecosystem_clients import (
     BucketClient,
+    CXOReceiverClient,
     InsightFlowClient,
     NiyantranClient,
     VajraClient,
@@ -28,6 +29,7 @@ _bucket_client: Optional[BucketClient] = None
 _insightflow_client: Optional[InsightFlowClient] = None
 _vajra_client: Optional[VajraClient] = None
 _niyantran_client: Optional[NiyantranClient] = None
+_cxo_client: Optional[CXOReceiverClient] = None
 
 
 def get_persistence_adapter() -> MasterDBPersistenceAdapter:
@@ -92,6 +94,14 @@ def get_niyantran_client() -> NiyantranClient:
     if _niyantran_client is None:
         _niyantran_client = NiyantranClient()
     return _niyantran_client
+
+
+def get_cxo_client() -> CXOReceiverClient:
+    """Return singleton CXOReceiverClient for configured cross-CXO endpoints."""
+    global _cxo_client
+    if _cxo_client is None:
+        _cxo_client = CXOReceiverClient()
+    return _cxo_client
 
 
 def get_workflow() -> DecisionWorkflow:

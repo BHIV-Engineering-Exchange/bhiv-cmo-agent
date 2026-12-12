@@ -31,12 +31,14 @@ from evidence_rag.api.cmo_ops_schemas import (
 from evidence_rag.api.cmo_ops_store import CMOOpsStore
 from evidence_rag.api.dependencies import (
     get_artha_client,
+    get_cxo_client,
     get_ops_store,
     get_prana_client,
     get_workflow,
     resolve_identity_from_raw_token,
     verify_tantra_token,
 )
+from evidence_rag.api.ecosystem_clients import CXOReceiverClient
 from evidence_rag.schemas import ResponseStatus
 from evidence_rag.workflow import DecisionWorkflow
 
@@ -472,6 +474,7 @@ def execute_cxo_exchange(
     req: CXOExchangeRequest,
     response: Response,
     artha: ArthaClient = Depends(get_artha_client),
+    cxo_client: CXOReceiverClient = Depends(get_cxo_client),
     ops_store: CMOOpsStore = Depends(get_ops_store),
     token: str = Depends(verify_tantra_token),
 ) -> CXOExchangeRecord:
@@ -528,14 +531,56 @@ def execute_cxo_exchange(
                 "detail": "ARTHA live financial endpoint is offline/unconfigured; live_balance_status=UNKNOWN.",
             }
     else:
-        exch_status = "BLOCKED"
-        err_obj = {
-            "error_code": "CXO_UPSTREAM_NOT_CONNECTED",
-            "detail": (
-                f"Live {req.destination.value} upstream endpoint is not connected/configured in this runtime; "
-                "request persisted cleanly without simulating an external CXO response."
-            ),
+        req_payload = {
+            "subject": req.subject,
+            "purpose": req.purpose,
+            **req.payload,
         }
+        dispatch_res = cxo_client.dispatch_exchange(
+            destination=req.destination.value,
+            envelope={
+                "contract_version": "cmo.cxo_exchange.v1",
+                "request_id": request_id,
+                "trace_id": trace_id,
+                "correlation_id": corr_id,
+                "idempotency_key": req.idempotency_key,
+                "source": "CMO_AGENT",
+                "destination": req.destination.value,
+                "caller_actor": caller.actor,
+                "permission_context": permission_ctx,
+                "request_timestamp": req_ts,
+                "evidence_refs": req.evidence_refs,
+                "payload": req_payload,
+            },
+            trace_id=trace_id,
+            correlation_id=corr_id,
+            idempotency_key=req.idempotency_key,
+            bearer_token=token,
+        )
+        if dispatch_res.get("ok"):
+            exch_status = "ROUTED"
+            resp_payload = {
+                "http_status": dispatch_res.get("http_status"),
+                "upstream_data": dispatch_res.get("data"),
+                "dispatched_at": dispatch_res.get("timestamp"),
+            }
+        elif dispatch_res.get("status") == "BLOCKED_NOT_CONFIGURED":
+            exch_status = "BLOCKED"
+            err_obj = {
+                "error_code": "CXO_UPSTREAM_NOT_CONNECTED",
+                "detail": (
+                    f"Live {req.destination.value} upstream endpoint is not connected/configured in this runtime; "
+                    "request persisted cleanly without simulating an external CXO response."
+                ),
+            }
+        else:
+            exch_status = "TIMEOUT" if dispatch_res.get("status") == "TIMEOUT" else "FAILED"
+            err_obj = {
+                "error_code": dispatch_res.get("status", "CXO_DISPATCH_FAILED"),
+                "detail": dispatch_res.get("reason") or f"CXO dispatch to {req.destination.value} failed.",
+            }
+            if dispatch_res.get("data") is not None:
+                resp_payload = {"upstream_data": dispatch_res.get("data")}
 
     resp_ts = utc_now_iso()
     record = CXOExchangeRecord(
