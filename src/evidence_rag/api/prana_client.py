@@ -75,9 +75,12 @@ class PranaClient:
                 f"Unsupported PRANA event '{event_type}'. Allowed: {sorted(PRANA_TRANSITION_EVENTS)}"
             )
 
+        event_id = f"prana-{uuid.uuid4().hex[:12]}"
         body = {
-            "event_id": f"prana-{uuid.uuid4().hex[:12]}",
+            "submission_id": event_id,
+            "event_id": event_id,
             "event_type": event_type,
+            "source_system": "cmo-agent-v2",
             "service": "CMO_AGENT",
             "entity_id": entity_id,
             "trace_id": trace_id,

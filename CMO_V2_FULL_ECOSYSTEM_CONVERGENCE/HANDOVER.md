@@ -41,8 +41,8 @@ This is the handover guide for **CMO Agent V2**, an evidence-grounded decision-s
 - **Python Environment:** Use **Python 3.11.9** in a clean **venv** (`numpy==1.26.4` in Docker/CI). `requirements.lock` was regenerated on 2026-12-12 (`GAP-26` closed) and `requirements.txt` remains the canonical cross-platform dependency manifest.
 - **Proxy Note:** If a local HTTP proxy intercepts loopback traffic, set `NO_PROXY=127.0.0.1,localhost` before running `pytest` (otherwise `test_masterdb_persistence_adapter_graceful_offline` receives proxy HTTP `400`).
 - **Tracked Log Note (`GAP-28` closed):** `logs/rag_system.log` was untracked via `git rm --cached logs/rag_system.log` and remains ignored via `.gitignore`.
-- **Historical Baseline Trail:** `219` at `1961bb5`; `228/229` at `42ba949` (Rupam); `229/229` at `e1b9388` (Pratik); `242/242` at `20dee93` / `93c7fad`; `243/243` + `26/26` benchmark (`ISO-01` & `13/13` POD-12) at `be9678a` / `e7fe7d2`; `244/244` at `aee6227`; `246/246` + live **VAJRA** verification (`live_vajra_and_artha_probes.json`) on `2026-12-12`.
-- **Run Full Pytest Suite (`246 passed in 13.70s`):**
+- **Historical Baseline Trail:** `219` at `1961bb5`; `228/229` at `42ba949` (Rupam); `229/229` at `e1b9388` (Pratik); `242/242` at `20dee93` / `93c7fad`; `243/243` + `26/26` benchmark (`ISO-01` & `13/13` POD-12) at `be9678a` / `e7fe7d2`; `244/244` at `aee6227`; `246/246` + live **VAJRA** & **Bucket** verification (`live_vajra_and_artha_probes.json`, `live_prana_and_bucket_probes.json`) on `2026-12-12`.
+- **Run Full Pytest Suite (`246 passed in 26.26s`):**
   ```powershell
   .\.venv\Scripts\python.exe -m pytest tests/ -v --tb=short
   ```
@@ -86,8 +86,9 @@ This is the handover guide for **CMO Agent V2**, an evidence-grounded decision-s
   - `GAP-22`, `GAP-26`, `GAP-27`, `GAP-28`, `GAP-32`: `--queries`/`--output` flags added; `26Q` benchmark closed to `26/26` (`13/13` POD-12 abstention & `ISO-01` routed); `requirements.lock` regenerated; `logs/rag_system.log` untracked; remote URL aligned.
   - Ecosystem adapters + `CXOReceiverClient` wired locally (`68` security/integration tests + `4` journey tests).
   - **VAJRA (`VERIFIED LIVE`):** Live `POST /api/governance/canonical-digest` (`200 OK`, `TRC-VJR-LIVE-DIG-01`) & `POST /api/v1/permission/check` (`403 DENY`, `TRC-VJR-LIVE-CHK-01`) captured in `live_vajra_and_artha_probes.json`.
+  - **Bucket (`VERIFIED LIVE` read):** Live `GET /bucket/latest-hash` (`200 OK`, `artifact_count=801831`, `TRC-BKT-LIVE-02`) captured in `live_prana_and_bucket_probes.json`.
 - **Still Open / External Blockers (`BLOCKED` / `UNKNOWN`):**
-  - Live credentials & hosts: `BLK-001` (TANTRA Dev URL/token), `BLK-002` / `GAP-24` (MASTERDB Dev URL & Phase 2 `WorkflowRecord`), `GAP-25` (`PRANA_API_KEY`), Bucket credentials (`BUCKET_API_KEY` empty & timed out), InsightFlow URL/token, ARTHA active user mapping for `ARTHA_API_TOKEN` (`HTTP 401 User not found` on live probe), Niyantran PO contract ID & `CMO_EXECUTION_ENABLED=true` authorization, `CMO-P1-10` / `BLK-004` (MDU registration), remote `CXO_ENDPOINTS_JSON` webhooks, `main`-branch VM deployment, and live web research path.
+  - Live credentials & hosts: `BLK-001` (TANTRA Dev URL/token), `BLK-002` / `GAP-24` (MASTERDB Dev URL & Phase 2 `WorkflowRecord`), `GAP-25` (`PRANA_API_KEY` returning `401 Unauthorized` on `/prana/ingest`, `/health` `200 OK`), InsightFlow URL/token, ARTHA active user mapping for `ARTHA_API_TOKEN` (`HTTP 401 User not found` on live probe), Niyantran PO contract ID & `CMO_EXECUTION_ENABLED=true` authorization, `CMO-P1-10` / `BLK-004` (MDU registration), remote `CXO_ENDPOINTS_JSON` webhooks, `main`-branch VM deployment, and live web research path.
   - Known baseline technical items: `embedding_model.pkl` uses `pickle` (`src/evidence_rag/`); `MasterDBPersistenceAdapter` keeps local `records.json` fallback (`GAP-23` Phase 1 Option C).
 
 ---
