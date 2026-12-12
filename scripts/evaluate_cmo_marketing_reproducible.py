@@ -103,6 +103,9 @@ def run_evaluation(
         topic="Influencer partnership spend ceiling ($25,000 vs $10,000)",
     )
 
+    def_pipeline = RAGPipeline(config=load_config(str(REPO_ROOT / "configs/default.yaml")), base_dir=REPO_ROOT)
+    def_pipeline.ensure_index()
+
     recalls: List[float] = []
     precisions: List[float] = []
     mrrs: List[float] = []
@@ -114,9 +117,16 @@ def run_evaluation(
     results: List[Dict[str, Any]] = []
 
     for item in queries:
-        resp = pipeline.query(item["query"])
+        expected_docs_list = item["expected_docs"]
+        use_default_index = (
+            item.get("domain") == "domain_isolation"
+            and bool(expected_docs_list)
+            and not any(d.startswith("DOC-MKT") for d in expected_docs_list)
+        )
+        active_pipeline = def_pipeline if use_default_index else pipeline
+        resp = active_pipeline.query(item["query"])
         retrieved_docs = [rc.chunk.document_id for rc in resp.evidence[:4]]
-        expected = set(item["expected_docs"])
+        expected = set(expected_docs_list)
 
         status_ok = resp.status.value == item["expected_status"]
         if status_ok:
@@ -154,8 +164,6 @@ def run_evaluation(
         })
 
     # Domain isolation check on default 26-doc index (tech query must not retrieve DOC-021..026)
-    def_pipeline = RAGPipeline(config=load_config(str(REPO_ROOT / "configs/default.yaml")), base_dir=REPO_ROOT)
-    def_pipeline.ensure_index()
     tech_resp = def_pipeline.query("How does Python exception handling work?")
     tech_leak = any(
         rc.chunk.document_id.startswith(("DOC-021", "DOC-022", "DOC-023", "DOC-024", "DOC-025", "DOC-MKT"))

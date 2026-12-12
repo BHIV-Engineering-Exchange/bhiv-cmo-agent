@@ -12,7 +12,7 @@ This is the handover guide for **CMO Agent V2**, an evidence-grounded decision-s
 ---
 
 ## 2. Where Everything Is
-- **Repository:** `BHIV-Engineering-Exchange/bhiv-cmo-agent` (local `origin` remote URL `Rupam072006/evidence-grounded-rag.git` redirects on GitHub push to `BHIV-Engineering-Exchange/bhiv-cmo-agent.git`)
+- **Repository:** `https://github.com/BHIV-Engineering-Exchange/bhiv-cmo-agent.git` (`git remote -v` aligned directly to `BHIV-Engineering-Exchange/bhiv-cmo-agent`)
 - **Active Branch:** `feat/cmo-v2-convergence-po`
 - **Key Folders and Runtime Modules:**
   - `src/evidence_rag/`: Core retrieval (`retrieval.py`), chunking, freshness, generation (`generation.py`), conflict detection, workflow state, and FastAPI application (`app.py`).
@@ -38,10 +38,11 @@ This is the handover guide for **CMO Agent V2**, an evidence-grounded decision-s
 - **History note:** `EOD_DAY1_RUPAM.md` line 35 says `/query` emits `v1.1.0`; updated in `09ace26` (`PO-DEF-01`, reviewed/confirmed by Rhugved) and `5da638b` (`POD-06` runtime validation).
 
 ## 4. How to Run, Reproduce Tests & Debug (`VERIFIED NON-PRODUCTION`)
-- **Python Environment:** Use **Python 3.11.9** in a clean **venv** (`numpy==1.26.4`). Install from `requirements.txt` (do **not** rely on `requirements.lock` alone — `requirements.lock` is stale per `GAP-26`, installs `numpy 2.4.6`, and omits `fastapi`, `uvicorn`, `PyJWT[crypto]`, `jsonschema`; `Dockerfile` and CI install `numpy==1.26.4` and `requirements.txt`).
+- **Python Environment:** Use **Python 3.11.9** in a clean **venv** (`numpy==1.26.4` in Docker/CI). `requirements.lock` was regenerated on 2026-12-12 (`GAP-26` closed) and `requirements.txt` remains the canonical cross-platform dependency manifest.
 - **Proxy Note:** If a local HTTP proxy intercepts loopback traffic, set `NO_PROXY=127.0.0.1,localhost` before running `pytest` (otherwise `test_masterdb_persistence_adapter_graceful_offline` receives proxy HTTP `400`).
-- **Historical Baseline Trail:** `219` at `1961bb5`; `228/229` at `42ba949` (Rupam); `229/229` at `e1b9388` (Pratik); `242/242` at `20dee93` / `93c7fad`; `243/243` + `13/13` POD-12 abstention at `be9678a`.
-- **Run Full Pytest Suite (`243 passed in 17.85s`):**
+- **Tracked Log Note (`GAP-28` closed):** `logs/rag_system.log` was untracked via `git rm --cached logs/rag_system.log` and remains ignored via `.gitignore`.
+- **Historical Baseline Trail:** `219` at `1961bb5`; `228/229` at `42ba949` (Rupam); `229/229` at `e1b9388` (Pratik); `242/242` at `20dee93` / `93c7fad`; `243/243` + `26/26` benchmark (`ISO-01` & `13/13` POD-12) at `be9678a` / `e7fe7d2`; `244/244` at `aee6227`; `246/246` + live **VAJRA** verification (`live_vajra_and_artha_probes.json`) on `2026-12-12`.
+- **Run Full Pytest Suite (`246 passed in 13.70s`):**
   ```powershell
   .\.venv\Scripts\python.exe -m pytest tests/ -v --tb=short
   ```
@@ -66,7 +67,7 @@ This is the handover guide for **CMO Agent V2**, an evidence-grounded decision-s
 1. **Configuration (`.env` from `.env.example`):**
    - Never commit `.env` or private keys.
    - Keep `CMO_EXECUTION_ENABLED=false` (returns `403` on `/api/v1/execution/execute`) and `ARTHA_READ_ONLY=true` unless an explicit MDU/PO contract authorizes otherwise.
-   - Configure `AUTH_STRICT_RS256=true` + `AUTH_JWKS_URL` / `AUTH_JWT_PUBLIC_KEY` and platform URLs/keys (`MASTERDB_URL`, `PRANA_API_KEY`, `BUCKET_API_KEY`, `INSIGHTFLOW_URL`, `INSIGHTFLOW_TOKEN`, `VAJRA_TANTRA_SECRET`, `TANTRA_EXECUTION_KEY`) before staging/production launch.
+   - Configure `AUTH_STRICT_RS256=true` + `AUTH_JWKS_URL` / `AUTH_JWT_PUBLIC_KEY`, platform URLs/keys (`MASTERDB_URL`, `PRANA_API_KEY`, `BUCKET_API_KEY`, `INSIGHTFLOW_URL`, `INSIGHTFLOW_TOKEN`, `VAJRA_TANTRA_SECRET`, `TANTRA_EXECUTION_KEY`), and `CXO_ENDPOINTS_JSON` / `CXO_API_KEY` before staging/production launch.
 2. **Compose & CI Validation:**
    - Verified locally (`DEPLOYMENT_PROOF/docker_compose_validation_output.txt`): `docker compose config --quiet` (exit `0`) and `docker compose -f docker-compose.production.template.yml config --quiet` (exit `0`).
    - CI VM deployment in `.github/workflows/cicd.yml` triggers on `main` branch only.
@@ -79,14 +80,15 @@ This is the handover guide for **CMO Agent V2**, an evidence-grounded decision-s
 
 ## 6. Current Runtime Defects, Blockers & Integration Status
 - **Commit `09ace26` Review Confirmation:** Reviewed by Rhugved on 2026-12-11 (`RupamPatne07` edit to `schemas.py`, `query.py`, `generation.py`, `test_phase1_convergence_alignment.py` for `PO-DEF-01` `v1.1.1` & `PO-DEF-06` abstention guard) — approved and superseded cleanly by `5da638b` (runtime validator) and `be9678a` (`13/13` POD-12 abstention closure).
-- **Closed Locally (`VERIFIED NON-PRODUCTION` at `5da638b` / `20dee93` / `be9678a`):**
+- **Closed Locally (`VERIFIED NON-PRODUCTION` at `5da638b` / `20dee93` / `be9678a` / `e7fe7d2` / `aee6227`):**
   - `POD-06`: `/query` emits `"v1.1.1"` and validates runtime output (`confidence: null` on error/abstention).
   - `CMO-P1-14`: JWT `sub` identity binding implemented in `proposals.py` / `governance.py` (`identity_bound=false` flagged in dev fallback).
-  - `GAP-22` & `GAP-27`: `--queries` & `--output` flags added; 26Q abstention gap closed to `13/13` (`100%`) in `be9678a`.
-  - Ecosystem adapters wired locally (`SIMULATED` via `MockTransport` / fail-closed tests; `65` security/integration tests + `4` journey tests).
+  - `GAP-22`, `GAP-26`, `GAP-27`, `GAP-28`, `GAP-32`: `--queries`/`--output` flags added; `26Q` benchmark closed to `26/26` (`13/13` POD-12 abstention & `ISO-01` routed); `requirements.lock` regenerated; `logs/rag_system.log` untracked; remote URL aligned.
+  - Ecosystem adapters + `CXOReceiverClient` wired locally (`68` security/integration tests + `4` journey tests).
+  - **VAJRA (`VERIFIED LIVE`):** Live `POST /api/governance/canonical-digest` (`200 OK`, `TRC-VJR-LIVE-DIG-01`) & `POST /api/v1/permission/check` (`403 DENY`, `TRC-VJR-LIVE-CHK-01`) captured in `live_vajra_and_artha_probes.json`.
 - **Still Open / External Blockers (`BLOCKED` / `UNKNOWN`):**
-  - Live credentials & hosts: `BLK-001` (TANTRA Dev URL/token), `BLK-002` / `GAP-24` (MASTERDB Dev URL & Phase 2 `WorkflowRecord`), `GAP-25` (`PRANA_API_KEY`), Bucket credentials, InsightFlow URL/token, VAJRA secret, ARTHA scoped `viewer` token, `TANTRA_EXECUTION_KEY`, `CMO-P1-10` / `BLK-004` (MDU registration), remote CXO webhooks, and live web research path.
-  - Known baseline technical items: `embedding_model.pkl` uses `pickle` (`src/evidence_rag/`); `MasterDBPersistenceAdapter` keeps local `records.json` fallback (`GAP-23` Phase 1 Option C); `GAP-26` (`requirements.lock` stale); `GAP-28` (`logs/rag_system.log` tracked in git).
+  - Live credentials & hosts: `BLK-001` (TANTRA Dev URL/token), `BLK-002` / `GAP-24` (MASTERDB Dev URL & Phase 2 `WorkflowRecord`), `GAP-25` (`PRANA_API_KEY`), Bucket credentials (`BUCKET_API_KEY` empty & timed out), InsightFlow URL/token, ARTHA active user mapping for `ARTHA_API_TOKEN` (`HTTP 401 User not found` on live probe), Niyantran PO contract ID & `CMO_EXECUTION_ENABLED=true` authorization, `CMO-P1-10` / `BLK-004` (MDU registration), remote `CXO_ENDPOINTS_JSON` webhooks, `main`-branch VM deployment, and live web research path.
+  - Known baseline technical items: `embedding_model.pkl` uses `pickle` (`src/evidence_rag/`); `MasterDBPersistenceAdapter` keeps local `records.json` fallback (`GAP-23` Phase 1 Option C).
 
 ---
 

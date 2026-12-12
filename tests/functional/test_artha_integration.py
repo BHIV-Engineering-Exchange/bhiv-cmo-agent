@@ -368,3 +368,36 @@ def test_artha_contract_gated_write_allows_only_explicit_approved_scope() -> Non
         assert recorded_calls[0][1] == "/api/v1/expenses"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_artha_dashboard_url_normalization_html_fallback_and_token_precedence() -> None:
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((str(request.url), dict(request.headers)))
+        if request.url.path == "/health":
+            return httpx.Response(200, text="<!doctype html><html></html>", headers={"content-type": "text/html"})
+        if request.url.path == "/api/v1/ledger/summary":
+            return httpx.Response(
+                401,
+                json={"success": False, "message": "User not found", "trace_id": "TRC-20261212-TEST"},
+            )
+        return httpx.Response(404, json={"message": "not found"})
+
+    client = ArthaClient(
+        artha_url="https://artha.example.com/dashboard",
+        api_token="scoped-artha-viewer-jwt",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    assert client.artha_url == "https://artha.example.com"
+
+    status = client.get_status(bearer_token="cmo-caller-token")
+    assert status.connection_status.value == "ARTHA_UNCONNECTED"
+    assert "HTML SPA fallback" in (status.fallback_reason or "")
+    assert seen[0][0] == "https://artha.example.com/health"
+    assert seen[0][1]["authorization"] == "Bearer scoped-artha-viewer-jwt"
+
+    read_res = client.read_resource("ledger_summary", bearer_token="cmo-caller-token")
+    assert read_res.connection_status.value == "ARTHA_UNCONNECTED"
+    assert "User not found" in (read_res.fallback_reason or "")
+    assert "TRC-20261212-TEST" in (read_res.fallback_reason or "")

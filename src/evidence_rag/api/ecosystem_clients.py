@@ -71,8 +71,9 @@ class _HttpAdapterBase:
         headers: Dict[str, str],
         json_body: Optional[Dict[str, Any]] = None,
         trace_id: Optional[str] = None,
+        target_url: Optional[str] = None,
     ) -> Dict[str, Any]:
-        if not self.is_configured:
+        if target_url is None and not self.is_configured:
             reason = (
                 f"{self.service_name} URL is not configured."
                 if not self.base_url
@@ -89,7 +90,9 @@ class _HttpAdapterBase:
                 "timestamp": _utc_now_iso(),
             })
 
-        url = f"{self.base_url}{path}" if self.base_url.endswith(path) is False else self.base_url
+        url = target_url.strip().rstrip("/") if target_url else (
+            f"{self.base_url}{path}" if self.base_url.endswith(path) is False else self.base_url
+        )
         try:
             if self._http_client is not None:
                 resp = self._http_client.request(
@@ -426,3 +429,103 @@ class NiyantranClient(_HttpAdapterBase):
         result["execution_id"] = exec_id
         result["issued_at"] = ts
         return result
+
+
+class CXOReceiverClient(_HttpAdapterBase):
+    """Fail-closed outbound dispatcher for configured CXO counterpart webhook/API endpoints."""
+
+    service_name = "CXO_SUITE"
+
+    def __init__(
+        self,
+        endpoints: Optional[Dict[str, str]] = None,
+        api_key: Optional[str] = None,
+        timeout_seconds: Optional[float] = None,
+        http_client: Optional[httpx.Client] = None,
+    ) -> None:
+        resolved = dict(endpoints) if endpoints is not None else self._load_endpoints_from_settings()
+        self.endpoints: Dict[str, str] = {
+            str(k).strip().upper(): str(v).strip().rstrip("/")
+            for k, v in resolved.items()
+            if str(k).strip() and str(v).strip()
+        }
+        super().__init__(
+            base_url="",
+            credential=api_settings.cxo_api_key if api_key is None else api_key,
+            timeout_seconds=api_settings.cxo_timeout_seconds if timeout_seconds is None else timeout_seconds,
+            http_client=http_client,
+        )
+
+    @staticmethod
+    def _load_endpoints_from_settings() -> Dict[str, str]:
+        if not api_settings.cxo_endpoints_json:
+            return {}
+        try:
+            parsed = json.loads(api_settings.cxo_endpoints_json)
+            return parsed if isinstance(parsed, dict) else {}
+        except Exception as exc:
+            logger.warning("Invalid CXO_ENDPOINTS_JSON ignored: %s", exc)
+            return {}
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self.endpoints)
+
+    def status_summary(self) -> Dict[str, Any]:
+        return {
+            "service": self.service_name,
+            "configured": self.is_configured,
+            "configured_destinations": sorted(self.endpoints.keys()),
+            "status": (
+                self.last_call.get("status")
+                if self.last_call
+                else ("CONFIGURED_UNEXERCISED" if self.is_configured else "BLOCKED_NOT_CONFIGURED")
+            ),
+            "call_count": len(self.call_history),
+        }
+
+    def dispatch_exchange(
+        self,
+        *,
+        destination: str,
+        envelope: Dict[str, Any],
+        trace_id: str,
+        correlation_id: str,
+        idempotency_key: Optional[str] = None,
+        bearer_token: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        dest_key = destination.strip().upper()
+        endpoint = self.endpoints.get(dest_key)
+        if not endpoint:
+            return self._record({
+                "ok": False,
+                "status": "BLOCKED_NOT_CONFIGURED",
+                "service": f"CXO_{dest_key}",
+                "method": "POST",
+                "path": dest_key,
+                "trace_id": trace_id,
+                "reason": f"Live {dest_key} upstream endpoint is not connected/configured in this runtime.",
+                "timestamp": _utc_now_iso(),
+            })
+
+        headers = {
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "X-Trace-Id": trace_id,
+            "X-Correlation-Id": correlation_id,
+        }
+        if idempotency_key:
+            headers["X-Idempotency-Key"] = idempotency_key
+        if self.credential:
+            headers["x-cxo-api-key"] = self.credential
+        if bearer_token and bearer_token != "AUTH_DISABLED":
+            headers["Authorization"] = f"Bearer {bearer_token}"
+
+        return self._dispatch(
+            "POST",
+            f"/cxo/{dest_key.lower()}",
+            headers=headers,
+            json_body=envelope,
+            trace_id=trace_id,
+            target_url=endpoint,
+        )

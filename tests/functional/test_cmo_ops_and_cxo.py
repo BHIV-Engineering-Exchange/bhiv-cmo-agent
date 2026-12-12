@@ -6,6 +6,7 @@ from evidence_rag.api import dependencies
 from evidence_rag.api.app import create_app
 from evidence_rag.api.artha_client import ArthaClient
 from evidence_rag.api.cmo_ops_store import CMOOpsStore
+from evidence_rag.api.ecosystem_clients import CXOReceiverClient
 from evidence_rag.record_store import RecordStore
 from evidence_rag.workflow import DecisionWorkflow
 
@@ -260,3 +261,82 @@ def test_cross_cxo_exchange_honesty_artha_routing_and_idempotency(tmp_path) -> N
         assert cfo_live.json()["response_payload"]["read_only"] is True
     finally:
         app_live.dependency_overrides.clear()
+
+
+def test_configured_cxo_receiver_dispatch_and_timeout_fail_closed(tmp_path) -> None:
+    """When CXO endpoints are supplied, CTO/CLO route with trace headers; timeouts fail closed cleanly."""
+    import json
+    captured = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        captured.append((str(request.url), dict(request.headers), body))
+        if str(request.url).startswith("https://cto.example/receive"):
+            return httpx.Response(200, json={"acknowledged": True, "ticket": "CTO-101"})
+        if str(request.url).startswith("https://clo.example/receive"):
+            raise httpx.ReadTimeout("simulated CLO timeout")
+        return httpx.Response(503, json={"detail": "down"})
+
+    cxo_client = CXOReceiverClient(
+        endpoints={
+            "CTO": "https://cto.example/receive",
+            "CLO": "https://clo.example/receive",
+            "COO": "https://coo.example/receive",
+        },
+        api_key="cxo-shared-key",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    app = _build_isolated_ops_client(tmp_path)
+    app.dependency_overrides[dependencies.get_cxo_client] = lambda: cxo_client
+    try:
+        client = TestClient(app)
+
+        ok_cto = client.post(
+            "/api/v1/cxo/exchange",
+            headers=AUTH_HEADERS,
+            json={
+                "destination": "CTO",
+                "subject": "Architecture Sign-off",
+                "purpose": "Step 4 CTO integration check",
+                "evidence_refs": ["DOC-MKT-001"],
+                "idempotency_key": "cxo-cto-001",
+            },
+        )
+        assert ok_cto.status_code == 200
+        assert ok_cto.json()["status"] == "ROUTED"
+        assert ok_cto.json()["response_payload"]["upstream_data"]["ticket"] == "CTO-101"
+        assert len(captured) == 1
+        assert captured[0][1]["x-cxo-api-key"] == "cxo-shared-key"
+        assert captured[0][2]["contract_version"] == "cmo.cxo_exchange.v1"
+
+        # Configured CLO timing out fails closed with TIMEOUT (not 500)
+        clo_to = client.post(
+            "/api/v1/cxo/exchange",
+            headers=AUTH_HEADERS,
+            json={"destination": "CLO", "subject": "Legal Gate", "purpose": "Timeout test"},
+        )
+        assert clo_to.status_code == 200
+        assert clo_to.json()["status"] == "TIMEOUT"
+        assert clo_to.json()["error"]["error_code"] == "TIMEOUT"
+
+        # Configured COO returning 503 fails closed with FAILED
+        coo_err = client.post(
+            "/api/v1/cxo/exchange",
+            headers=AUTH_HEADERS,
+            json={"destination": "COO", "subject": "Ops Check", "purpose": "503 test"},
+        )
+        assert coo_err.status_code == 200
+        assert coo_err.json()["status"] == "FAILED"
+        assert coo_err.json()["error"]["error_code"] == "HTTP_503"
+
+        # Unconfigured CHRO_SAMPADA remains honestly BLOCKED
+        chro_blk = client.post(
+            "/api/v1/cxo/exchange",
+            headers=AUTH_HEADERS,
+            json={"destination": "CHRO_SAMPADA", "subject": "Team Check", "purpose": "Unconfigured test"},
+        )
+        assert chro_blk.status_code == 200
+        assert chro_blk.json()["status"] == "BLOCKED"
+        assert chro_blk.json()["error"]["error_code"] == "CXO_UPSTREAM_NOT_CONNECTED"
+    finally:
+        app.dependency_overrides.clear()
