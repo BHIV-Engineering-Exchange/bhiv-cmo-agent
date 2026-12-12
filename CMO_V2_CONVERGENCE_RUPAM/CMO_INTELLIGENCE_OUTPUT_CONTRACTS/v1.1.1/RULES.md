@@ -35,3 +35,10 @@ Baseline audited: main @ ba11463; re-checked on feat/cmo-v2-convergence-po @ 613
 1. **`ANSWERED`:** Requires non-empty `evidence_ids.document_ids` and `evidence_ids.chunk_ids`, non-empty `observed_facts` (each with non-empty `citation.quote` and `citation.char_offset`), and numeric `confidence`.
 2. **`INSUFFICIENT_EVIDENCE`:** Requires empty `evidence_ids`, empty `observed_facts`, empty `retrieved_evidence`, `confidence: null`, and non-empty `unknowns`.
 3. **`ERROR`:** Requires non-null `error` (`{error_code, detail}`) and `confidence: null`.
+
+
+## v1.1.1 Frozen Contract Rules (MDU Review Clarifications)
+
+- **A4 Enforcement Scope:** Status-specific `allOf` rules for `CONFLICT_DETECTED`, `INVALID_INPUT`, and `recommendation: null` (`INSUFFICIENT_EVIDENCE` / `ERROR`) are **documentation-only** in `v1.1.1`; schema-level enforcement requires a separately versioned revision after PO and MDU sign-off.
+- **Citation Basis:** `"chunk"` is the **only** supported citation `basis` in `v1.1.1`.
+- **Freshness Error Mapping:** `MISSING_TIMESTAMP`, `INVALID_TIMESTAMP`, and `FUTURE_DATED` map to `UNKNOWN` in the output `freshness` status, with diagnostic details preserved.

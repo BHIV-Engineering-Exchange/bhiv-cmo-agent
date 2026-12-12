@@ -30,3 +30,17 @@ Baseline audited: main @ ba11463; re-checked on feat/cmo-v2-convergence-po @ 613
 | **Status Field & Enum** | `results[].status`: `FRESH`, `STALE`, `EXEMPT_STATIC_BENCHMARK`, `MISSING_TIMESTAMP`, `INVALID_TIMESTAMP`, `FUTURE_DATED` | `freshness.freshness_state`: `FRESH`, `STALE`, `EXEMPT_STATIC_BENCHMARK`, `UNKNOWN` | `v1.1.1` follows `FreshnessStatus` in `freshness.py`; MDU proposal uses `UNKNOWN` |
 | **Policy Status Enum** | `policy_status`: `string` | `sla_status`: `enum ["PROPOSED", "RATIFIED"]` | Field name differs |
 | **Human Review & Age** | `requires_human_review`, `age_hours`, `max_age_hours`, `timestamp_checked`, `reason` | Not present in `freshness` object | `v1.1.1` includes full `FreshnessResult` diagnostics from `src/evidence_rag/freshness.py` |
+
+
+---
+
+## MDU Review Clarifications (v1.1.1 Frozen Contract)
+
+- **Frozen Schema SHA-256:**
+  - Disk (CRLF): `8d985ba386e2f297296833d30e7b0b6323f8a7bb7847bcf803d25f5c846ab0cc`
+  - LF / MDU Review (`83a4ed7`): `9e57cd7a6dbf5d0e393bafd3aec0264f805444b71c820e09cda862dd2a8f793c`
+- **A4 (Documentation-Only in v1.1.1):** Status-specific `allOf` enforcement (`CONFLICT_DETECTED`, `INVALID_INPUT`, and `recommendation: null` on `INSUFFICIENT_EVIDENCE`/`ERROR`) is **documentation-only** in `v1.1.1`. Schema-level enforcement requires a separately versioned revision after PO and MDU sign-off.
+- **Citation Basis:** `"chunk"` is the **only** supported citation `basis` in `v1.1.1`.
+- **Provenance & Freshness Mapping:** Upstream timestamp error states `MISSING_TIMESTAMP`, `INVALID_TIMESTAMP`, and `FUTURE_DATED` map to `UNKNOWN` in the output `freshness` status, with diagnostic details (`reason`, `timestamp_checked`, `requires_human_review`) preserved.
+- **Role of `ds-cmo-marketing-001` & `cmo.market_intelligence.v2`:** `ds-cmo-marketing-001` identifies the source corpus/dataset; `cmo.market_intelligence.v2` is informational lineage only (not a runtime dependency).
+- **Trace Correlation:** CMO `trace_id` is passed as a separate correlation reference rather than replacing MDU `X-Trace-Id`.
