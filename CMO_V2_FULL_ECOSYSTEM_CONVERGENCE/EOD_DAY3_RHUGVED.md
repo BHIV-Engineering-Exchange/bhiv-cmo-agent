@@ -24,8 +24,9 @@ Produced: 2026-12-10 (`VERIFIED NON-PRODUCTION`). Status: Local runtime & eviden
 - **Docker Compose validation:** `docker compose config --quiet` and `docker compose -f docker-compose.production.template.yml config --quiet`
 
 ## 4. Tests, counts, pass/fail and raw logs
-- **Full Pytest Suite:** `246 passed` (`0` failed, `0` skipped) in `26.26s` (`TEST_RESULTS/full_pytest_raw_output.txt`).
-- **Security / Approval / Integration Suite:** `68 passed` (`0` failed) in `11.17s` (`APPROVAL_AND_SECURITY_TESTS/security_approval_pytest_raw_output.txt`).
+- **Full Pytest Suite:** `248 passed` (`0` failed, `0` skipped) in `121.53s` (`TEST_RESULTS/full_pytest_raw_output.txt`).
+- **Security / Approval / Integration Suite:** `57 passed` (`0` failed, `0` skipped) in `2.46s` (`APPROVAL_AND_SECURITY_TESTS/security_approval_pytest_raw_output.txt`).
+- **Live Local Uvicorn E2E Workflow & Connectivity Deliverable (`2026-12-14`, `127.0.0.1:8021`):** `CMO_RUNTIME_CONNECTIVITY_DELIVERABLE.md`, `API_REQUEST_RESPONSE_SAMPLES/live_runtime_workflow_e2e.json`, `API_REQUEST_RESPONSE_SAMPLES/live_uvicorn_runtime.log`.
 - **Journeys A, B, C & Failure Suite:** `4 passed` (`0` failed) in `1.21s` (`test_convergence_journeys_and_failure_suite.py`).
 - **Live Local Uvicorn TCP Probe (`DEPLOYMENT_PROOF/local_uvicorn_health_probe.txt`):** `GET /health` & `GET /api/v1/health` -> `200 OK` (`e84f23c`).
 - **14Q Benchmark (`benchmark_14q_eval.json`):** `mean_recall_at_4=1.0`, `mean_precision_at_4=0.5455`, `mrr=0.9394`, `status_accuracy=1.0`, `abstention_accuracy=1.0`, `domain_isolation=1.0`, `citation_validity_rate=1.0`.
@@ -34,8 +35,8 @@ Produced: 2026-12-10 (`VERIFIED NON-PRODUCTION`). Status: Local runtime & eviden
 - **Docker Compose Config Check (`DEPLOYMENT_PROOF/docker_compose_validation_output.txt`):** Dev & Prod templates exited `0` (Docker Desktop daemon stopped locally; remote VM deploy `BLOCKED`).
 
 ## 5. Integration status by capability
-- **VERIFIED LIVE (`2026-12-12`):** `VAJRA` (`POST /api/governance/canonical-digest` -> `HTTP 200 OK` `TRC-VJR-LIVE-DIG-01`; `POST /api/v1/permission/check` -> `HTTP 403 DENY` `TRC-VJR-LIVE-CHK-01`, `live_vajra_and_artha_probes.json`); `Bucket` (`GET /bucket/latest-hash` -> `HTTP 200 OK`, `artifact_count=801831`, `TRC-BKT-LIVE-02`, `live_prana_and_bucket_probes.json`).
-- **Live Reachable / Credential-Blocked:** `PRANA` (`GET /health` & `/prana/system/health` -> `200 OK`; `POST /prana/ingest` -> `HTTP 401 Unauthorized` `TRC-PRN-LIVE-02`); `ARTHA` (`GET /api/v1/ledger/summary` -> `HTTP 401 User not found` `TRC-20261212-b9abf239`); `Workflow Executor / Niyantran` (`TANTRA_EXECUTION_KEY` configured in local `.env`, execution gated OFF `CMO_EXECUTION_ENABLED=false`).
+- **VERIFIED LIVE (`2026-12-12` & `2026-12-14`):** `VAJRA` (`POST /api/governance/canonical-digest` -> `HTTP 200 OK` `TRC-VJR-LIVE-DIG-01` & `TRC-20261214-A7F4BD31`; `POST /api/v1/permission/check` -> `HTTP 403 DENY` `TRC-VJR-LIVE-CHK-01`, `live_vajra_and_artha_probes.json`, `live_runtime_workflow_e2e.json`).
+- **Live Reachable / Partial / Blocked:** `PRANA` (`25`-char key resolves `401`, persists events to MongoDB verified via `GET /integrations/prana/replay/TRC-20261214-A7F4BD31` -> `200 OK VERIFIED_IN_PRANA_DB`, but `POST /prana/ingest` times out locally at `2.0s` awaiting sync downstream Karma/Bucket forwarding); `Bucket` (`GET /bucket/latest-hash` `200 OK` on `2026-12-12` `TRC-BKT-LIVE-02`, but `2026-12-14` `POST /bucket/artifact` hit `TIMEOUT`); `ARTHA` (`GET /api/v1/ledger/summary` -> `HTTP 401 User not found` `TRC-20261212-b9abf239`); `Workflow Executor / Niyantran` (`TANTRA_EXECUTION_KEY` configured in local `.env`, execution gated OFF `CMO_EXECUTION_ENABLED=false`).
 - **`SIMULATED` / Local `BLOCKED`:** `InsightFlow` (`INSIGHTFLOW_URL`/`TOKEN` empty), `CXO Suite`.
 - **`BLOCKED`:** `TANTRA` (`BLK-001`), `MASTERDB` (`BLK-002`, `GAP-23`, `GAP-24`), `MDU` (`CMO-P1-10`, `BLK-004`), Live Search Path.
 - `MANTRA`, `YANTRA`, `BIQOS`: `UNKNOWN`.
@@ -59,8 +60,8 @@ Produced: 2026-12-10 (`VERIFIED NON-PRODUCTION`). Status: Local runtime & eviden
 - **Blocking live / deployment acceptance:**
   - `BLK-001` (Kavy): Deployed Dev TANTRA Sarathi URL & non-prod RS256 test token.
   - `BLK-002` / `GAP-24` (Kavy): MASTERDB Dev URL & `/openapi.json` verification (`GAP-23` 16-field `WorkflowRecord` deferred to Phase 2 per Pratik).
-  - `GAP-25` (Rukkaiya): `PRANA_API_KEY`.
-  - Bucket credentials (Siddhesh), InsightFlow deployment URL & `X-Insight-Token` (Vijay), VAJRA secret (Prakash), ARTHA scoped `viewer` token (Ashmit), `TANTRA_EXECUTION_KEY` & Niyantran handlers (Rudra), remote CXO webhook receivers, and live web search API.
+  - `GAP-25` (Rukkaiya): Resolve PRANA `POST /prana/ingest` sync forwarding timeout (`25`-char key fixed `401` on `2026-12-14`, but server blocks awaiting Karma `8102` + Bucket `8012`).
+  - Bucket write timeout (`8012`, Siddhesh), InsightFlow deployment URL & `X-Insight-Token` (Vijay), VAJRA permission grant for `CMO_AGENT` (Prakash), ARTHA scoped `viewer` token/user mapping (Ashmit), `TANTRA_EXECUTION_KEY` & Niyantran handlers (Rudra), remote CXO webhook receivers, and live web search API.
   - `BLK-004` / `CMO-P1-10` (Nupur, Hariom, Pratik): MDU schema registration.
   - Remote VM/Cloud deployment target & CI/CD secrets (`DOCKER_USERNAME`, `VM_IP`, etc.) + Independent Tester reproduction on clean deployed environment.
 

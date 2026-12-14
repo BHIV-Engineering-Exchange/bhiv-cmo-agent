@@ -137,6 +137,16 @@ class PranaClient:
                     "trace_id": trace_id,
                     "detail": resp.text,
                 }
+        except httpx.TimeoutException as exc:
+            logger.debug("PRANA ingest timed out (%s): %s", self.ingest_url, exc)
+            record = {
+                "sent": False,
+                "status": "TIMEOUT",
+                "event_type": event_type,
+                "entity_id": entity_id,
+                "trace_id": trace_id,
+                "reason": str(exc),
+            }
         except Exception as exc:
             logger.debug("PRANA ingest unavailable (%s): %s", self.ingest_url, exc)
             record = {
@@ -151,3 +161,23 @@ class PranaClient:
         self.last_event = record
         self.event_log.append(record)
         return record
+
+    def verify_replay(self, trace_id: str) -> Dict[str, Any]:
+        """Verify whether an emitted trace_id was persisted in PRANA MongoDB via GET /replay/{trace_id}."""
+        if not self.ingest_url:
+            return {"found": False, "status": "PRANA_URL_MISSING", "trace_id": trace_id}
+        base_url = self.ingest_url.rsplit("/prana/ingest", 1)[0].rstrip("/")
+        url = f"{base_url}/replay/{trace_id}"
+        try:
+            if self._http_client is not None:
+                resp = self._http_client.get(url, timeout=self.timeout_seconds)
+            else:
+                with httpx.Client(timeout=self.timeout_seconds) as client:
+                    resp = client.get(url)
+            if resp.status_code == 200:
+                return {"found": True, "status": "VERIFIED_IN_PRANA_DB", "trace_id": trace_id, "data": resp.json()}
+            return {"found": False, "status": f"HTTP_{resp.status_code}", "trace_id": trace_id, "detail": resp.text}
+        except httpx.TimeoutException as exc:
+            return {"found": False, "status": "TIMEOUT", "trace_id": trace_id, "reason": str(exc)}
+        except Exception as exc:
+            return {"found": False, "status": "PRANA_UNREACHABLE", "trace_id": trace_id, "reason": str(exc)}

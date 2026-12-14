@@ -1,73 +1,33 @@
 {
-  "evidence_mode": "LIVE_UPSTREAM_FROM_LOCAL_ENV",
-  "captured_at": "2026-12-12T06:51:35.820908+00:00",
-  "prana_health_get": {
-    "url": "http://163.128.209.18:8103/health",
-    "status_code": 200,
-    "body": {
-      "status": "healthy",
-      "service": "bhiv-prana",
-      "forwarding_enabled": true,
-      "mongodb": {
-        "mongodb_connected": true,
-        "database_name": "prana",
-        "connection_status": "connected"
-      }
-    }
+  "captured_at_utc": "2026-12-14T06:25:28Z",
+  "prana_ingest_probe": {
+    "sent": false,
+    "status": "TIMEOUT",
+    "event_type": "state_changed",
+    "entity_id": "CMO-RUNTIME-PROBE",
+    "trace_id": "TRC-PRN-LIVE-0791FF",
+    "reason": "timed out"
   },
-  "prana_system_health_get": {
-    "url": "http://163.128.209.18:8103/prana/system/health",
-    "status_code": 200,
-    "body": {
-      "status": "healthy",
-      "mode": "stateful",
-      "forwarding_enabled": true,
-      "karma_forwarding_enabled": true,
-      "mdu_enabled": true,
-      "mdu_registry": {
-        "base_url": "https://parakosha.blackholeinfiverse.com",
-        "enabled": true
-      },
-      "core_services": {
-        "bhiv_core": "http://163.128.209.18:8004/execute_task",
-        "core_events": "http://163.128.209.18:8005/core/events",
-        "core_webhooks": "http://163.128.209.18:8006/callbacks",
-        "karma": "http://163.128.209.18:8102/intelligence/ingest"
-      },
-      "mongodb": {
-        "mongodb_connected": true,
-        "database_name": "prana",
-        "connection_status": "connected"
-      },
-      "replay_records_count": 1711,
-      "last_replay_timestamp": "2026-12-11T09:26:40.902235+00:00"
-    }
+  "prana_replay_immediate": {
+    "found": false,
+    "status": "HTTP_404",
+    "trace_id": "TRC-PRN-LIVE-0791FF",
+    "detail": "{\"detail\":\"Replay not found\"}"
   },
-  "prana_ingest_post": {
-    "url": "http://163.128.209.18:8103/prana/ingest",
-    "trace_id": "TRC-PRN-LIVE-02",
-    "result": {
-      "sent": false,
-      "status": "HTTP_401",
-      "http_status": 401,
-      "event_type": "state_changed",
-      "entity_id": "CMO-LIVE-PROBE-02",
-      "trace_id": "TRC-PRN-LIVE-02",
-      "detail": "{\"detail\":\"Unauthorized\"}"
-    }
+  "prana_replay_after_wait": {
+    "found": false,
+    "status": "HTTP_404",
+    "trace_id": "TRC-PRN-LIVE-0791FF",
+    "detail": "{\"detail\":\"Replay not found\"}"
   },
-  "bucket_latest_hash_get": {
-    "ok": true,
-    "status": "VERIFIED_RESPONSE",
+  "bucket_probe": {
+    "ok": false,
+    "status": "TIMEOUT",
     "service": "BUCKET",
-    "method": "GET",
-    "path": "/bucket/latest-hash",
-    "http_status": 200,
-    "trace_id": "TRC-BKT-LIVE-02",
-    "data": {
-      "last_hash": "bbb56cd356715edba4f2f11c49481b48ff6da3abf6b3c0b258f70cda0f6f36a5",
-      "artifact_count": 801831
-    },
-    "timestamp": "2026-12-12T06:51:35.820908+00:00"
+    "method": "POST",
+    "path": "/bucket/artifact",
+    "trace_id": "TRC-BKT-LIVE-D56E76",
+    "reason": "BUCKET request timed out: timed out",
+    "timestamp": "2026-12-14T06:25:28.800561+00:00"
   }
 }

@@ -273,3 +273,26 @@ def test_pod12_26q_abstention_accuracy_is_100_percent(tmp_path) -> None:
     assert statuses["ISO-01"] == "ANSWERED"
     for qid in ("GAP-CUST-02", "GAP-COMP-02", "GAP-PROD-02", "GAP-REP-02"):
         assert statuses[qid] == "INSUFFICIENT_EVIDENCE"
+
+
+def test_prana_timeout_status_and_replay_verification() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/prana/ingest":
+            raise httpx.ReadTimeout("downstream forwarding timed out", request=request)
+        if request.url.path == "/replay/TRC-PRN-TO-01":
+            return httpx.Response(200, json={"trace_id": "TRC-PRN-TO-01", "execution_token": "tok-123"})
+        return httpx.Response(404, json={"detail": "not found"})
+
+    client = PranaClient(
+        ingest_url="http://163.128.209.18:8103/prana/ingest",
+        api_key="test-key",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    res = client.emit_transition("state_changed", entity_id="E-1", trace_id="TRC-PRN-TO-01")
+    assert res["sent"] is False
+    assert res["status"] == "TIMEOUT"
+
+    rep = client.verify_replay("TRC-PRN-TO-01")
+    assert rep["found"] is True
+    assert rep["status"] == "VERIFIED_IN_PRANA_DB"
+    assert rep["data"]["execution_token"] == "tok-123"

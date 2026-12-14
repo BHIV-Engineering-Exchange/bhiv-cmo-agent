@@ -166,3 +166,15 @@ def compute_vajra_canonical_digest(
     res = vajra.canonical_digest(payload=body.payload, trace_id=trace_id)
     response.headers["X-Trace-Id"] = trace_id
     return res
+
+
+@router.get("/integrations/prana/replay/{trace_id}")
+def verify_prana_replay(
+    trace_id: str,
+    response: Response,
+    prana: PranaClient = Depends(get_prana_client),
+    token: str = Depends(verify_tantra_token),
+) -> Dict[str, Any]:
+    """Verify whether an emitted PRANA trace_id is persisted in PRANA MongoDB (/replay/{trace_id})."""
+    response.headers["X-Trace-Id"] = trace_id
+    return prana.verify_replay(trace_id)
