@@ -1,12 +1,13 @@
-Baseline audited: main @ ba11463; re-checked on feat/cmo-v2-convergence-po @ 6136be3. Tests not run.
+Baseline audited: feat/cmo-v2-convergence-po @ 73b14c7 (MDU technical review CLOSED at 9aeea5a; frozen-hash & example validation tests passing).
 
-# MDU Parakosha Schema Registration Package — `DRAFT` (`v1.1.1`)
+# MDU Parakosha Schema Registration Package — `v1.1.1` (`BHIV-ART-CONTRACT-CMO-INTELLIGENCE-OUTPUT-001`)
 
-> **DRAFT ONLY — DO NOT SUBMIT.** Formatted after `evidence_packet/hariom_v2/pending_gates/MDU_PARAKOSHA_SCHEMA_REGISTRATION_REQUEST.md`.
+> **READY FOR GOVERNANCE & PRE-REGISTRATION CLEARANCE.** MDU technical review is CLOSED (`9aeea5a`); PO sign-off GRANTED (Pratik Bhuwad).
 
-- **MDU Schema Registration:** `BLOCKED` (**NOT REGISTERED** — `CMO-P1-10`, `BLK-004`)
-- **PO Approval Status:** **PO approval pending** (Pratik Bhuwad)
-- **Governance Approval:** **NOT RECEIVED**
+- **MDU Schema Registration:** `PENDING GOVERNANCE & CLEARANCE` (**NOT YET REGISTERED** — `CMO-P1-10`, `BLK-004`)
+- **PO Approval Status:** **GRANTED** (Pratik Bhuwad, 2026-12-14)
+- **Governance Approval:** **PENDING** (GC SHAKTI)
+- **Sir's Pre-Registration Clearance:** **PENDING**
 - **Target Authority:** **MDU Parakosha** (`https://parakosha.blackholeinfiverse.com`)
 - **Contract / Dataset:** `cmo.intelligence_output.v1.1.1` | `ds-cmo-marketing-001`
 - **Submitters:** `Hariom Upadhyay` and `Pratik` (`CMO-P1-10`)
@@ -49,4 +50,4 @@ Baseline audited: main @ ba11463; re-checked on feat/cmo-v2-convergence-po @ 613
     - **Nullability:** `provenance_ref` is **required** upstream and **nullable** in the `v1.1.1` response.
     - **Policy/SLA alignment:** `policy_status` (response) corresponds to `sla_status` (upstream).
 - **Role of `ds-cmo-marketing-001` & `cmo.market_intelligence.v2`:** `ds-cmo-marketing-001` identifies the source corpus/dataset; `cmo.market_intelligence.v2` is informational lineage only (not a runtime dependency).
-- **Trace Correlation:** CMO `trace_id` travels in the `/query` JSON response body (`trace_id` field) and `X-Trace-Id` HTTP response header as a string (e.g., `TRC-...` or UUID), passed as a separate correlation reference alongside MDU `X-Trace-Id`.
+- **Trace Correlation:** CMO `trace_id` travels in the `/query` JSON response body (`trace_id` field, format `TRC-...`)—`/query` does **not** set an `X-Trace-Id` HTTP response header. It is kept as a separate correlation reference alongside MDU's 32-character hexadecimal `X-Trace-Id` request header.
