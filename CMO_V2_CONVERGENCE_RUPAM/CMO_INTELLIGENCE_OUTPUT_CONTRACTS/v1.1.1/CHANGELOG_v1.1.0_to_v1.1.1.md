@@ -15,4 +15,4 @@ Baseline audited: main @ ba11463; re-checked on feat/cmo-v2-convergence-po @ 613
 
 - **Five Deprecated Legacy Fields (`2026-12-31` Sunset):** `query`, `answer`, `citations`, `evidence`, `timestamp` are retained as optional, `"deprecated": true` fields in `v1.1.1` for UI backward compatibility, with a target sunset date of **2026-12-31** (removal in a future new contract version).
 - **Frozen Schema SHA-256:** `8d985ba386e2f297296833d30e7b0b6323f8a7bb7847bcf803d25f5c846ab0cc` (disk) / `9e57cd7a6dbf5d0e393bafd3aec0264f805444b71c820e09cda862dd2a8f793c` (LF / MDU review at `83a4ed7`).
-- **A4 Clarification:** Documentation-only in `v1.1.1`; schema-level `allOf` enforcement requires a separately versioned revision after PO and MDU sign-off.
+- **A4 & Freshness Clarification:** A4 is documentation-only in `v1.1.1`; schema-level `allOf` enforcement requires a separately versioned revision after PO and MDU sign-off. Output `freshness.results[].status` values `MISSING_TIMESTAMP`, `INVALID_TIMESTAMP`, and `FUTURE_DATED` map to upstream `freshness_state: UNKNOWN` (diagnostics preserved).

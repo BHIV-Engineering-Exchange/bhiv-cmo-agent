@@ -41,4 +41,4 @@ Baseline audited: main @ ba11463; re-checked on feat/cmo-v2-convergence-po @ 613
 
 - **A4 Enforcement Scope:** Status-specific `allOf` rules for `CONFLICT_DETECTED`, `INVALID_INPUT`, and `recommendation: null` (`INSUFFICIENT_EVIDENCE` / `ERROR`) are **documentation-only** in `v1.1.1`; schema-level enforcement requires a separately versioned revision after PO and MDU sign-off.
 - **Citation Basis:** `"chunk"` is the **only** supported citation `basis` in `v1.1.1`.
-- **Freshness Error Mapping:** `MISSING_TIMESTAMP`, `INVALID_TIMESTAMP`, and `FUTURE_DATED` map to `UNKNOWN` in the output `freshness` status, with diagnostic details preserved.
+- **Freshness Error Mapping:** Output `freshness.results[].status` values `MISSING_TIMESTAMP`, `INVALID_TIMESTAMP`, and `FUTURE_DATED` (retained in the frozen `v1.1.1` output schema) map to upstream `freshness_state: UNKNOWN` in the upstream provenance proposal, with diagnostic details preserved.

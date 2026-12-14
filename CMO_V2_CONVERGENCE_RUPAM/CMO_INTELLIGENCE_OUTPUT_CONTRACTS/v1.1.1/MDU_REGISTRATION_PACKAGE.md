@@ -41,6 +41,12 @@ Baseline audited: main @ ba11463; re-checked on feat/cmo-v2-convergence-po @ 613
   - LF / MDU Review (`83a4ed7`): `9e57cd7a6dbf5d0e393bafd3aec0264f805444b71c820e09cda862dd2a8f793c`
 - **A4 (Documentation-Only in v1.1.1):** Status-specific `allOf` enforcement (`CONFLICT_DETECTED`, `INVALID_INPUT`, and `recommendation: null` on `INSUFFICIENT_EVIDENCE`/`ERROR`) is **documentation-only** in `v1.1.1`. Schema-level enforcement requires a separately versioned revision after PO and MDU sign-off.
 - **Citation Basis:** `"chunk"` is the **only** supported citation `basis` in `v1.1.1`.
-- **Provenance & Freshness Mapping:** Upstream timestamp error states `MISSING_TIMESTAMP`, `INVALID_TIMESTAMP`, and `FUTURE_DATED` map to `UNKNOWN` in the output `freshness` status, with diagnostic details (`reason`, `timestamp_checked`, `requires_human_review`) preserved.
+- **Provenance & Freshness Mapping (Output → Upstream):**
+  - **Freshness Status Direction:** The frozen `v1.1.1` output schema retains `MISSING_TIMESTAMP`, `INVALID_TIMESTAMP`, and `FUTURE_DATED` in `freshness.results[].status` (it has no `UNKNOWN` enum). When mapping **from output to the upstream provenance schema**, those three states map to upstream `freshness_state: UNKNOWN`, with diagnostic details (`reason`, `timestamp_checked`, `requires_human_review`) preserved.
+  - **13-Field Upstream Provenance vs. 8-Field Response Provenance:**
+    - **Omitted in response (4 upstream fields):** `approved_purpose`, `retrieval_timestamp`, `effective_timestamp`, `quality_status` are intentionally omitted from the 8-field response `provenance` object (handled at ingestion/upstream).
+    - **Type differences:** `rights` and `access_classification` are constrained **enums** upstream, and **free strings** in the `v1.1.1` response.
+    - **Nullability:** `provenance_ref` is **required** upstream and **nullable** in the `v1.1.1` response.
+    - **Policy/SLA alignment:** `policy_status` (response) corresponds to `sla_status` (upstream).
 - **Role of `ds-cmo-marketing-001` & `cmo.market_intelligence.v2`:** `ds-cmo-marketing-001` identifies the source corpus/dataset; `cmo.market_intelligence.v2` is informational lineage only (not a runtime dependency).
-- **Trace Correlation:** CMO `trace_id` is passed as a separate correlation reference rather than replacing MDU `X-Trace-Id`.
+- **Trace Correlation:** CMO `trace_id` travels in the `/query` JSON response body (`trace_id` field) and `X-Trace-Id` HTTP response header as a string (e.g., `TRC-...` or UUID), passed as a separate correlation reference alongside MDU `X-Trace-Id`.
