@@ -380,45 +380,103 @@ class NiyantranClient(_HttpAdapterBase):
             timeout_seconds=api_settings.niyantran_timeout_seconds if timeout_seconds is None else timeout_seconds,
             http_client=http_client,
         )
-        self.tenant_id = (api_settings.niyantran_tenant_id if tenant_id is None else tenant_id).strip()
+        self.tenant_id = (api_settings.niyantran_tenant_id if tenant_id is None else tenant_id).strip() or "ten-bhiv-core"
+        self._execution_envelopes: Dict[str, Dict[str, Any]] = {}
 
     def participate(
         self,
         *,
         proposal_id: str,
-        action: str,
-        contract_id: str,
         trace_id: str,
         approved_by: str,
+        action: str = "cmo_dry_run",
+        contract_id: str = "cmo.execution_dry_run.v1",
         parameters: Optional[Dict[str, Any]] = None,
         execution_id: Optional[str] = None,
         issued_at: Optional[str] = None,
         auth_token: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Dispatch an already human-APPROVED & contract-authorized action to Niyantran."""
-        exec_id = execution_id or f"exec-{uuid.uuid4().hex[:12]}"
-        ts = issued_at or _utc_now_iso()
-        headers = {
+        """Dispatch an already human-APPROVED & contract-authorized action to Niyantran.
+
+        Follows Rudra's Niyantran Execution Contract v1.0 (`ten-bhiv-core`, SETU
+        governance envelope, `cmo_dry_run` execution block) and preserves exact
+        `execution_id`, `trace_id`, `issued_at`, and JSON payload across retries to
+        prevent HTTP 409 `contract_mutation`.
+        """
+        effective_tenant_id = self.tenant_id or "ten-bhiv-core"
+        effective_contract_id = (contract_id or "cmo.execution_dry_run.v1").strip()
+        effective_action = (action or "cmo_dry_run").strip()
+        exec_id = (execution_id or f"exec-{uuid.uuid4().hex[:12]}").strip()
+
+        base_body_without_ts: Dict[str, Any] = {
+            "contract_version": "1.0",
+            "execution_id": exec_id,
+            "trace_id": trace_id,
+            "tenant_id": effective_tenant_id,
+            "governance": {
+                "authority": "SETU",
+                "route": "/api/tantra/execution/participate",
+                "method": "POST",
+                "policy_id": effective_contract_id,
+                "decision": "allow",
+            },
+            "execution": {
+                "action": effective_action,
+                "requested_outcome": "completed",
+                "payload": {
+                    "contract_id": effective_contract_id,
+                    "proposal_id": proposal_id,
+                    "approved_by": approved_by,
+                    "parameters": dict(parameters) if parameters is not None else {},
+                },
+            },
+        }
+
+        base_headers = {
             "Accept": "application/json",
             "Content-Type": "application/json",
             "x-execution-key": self.credential,
-            "x-tenant-id": self.tenant_id,
-            "X-Trace-Id": trace_id,
+            "x-tenant-id": effective_tenant_id,
+            "x-execution-id": exec_id,
+            "x-trace-id": trace_id,
         }
+
+        cached = self._execution_envelopes.get(exec_id)
+        cached_without_ts = (
+            {k: v for k, v in cached["body"].items() if k != "issued_at"}
+            if cached is not None
+            else None
+        )
+        if (
+            cached is not None
+            and base_body_without_ts == cached_without_ts
+            and (issued_at is None or issued_at == cached["issued_at"])
+        ):
+            ts = cached["issued_at"]
+            body = json.loads(json.dumps(cached["body"]))
+            headers = dict(cached["headers"])
+        else:
+            ts = issued_at or _utc_now_iso()
+            body = {
+                "contract_version": "1.0",
+                "execution_id": exec_id,
+                "trace_id": trace_id,
+                "tenant_id": effective_tenant_id,
+                "issued_at": ts,
+                "governance": base_body_without_ts["governance"],
+                "execution": base_body_without_ts["execution"],
+            }
+            headers = dict(base_headers)
+            if cached is None:
+                self._execution_envelopes[exec_id] = {
+                    "issued_at": ts,
+                    "body": json.loads(json.dumps(body)),
+                    "headers": dict(base_headers),
+                }
+
         if auth_token and auth_token != "AUTH_DISABLED":
             headers["x-auth-token"] = auth_token
 
-        body = {
-            "execution_id": exec_id,
-            "trace_id": trace_id,
-            "issued_at": ts,
-            "proposal_id": proposal_id,
-            "action": action,
-            "contract_id": contract_id,
-            "approved_by": approved_by,
-            "tenant_id": self.tenant_id,
-            "parameters": parameters or {},
-        }
         result = self._dispatch(
             "POST",
             "/api/tantra/execution/participate",

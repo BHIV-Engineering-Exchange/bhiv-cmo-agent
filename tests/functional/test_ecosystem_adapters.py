@@ -191,10 +191,111 @@ def test_niyantran_workflow_executor_gate_and_mock_execution(tmp_path, monkeypat
         hdrs, payload = niyantran_calls[0]
         assert hdrs["x-execution-key"] == "nyn-exec-key-123"
         assert hdrs["x-tenant-id"] == "tenant-cmo"
+        assert hdrs["x-execution-id"] == "exec-fixed-001"
+        assert hdrs["x-trace-id"] == ok_exec.json()["trace_id"]
+        assert payload["contract_version"] == "1.0"
         assert payload["execution_id"] == "exec-fixed-001"
-        assert payload["approved_by"] == "Pratik Bhuwad - CMO Product Owner"
+        assert payload["tenant_id"] == "tenant-cmo"
+        assert payload["governance"] == {
+            "authority": "SETU",
+            "route": "/api/tantra/execution/participate",
+            "method": "POST",
+            "policy_id": "CTR-EXEC-001",
+            "decision": "allow",
+        }
+        assert payload["execution"]["action"] == "cmo_dry_run"
+        assert payload["execution"]["requested_outcome"] == "completed"
+        assert payload["execution"]["payload"]["contract_id"] == "CTR-EXEC-001"
+        assert payload["execution"]["payload"]["proposal_id"] == "REQ-EXEC-NIY-01"
+        assert payload["execution"]["payload"]["approved_by"] == "Pratik Bhuwad - CMO Product Owner"
+        assert payload["execution"]["payload"]["parameters"] == {"mode": "sandbox"}
     finally:
         app.dependency_overrides.clear()
+
+
+def test_niyantran_rudra_spec_defaults_and_retry_idempotency() -> None:
+    """Verify Rudra Niyantran Execution Contract v1.0 headers/body defaults and byte-identical retries."""
+    raw_requests: List[Tuple[Dict[str, str], str, Dict[str, Any]]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raw_text = request.content.decode("utf-8")
+        body = json.loads(raw_text)
+        raw_requests.append((dict(request.headers), raw_text, body))
+        if len(raw_requests) == 1:
+            return httpx.Response(503, json={"detail": "transient failure"})
+        if len(raw_requests) == 2:
+            return httpx.Response(200, json={"execution_status": "ACCEPTED", "external_ref": "nyn-retry-001"})
+        return httpx.Response(409, json={"detail": "contract_mutation"})
+
+    client = NiyantranClient(
+        base_url="https://niyantran.blackholeinfiverse.com",
+        execution_key="exec-key-rudra",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+
+    first = client.participate(
+        proposal_id="REQ-RUDRA-01",
+        trace_id="TRC-RUDRA-01",
+        approved_by="Pratik Bhuwad",
+        parameters={"channel": "LinkedIn", "dry_run": True},
+        execution_id="exec-rudra-001",
+    )
+    assert first["ok"] is False
+    assert first["status"] == "HTTP_503"
+
+    # Retry with same execution_id and omitted issued_at -> must send exact same issued_at & JSON payload
+    retry = client.participate(
+        proposal_id="REQ-RUDRA-01",
+        trace_id="TRC-RUDRA-01",
+        approved_by="Pratik Bhuwad",
+        parameters={"channel": "LinkedIn", "dry_run": True},
+        execution_id="exec-rudra-001",
+    )
+    assert retry["ok"] is True
+    assert retry["issued_at"] == first["issued_at"]
+
+    hdrs_1, raw_1, body_1 = raw_requests[0]
+    hdrs_2, raw_2, body_2 = raw_requests[1]
+    assert hdrs_1["x-execution-key"] == "exec-key-rudra"
+    assert hdrs_1["x-tenant-id"] == "ten-bhiv-core"
+    assert hdrs_1["x-execution-id"] == "exec-rudra-001"
+    assert hdrs_1["x-trace-id"] == "TRC-RUDRA-01"
+    assert body_1["contract_version"] == "1.0"
+    assert body_1["tenant_id"] == "ten-bhiv-core"
+    assert body_1["governance"] == {
+        "authority": "SETU",
+        "route": "/api/tantra/execution/participate",
+        "method": "POST",
+        "policy_id": "cmo.execution_dry_run.v1",
+        "decision": "allow",
+    }
+    assert body_1["execution"] == {
+        "action": "cmo_dry_run",
+        "requested_outcome": "completed",
+        "payload": {
+            "contract_id": "cmo.execution_dry_run.v1",
+            "proposal_id": "REQ-RUDRA-01",
+            "approved_by": "Pratik Bhuwad",
+            "parameters": {"channel": "LinkedIn", "dry_run": True},
+        },
+    }
+    assert raw_1 == raw_2
+    assert body_1 == body_2
+    assert hdrs_2["x-execution-id"] == "exec-rudra-001"
+    assert hdrs_2["x-trace-id"] == "TRC-RUDRA-01"
+
+    # Mutated payload with same execution_id surfaces upstream 409 contract_mutation
+    mutated = client.participate(
+        proposal_id="REQ-RUDRA-01",
+        trace_id="TRC-RUDRA-01",
+        approved_by="Pratik Bhuwad",
+        parameters={"channel": "Google", "dry_run": True},
+        execution_id="exec-rudra-001",
+    )
+    assert mutated["ok"] is False
+    assert mutated["http_status"] == 409
+    assert mutated["status"] == "HTTP_409"
+    assert mutated["data"] == {"detail": "contract_mutation"}
 
 
 def test_vajra_canonical_digest_endpoint(tmp_path) -> None:

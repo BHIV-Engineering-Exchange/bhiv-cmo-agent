@@ -108,7 +108,7 @@ class APISettings(BaseModel):
         default_factory=lambda: os.getenv("NIYANTRAN_URL", "https://niyantran.blackholeinfiverse.com").strip().rstrip("/")
     )
     tantra_execution_key: str = Field(default_factory=lambda: os.getenv("TANTRA_EXECUTION_KEY", "").strip())
-    niyantran_tenant_id: str = Field(default_factory=lambda: os.getenv("NIYANTRAN_TENANT_ID", "cmo-agent").strip())
+    niyantran_tenant_id: str = Field(default_factory=lambda: os.getenv("NIYANTRAN_TENANT_ID", "ten-bhiv-core").strip())
     niyantran_timeout_seconds: float = Field(
         default_factory=lambda: float(os.getenv("NIYANTRAN_TIMEOUT_SECONDS", "5.0"))
     )

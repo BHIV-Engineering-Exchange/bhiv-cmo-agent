@@ -26,7 +26,7 @@ class ExecutionAttemptRequest(BaseModel):
     """Payload attempting campaign publishing or external financial execution."""
 
     proposal_id: str = Field(..., min_length=1)
-    action: str = Field(default="PUBLISH_CAMPAIGN", min_length=1)
+    action: str = Field(default="cmo_dry_run", min_length=1)
     contract_id: Optional[str] = Field(default=None)
     execution_id: Optional[str] = Field(default=None)
     issued_at: Optional[str] = Field(default=None)
