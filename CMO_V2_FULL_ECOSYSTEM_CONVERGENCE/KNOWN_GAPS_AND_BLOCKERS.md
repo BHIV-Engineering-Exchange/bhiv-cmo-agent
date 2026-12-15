@@ -53,3 +53,12 @@ Produced: 2026-12-08 (Day 1 convergence packet). Status vocabulary: VERIFIED LIV
 | **Rhugved** | Local runtime items (`POD-06`, `CMO-P1-14`, `--queries`/`--output` eval flags, JWKS, PRANA/Bucket/InsightFlow/VAJRA/Niyantran adapters, Journeys A/B/C, evidence packet) completed as `VERIFIED NON-PRODUCTION`; live search path remains unconfigured (`BLOCKED`) | `VERIFIED NON-PRODUCTION` (Live search `BLOCKED`) | Local work completed 2026-12-10; live upstream calls await owner keys/URLs |
 | **ARTHA / InsightFlow / Workflow Executor / CXO owners** | Owner + ETA confirmation before Day 2 CXO integration (`13:35–15:05`) | `UNKNOWN` | `UNKNOWN` (need owner + ETA) |
 
+## 5. Deployed VM Verification Blockers (`2026-12-15` — `https://cmo.blackholeinfiverse.com/` @ `fd8fdf3`)
+
+| ID / System | Blocker / Defect | Owner | Status | Source / Evidence |
+| --- | --- | --- | --- | --- |
+| `PO-DEP-01` (`P0`) | `POST /api/v1/query` and `GET /api/v1/contracts/intelligence-output` return `HTTP 500 Internal Server Error` on `https://cmo.blackholeinfiverse.com/` (blocks Journey A and `cmo.intelligence_output.v1.1.1` runtime verification) | Rhugved, Rupam | `BLOCKED` | `deployed_po_acceptance_20261215.json`, `INDEPENDENT_TEST_REPORT_20261215.md` |
+| `PO-DEP-02` (`P1`) | Deployed VM `GET /api/v1/integrations/status` reports `tantra.strict_rs256=false`, `masterdb=LOCAL_STORE_FALLBACK`, `artha=ARTHA_UNCONNECTED`, `prana.configured=false`, and `bucket`/`insightflow`/`vajra`/`cxo_suite`/`workflow_executor_niyantran` all `BLOCKED_NOT_CONFIGURED` | Rhugved, Kavy, Platform Owners | `BLOCKED` | `deployed_po_acceptance_20261215.json`, `independent_deployed_verification_20261215.json` |
+| `IND-SEC-01` (`P1`) | In `development_session` mode (`AUTH_STRICT_RS256=false`), arbitrary/forged Bearer tokens (e.g., `Bearer invalid-mock-token-999`) are accepted with `HTTP 200` on `GET /api/v1/auth/whoami` as `cmo-dev-caller` | Rhugved, Kavy | `BLOCKED` | `INDEPENDENT_TEST_REPORT_20261215.md`, `independent_deployed_verification_20261215.json` |
+
+
