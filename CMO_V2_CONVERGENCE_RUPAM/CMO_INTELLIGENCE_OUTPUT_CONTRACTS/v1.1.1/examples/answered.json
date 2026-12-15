@@ -1,0 +1,103 @@
+{
+  "schema_version": "v1.1.1",
+  "trace_id": "TRC-QRY-20261204-A1B2C3D4",
+  "status": "ANSWERED",
+  "evidence_ids": {
+    "document_ids": ["DOC-022"],
+    "chunk_ids": ["DOC-022-C004"]
+  },
+  "observed_facts": [
+    {
+      "statement": "The maximum allowable budget allocation for any individual marketing campaign or initiative is $50,000.00.",
+      "source_document_id": "DOC-022",
+      "source_chunk_id": "DOC-022-C004",
+      "citation": {
+        "document_id": "DOC-022",
+        "chunk_id": "DOC-022-C004",
+        "quote": "The maximum allowable budget allocation for any individual marketing campaign or initiative is **$50,000.00**.",
+        "char_offset": {
+          "start": 181,
+          "end": 291,
+          "basis": "chunk"
+        },
+        "is_valid": true,
+        "validation_reason": "Verified in retrieved context."
+      }
+    }
+  ],
+  "retrieved_evidence": [
+    {
+      "document_id": "DOC-022",
+      "chunk_id": "DOC-022-C004",
+      "score": 0.78,
+      "rank": 1,
+      "raw_similarity": 0.78,
+      "text": "nding caps and reserve thresholds outlined in this document. ## 2. Campaign Budget Ceilings\nThe following budgetary boundaries are strictly enforced:\n- **Maximum Campaign Budget:** The maximum allowable budget allocation for any individual marketing campaign or initiative is **$50,000.00**."
+    }
+  ],
+  "provenance": [
+    {
+      "document_id": "DOC-022",
+      "owner": null,
+      "rights": "SYNTHETIC_PREPROD_ONLY",
+      "access_classification": "INTERNAL_NON_PRODUCTION",
+      "provenance_ref": "data/documents/doc_022_budget_policy.md",
+      "source_type": "corporate_policy",
+      "version": "1.0.0",
+      "content_hash": "9cc43dd82e7a70195ec6d7d45d18e9b27da6b8b08c1d3e2d0e8d914d77f4aa05"
+    }
+  ],
+  "freshness": {
+    "sla_hours": 48.0,
+    "policy_status": "RATIFIED",
+    "requires_human_review": false,
+    "non_fresh_document_ids": [],
+    "results": [
+      {
+        "document_id": "DOC-022",
+        "status": "EXEMPT_STATIC_BENCHMARK",
+        "is_fresh": true,
+        "requires_human_review": false,
+        "age_hours": null,
+        "max_age_hours": 48.0,
+        "timestamp_checked": "2026-03-01T11:30:00Z",
+        "reason": "Static policy document exempt under cmo.market_intelligence.v2."
+      }
+    ]
+  },
+  "confidence": 0.78,
+  "inference": [],
+  "assumptions": [],
+  "unknowns": [],
+  "risks": [],
+  "recommendation": null,
+  "limitations": [],
+  "error": null,
+  "query": "What is the maximum allowable budget allocation for any individual marketing campaign?",
+  "answer": "The maximum allowable budget allocation for any individual marketing campaign or initiative is $50,000.00. [DOC-022:DOC-022-C004]",
+  "citations": [
+    {
+      "document_id": "DOC-022",
+      "chunk_id": "DOC-022-C004",
+      "quote": "The maximum allowable budget allocation for any individual marketing campaign or initiative is **$50,000.00**.",
+      "char_offset": {
+        "start": 181,
+        "end": 291,
+        "basis": "chunk"
+      },
+      "is_valid": true,
+      "validation_reason": "Verified in retrieved context."
+    }
+  ],
+  "evidence": [
+    {
+      "document_id": "DOC-022",
+      "chunk_id": "DOC-022-C004",
+      "score": 0.78,
+      "rank": 1,
+      "raw_similarity": 0.78,
+      "text": "nding caps and reserve thresholds outlined in this document. ## 2. Campaign Budget Ceilings\nThe following budgetary boundaries are strictly enforced:\n- **Maximum Campaign Budget:** The maximum allowable budget allocation for any individual marketing campaign or initiative is **$50,000.00**."
+    }
+  ],
+  "timestamp": "2026-12-04T06:52:00+00:00"
+}

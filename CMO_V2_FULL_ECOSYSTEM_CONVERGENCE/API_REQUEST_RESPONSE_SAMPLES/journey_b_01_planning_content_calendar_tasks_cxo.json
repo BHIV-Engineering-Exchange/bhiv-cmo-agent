@@ -1,0 +1,327 @@
+{
+  "plan": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/planning/campaigns",
+      "body": {
+        "title": "AI Governance Suite GTM Programme",
+        "objective": "Drive Q4 enterprise demos via Paid Social LinkedIn Ads.",
+        "target_icp": "VP Engineering and CTO",
+        "channels": [
+          "Paid Social (LinkedIn Ads)"
+        ],
+        "planned_budget": 15000.0,
+        "start_date": "2026-12-08",
+        "end_date": "2026-12-31",
+        "kpis": [
+          "Demo SQLs >= 40"
+        ]
+      }
+    },
+    "response": {
+      "status_code": 201,
+      "body": {
+        "plan_id": "PLN-CMO-20261210-9024426C",
+        "trace_id": "TRC-PLN-20261210-2FD07975",
+        "contract_version": "v1.1.1",
+        "title": "AI Governance Suite GTM Programme",
+        "objective": "Drive Q4 enterprise demos via Paid Social LinkedIn Ads.",
+        "target_icp": "VP Engineering and CTO",
+        "channels": [
+          "Paid Social (LinkedIn Ads)"
+        ],
+        "planned_budget": 15000.0,
+        "start_date": "2026-12-08",
+        "end_date": "2026-12-31",
+        "kpis": [
+          "Demo SQLs >= 40"
+        ],
+        "proposal_id": null,
+        "status": "AWAITING_APPROVAL",
+        "requires_human_approval": true,
+        "external_publishing_enabled": false,
+        "evidence_ids": {
+          "document_ids": [
+            "DOC-MKT-001",
+            "DOC-MKT-002",
+            "DOC-MKT-003"
+          ],
+          "chunk_ids": [
+            "DOC-MKT-001-C004",
+            "DOC-MKT-002-C005",
+            "DOC-MKT-003-C005",
+            "DOC-MKT-003-C004"
+          ]
+        },
+        "observed_facts": [
+          {
+            "statement": "**Paid Social (LinkedIn Ads):** Capped at a maximum allocation of $15,000.",
+            "source_document_id": "DOC-MKT-002",
+            "source_chunk_id": "DOC-MKT-002-C005",
+            "char_offset": {
+              "start": 225,
+              "end": 299,
+              "basis": "chunk"
+            },
+            "is_valid": true
+          },
+          {
+            "statement": "**Paid Search:** Google Ads targeting high-intent keywords relating to retrieval systems and enterprise AI tooling.",
+            "source_document_id": "DOC-MKT-001",
+            "source_chunk_id": "DOC-MKT-001-C004",
+            "char_offset": {
+              "start": 194,
+              "end": 309,
+              "basis": "chunk"
+            },
+            "is_valid": true
+          }
+        ],
+        "inferences": [
+          "Planned budget $15,000.00 across [Paid Social (LinkedIn Ads)] remains draft-only until human approval gate sign-off."
+        ],
+        "assumptions": [
+          "Assumes planned spend allocations remain subject to DOC-MKT-002 policy caps and manager approval.",
+          "Real-world campaign publishing and financial disbursement remain disabled unless explicitly authorized."
+        ],
+        "unknowns": [
+          "Live market/competitor telemetry is blocked pending an approved ecosystem research tool."
+        ],
+        "created_by": "cmo-dev-caller",
+        "created_at": "2026-12-10T10:48:10.997290+00:00"
+      }
+    }
+  },
+  "brief": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/content/briefs",
+      "body": {
+        "campaign_plan_id": "PLN-CMO-20261210-9024426C",
+        "title": "GDPR & Privacy Compliance Launch Note",
+        "channel": "Paid Social (LinkedIn Ads)",
+        "format_type": "social_post",
+        "target_audience": "CTOs",
+        "key_message": "Evidence-grounded governance with strict compliance guarantees."
+      }
+    },
+    "response": {
+      "status_code": 201,
+      "body": {
+        "brief_id": "BRF-CMO-20261210-BA21661B",
+        "trace_id": "TRC-BRF-20261210-BAB4342E",
+        "campaign_plan_id": "PLN-CMO-20261210-9024426C",
+        "title": "GDPR & Privacy Compliance Launch Note",
+        "channel": "Paid Social (LinkedIn Ads)",
+        "format_type": "social_post",
+        "target_audience": "CTOs",
+        "key_message": "Evidence-grounded governance with strict compliance guarantees.",
+        "cta": null,
+        "status": "DRAFT_AWAITING_APPROVAL",
+        "requires_human_approval": true,
+        "requires_legal_review": true,
+        "approval_gate": "BRAND_LEGAL_GATE",
+        "external_publishing_enabled": false,
+        "evidence_ids": {
+          "document_ids": [
+            "DOC-MKT-001",
+            "DOC-MKT-004",
+            "DOC-MKT-002"
+          ],
+          "chunk_ids": [
+            "DOC-MKT-001-C004",
+            "DOC-MKT-004-C003",
+            "DOC-MKT-002-C005",
+            "DOC-MKT-004-C002"
+          ]
+        },
+        "observed_facts": [
+          {
+            "statement": "**Paid Social:** LinkedIn Sponsored Content targeting Engineering Managers, VP of Engineering, and Chief Technology Officers.",
+            "source_document_id": "DOC-MKT-001",
+            "source_chunk_id": "DOC-MKT-001-C004",
+            "char_offset": {
+              "start": 313,
+              "end": 438,
+              "basis": "chunk"
+            },
+            "is_valid": true
+          },
+          {
+            "statement": "- **Paid Social (LinkedIn Ads):** Capped at a maximum allocation of $15,000.",
+            "source_document_id": "DOC-MKT-002",
+            "source_chunk_id": "DOC-MKT-002-C005",
+            "char_offset": {
+              "start": 223,
+              "end": 299,
+              "basis": "chunk"
+            },
+            "is_valid": true
+          },
+          {
+            "statement": "All marketing initiatives must strictly adhere to enterprise data protection policies and brand safety guidelines.",
+            "source_document_id": "DOC-MKT-004",
+            "source_chunk_id": "DOC-MKT-004-C002",
+            "char_offset": {
+              "start": 97,
+              "end": 211,
+              "basis": "chunk"
+            },
+            "is_valid": true
+          }
+        ],
+        "assumptions": [
+          "Draft asset only \u2014 zero external posts or ad publications occur prior to human sign-off."
+        ],
+        "unknowns": [
+          "Customer/Product proof points require approved product/CLO review prior to external publishing."
+        ],
+        "created_by": "cmo-dev-caller",
+        "created_at": "2026-12-10T10:48:11.011398+00:00"
+      }
+    }
+  },
+  "calendar": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/calendar/entries",
+      "body": {
+        "campaign_plan_id": "PLN-CMO-20261210-9024426C",
+        "brief_id": "BRF-CMO-20261210-BA21661B",
+        "channel": "Paid Social (LinkedIn Ads)",
+        "title": "LinkedIn Drop 1",
+        "scheduled_date": "2026-12-12",
+        "owner": "Rupam Patne",
+        "dependencies": [
+          "BRF-CMO-20261210-BA21661B"
+        ]
+      }
+    },
+    "response": {
+      "status_code": 201,
+      "body": {
+        "entry_id": "CAL-CMO-20261210-FB9B8D19",
+        "trace_id": "TRC-CAL-20261210-DC259751",
+        "campaign_plan_id": "PLN-CMO-20261210-9024426C",
+        "brief_id": "BRF-CMO-20261210-BA21661B",
+        "channel": "Paid Social (LinkedIn Ads)",
+        "title": "LinkedIn Drop 1",
+        "scheduled_date": "2026-12-12",
+        "owner": "Rupam Patne",
+        "status": "PLANNED_AWAITING_APPROVAL",
+        "approval_gate": "EXECUTION_GATE",
+        "external_publishing_enabled": false,
+        "dependencies": [
+          "BRF-CMO-20261210-BA21661B"
+        ],
+        "created_by": "cmo-dev-caller",
+        "created_at": "2026-12-10T10:48:11.023404+00:00"
+      }
+    }
+  },
+  "task": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/tasks",
+      "body": {
+        "title": "CLO Sign-off for GTM Launch Note",
+        "description": "Review claims prior to scheduling.",
+        "owner": "Pratik Bhuwad",
+        "department": "CLO",
+        "priority": "HIGH",
+        "dependencies": [
+          "BRF-CMO-20261210-BA21661B"
+        ],
+        "related_plan_id": "PLN-CMO-20261210-9024426C"
+      }
+    },
+    "response": {
+      "status_code": 201,
+      "body": {
+        "task_id": "TSK-CMO-20261210-F3BB50D0",
+        "trace_id": "TRC-TSK-20261210-9F905174",
+        "title": "CLO Sign-off for GTM Launch Note",
+        "description": "Review claims prior to scheduling.",
+        "owner": "Pratik Bhuwad",
+        "department": "CLO",
+        "priority": "HIGH",
+        "due_date": null,
+        "dependencies": [
+          "BRF-CMO-20261210-BA21661B"
+        ],
+        "related_plan_id": "PLN-CMO-20261210-9024426C",
+        "status": "OPEN",
+        "source": "CMO_INTERNAL_TASK",
+        "created_by": "cmo-dev-caller",
+        "created_at": "2026-12-10T10:48:11.031410+00:00",
+        "updated_at": "2026-12-10T10:48:11.031410+00:00",
+        "history": [
+          {
+            "action": "TASK_CREATED",
+            "status": "OPEN",
+            "actor": "cmo-dev-caller",
+            "timestamp": "2026-12-10T10:48:11.031410+00:00"
+          }
+        ]
+      }
+    }
+  },
+  "cxo_cto": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/cxo/exchange",
+      "body": {
+        "destination": "CTO",
+        "subject": "GTM Technical Readiness",
+        "purpose": "Journey B cross-CXO dependency check",
+        "payload": {
+          "plan_id": "PLN-CMO-20261210-9024426C"
+        }
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "body": {
+        "request_id": "CXO-REQ-20261210-07CFB208",
+        "trace_id": "TRC-CXO-20261210-0AB44A06",
+        "correlation_id": "TRC-CXO-20261210-0AB44A06",
+        "idempotency_key": null,
+        "source": "CMO_AGENT",
+        "destination": "CTO",
+        "caller_actor": "cmo-dev-caller",
+        "permission_context": {
+          "actor": "cmo-dev-caller",
+          "roles": [
+            "operator",
+            "viewer"
+          ],
+          "auth_method": "DEV_BEARER",
+          "tantra_verified": false,
+          "read_only": true
+        },
+        "contract_version": "cmo.cxo_exchange.v1",
+        "request_timestamp": "2026-12-10T10:48:11.037406+00:00",
+        "response_timestamp": "2026-12-10T10:48:11.037406+00:00",
+        "status": "BLOCKED",
+        "evidence_refs": [],
+        "request_payload": {
+          "subject": "GTM Technical Readiness",
+          "purpose": "Journey B cross-CXO dependency check",
+          "plan_id": "PLN-CMO-20261210-9024426C"
+        },
+        "response_payload": null,
+        "error": {
+          "error_code": "CXO_UPSTREAM_NOT_CONNECTED",
+          "detail": "Live CTO upstream endpoint is not connected/configured in this runtime; request persisted cleanly without simulating an external CXO response."
+        },
+        "audit_record": {
+          "recorded_at": "2026-12-10T10:48:11.037406+00:00",
+          "source": "CMO_AGENT",
+          "destination": "CTO",
+          "trace_id": "TRC-CXO-20261210-0AB44A06",
+          "status": "BLOCKED"
+        }
+      }
+    }
+  }
+}

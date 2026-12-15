@@ -1,0 +1,7 @@
+=== LIVE LOCAL UVICORN HTTP SMOKE PROBE (2026-12-12T05:29:12Z) ===
+Command: .\.venv\Scripts\python.exe -m uvicorn evidence_rag.api.app:app --host 127.0.0.1 --port 8019
+GET http://127.0.0.1:8019/health -> 200 OK
+{"status":"ok","version":"2.0.0","path":"Path B","kernel_status":"READY","index_fingerprint":"3dc1043ae20e75128b2460fb6fe7c8b03d126d4109e15998e53cda7446238836","persistence_status":"READY","masterdb_status":"LOCAL_STORE_FALLBACK","timestamp":"2026-12-12T05:29:12.952375+00:00"}
+
+GET http://127.0.0.1:8019/api/v1/health -> 200 OK
+{"status":"ok","version":"2.0.0","path":"Path B","kernel_status":"READY","index_fingerprint":"3dc1043ae20e75128b2460fb6fe7c8b03d126d4109e15998e53cda7446238836","persistence_status":"READY","masterdb_status":"LOCAL_STORE_FALLBACK","timestamp":"2026-12-12T05:29:14.704857+00:00"}

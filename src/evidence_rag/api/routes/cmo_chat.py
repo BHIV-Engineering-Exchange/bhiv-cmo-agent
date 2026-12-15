@@ -10,7 +10,7 @@ Supports queries across:
 """
 import re
 from typing import List, Dict, Any, Tuple
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from evidence_rag.api.cmo_schemas import (
     CMOChatRequest,
@@ -127,6 +127,7 @@ def _extract_metric_insights(query: str, store: CMOStore) -> Tuple[List[str], Li
 @router.post("/cmo/chat", response_model=CMOChatResponse)
 def cmo_executive_chat(
     req: CMOChatRequest,
+    response: Response,
     workflow: DecisionWorkflow = Depends(get_workflow),
     store: CMOStore = Depends(get_cmo_store),
     token: str = Depends(verify_tantra_token),
@@ -199,9 +200,14 @@ def cmo_executive_chat(
 
     # Limit suggested actions to top 3
     final_actions = list(dict.fromkeys(suggested_actions))[:3]
+    uses_simulated_metrics = bool(facts)
+    data_status = "SIMULATED" if uses_simulated_metrics else "VERIFIED NON-PRODUCTION"
+    response.headers["X-CMO-Data-Status"] = data_status
 
     return CMOChatResponse(
         answer=final_answer,
         grounded_sources=deduped_sources,
-        suggested_actions=final_actions
+        suggested_actions=final_actions,
+        data_status=data_status,
+        simulated=uses_simulated_metrics,
     )

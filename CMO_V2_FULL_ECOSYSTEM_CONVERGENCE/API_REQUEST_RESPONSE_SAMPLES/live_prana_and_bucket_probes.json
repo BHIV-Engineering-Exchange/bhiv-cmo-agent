@@ -1,0 +1,33 @@
+{
+  "captured_at_utc": "2026-12-14T06:25:28Z",
+  "prana_ingest_probe": {
+    "sent": false,
+    "status": "TIMEOUT",
+    "event_type": "state_changed",
+    "entity_id": "CMO-RUNTIME-PROBE",
+    "trace_id": "TRC-PRN-LIVE-0791FF",
+    "reason": "timed out"
+  },
+  "prana_replay_immediate": {
+    "found": false,
+    "status": "HTTP_404",
+    "trace_id": "TRC-PRN-LIVE-0791FF",
+    "detail": "{\"detail\":\"Replay not found\"}"
+  },
+  "prana_replay_after_wait": {
+    "found": false,
+    "status": "HTTP_404",
+    "trace_id": "TRC-PRN-LIVE-0791FF",
+    "detail": "{\"detail\":\"Replay not found\"}"
+  },
+  "bucket_probe": {
+    "ok": false,
+    "status": "TIMEOUT",
+    "service": "BUCKET",
+    "method": "POST",
+    "path": "/bucket/artifact",
+    "trace_id": "TRC-BKT-LIVE-D56E76",
+    "reason": "BUCKET request timed out: timed out",
+    "timestamp": "2026-12-14T06:25:28.800561+00:00"
+  }
+}

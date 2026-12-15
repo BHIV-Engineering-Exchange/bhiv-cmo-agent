@@ -17,7 +17,10 @@ class Retriever:
         "what", "is", "the", "a", "an", "and", "or", "in", "of", "to", "for",
         "with", "on", "at", "by", "from", "how", "does", "do", "can", "are",
         "which", "when", "why", "where", "who", "whom", "this", "that", "relate",
-        "defined", "describe", "according", "between"
+        "defined", "describe", "according", "between", "our", "my", "your",
+        "their", "its", "has", "have", "had", "any", "all", "some", "last",
+        "next", "more", "most", "about", "into", "over", "than", "then",
+        "were", "was", "will", "would", "could", "should", "may", "might",
     }
 
     DOMAIN_KEYWORDS = {
@@ -166,13 +169,20 @@ class Retriever:
         tokens = re.findall(r"\b[a-zA-Z0-9_\-]{2,}\b", query.lower())
         return [t for t in tokens if t not in self.STOPWORDS]
 
+    @staticmethod
+    def _term_in_text(term: str, lower_text: str) -> bool:
+        """Match short tokens on word boundaries to avoid substring false positives."""
+        if len(term) <= 3:
+            return re.search(rf"\b{re.escape(term)}s?\b", lower_text) is not None
+        return term in lower_text
+
     def _calculate_keyword_boost(self, query_terms: List[str], chunk_text: str) -> float:
         """Calculate small additive boost for exact matching key terms."""
         if not query_terms:
             return 0.0
 
         lower_text = chunk_text.lower()
-        matches = sum(1 for term in query_terms if term in lower_text)
+        matches = sum(1 for term in query_terms if self._term_in_text(term, lower_text))
         overlap_ratio = matches / len(query_terms)
 
         # Max boost is 0.08
@@ -194,7 +204,7 @@ class Retriever:
             terms = self._extract_query_terms(query)
             if len(terms) >= 3:
                 all_text = " ".join(rc.chunk.text.lower() for rc in retrieved)
-                matches = sum(1 for t in terms if t in all_text)
+                matches = sum(1 for t in terms if self._term_in_text(t, all_text))
                 coverage = matches / len(terms)
                 # If less than 28% of key query terms appear in the retrieved context, reject as insufficient
                 if coverage < 0.28:

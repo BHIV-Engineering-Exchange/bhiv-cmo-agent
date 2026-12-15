@@ -1,0 +1,340 @@
+{
+  "/api/v1/dashboard/kpis": {
+    "status_code": 200,
+    "x_cmo_data_status": "SIMULATED",
+    "body": {
+      "period": "Q4 FY26",
+      "currency": "INR",
+      "metrics": {
+        "marketing_contribution_revenue": {
+          "value": 284000000,
+          "formatted": "\u20b928.4 Cr",
+          "change_qoq_pct": 15.0,
+          "trend": "up"
+        },
+        "qualified_pipeline": {
+          "value": 967000000,
+          "formatted": "\u20b996.7 Cr",
+          "change_pct": 24.0,
+          "trend": "up"
+        },
+        "brand_health_index": {
+          "score": 82,
+          "max_score": 100,
+          "change_pts": 6,
+          "trend": "up"
+        },
+        "cac": {
+          "value": 14200,
+          "formatted": "\u20b914,200",
+          "change_pct": -12.0,
+          "trend": "positive_reduction"
+        },
+        "marketing_roi": {
+          "multiple": 4.8,
+          "change_pts": 0.9,
+          "trend": "up"
+        },
+        "customer_nps": {
+          "score": 56,
+          "change_pts": 8,
+          "trend": "up"
+        }
+      },
+      "data_status": "SIMULATED",
+      "simulated": true,
+      "simulation_notice": "SIMULATED FIXTURE DATA \u2014 Backed by in-repo cmo_store.py fixtures; not connected to live ERP/ARTHA/MASTERDB feeds."
+    }
+  },
+  "/api/v1/dashboard/strategy-progress": {
+    "status_code": 200,
+    "x_cmo_data_status": "SIMULATED",
+    "body": {
+      "overall_progress_pct": 76,
+      "status": "ON_TRACK",
+      "initiatives": [
+        {
+          "name": "Market expansion (India - Phase 1)",
+          "status": "COMPLETED",
+          "progress_pct": 100
+        },
+        {
+          "name": "Brand repositioning rollout",
+          "status": "COMPLETED",
+          "progress_pct": 100
+        },
+        {
+          "name": "Demand generation scale-up",
+          "status": "IN_PROGRESS",
+          "progress_pct": 65
+        },
+        {
+          "name": "Product GTM - AI Suite",
+          "status": "NEXT",
+          "progress_pct": 20
+        },
+        {
+          "name": "Customer retention program",
+          "status": "NEXT",
+          "progress_pct": 10
+        }
+      ],
+      "data_status": "SIMULATED",
+      "simulated": true,
+      "simulation_notice": "SIMULATED FIXTURE DATA \u2014 Backed by in-repo cmo_store.py fixtures; not connected to live ERP/ARTHA/MASTERDB feeds."
+    }
+  },
+  "/api/v1/dashboard/campaign-portfolio": {
+    "status_code": 200,
+    "x_cmo_data_status": "SIMULATED",
+    "body": {
+      "active_campaigns_total": 12,
+      "distribution": [
+        {
+          "category": "Demand Gen",
+          "percentage": 34,
+          "count": 4
+        },
+        {
+          "category": "Brand",
+          "percentage": 21,
+          "count": 3
+        },
+        {
+          "category": "Product / GTM",
+          "percentage": 18,
+          "count": 2
+        },
+        {
+          "category": "Partner / Channel",
+          "percentage": 11,
+          "count": 1
+        },
+        {
+          "category": "Retention / CX",
+          "percentage": 10,
+          "count": 1
+        },
+        {
+          "category": "Others",
+          "percentage": 6,
+          "count": 1
+        }
+      ],
+      "data_status": "SIMULATED",
+      "simulated": true,
+      "simulation_notice": "SIMULATED FIXTURE DATA \u2014 Backed by in-repo cmo_store.py fixtures; not connected to live ERP/ARTHA/MASTERDB feeds."
+    }
+  },
+  "/api/v1/dashboard/budget-summary": {
+    "status_code": 200,
+    "x_cmo_data_status": "SIMULATED",
+    "body": {
+      "total_budget": 60000000.0,
+      "formatted_total": "\u20b96.0 Cr",
+      "committed": 42000000.0,
+      "committed_pct": 70,
+      "spent": 28000000.0,
+      "spent_pct": 47,
+      "remaining": 18000000.0,
+      "forecast_roi": "5.1x",
+      "data_status": "SIMULATED",
+      "simulated": true,
+      "simulation_notice": "SIMULATED FIXTURE DATA \u2014 Backed by in-repo cmo_store.py fixtures; not connected to live ERP/ARTHA/MASTERDB feeds."
+    }
+  },
+  "/api/v1/dashboard/forecast-and-risks": {
+    "status_code": 200,
+    "x_cmo_data_status": "SIMULATED",
+    "body": {
+      "monthly_forecast": [
+        {
+          "month": "Nov",
+          "revenue_target_cr": 80.0,
+          "pipeline_weighted_cr": 95.0
+        },
+        {
+          "month": "Dec",
+          "revenue_target_cr": 90.0,
+          "pipeline_weighted_cr": 105.0
+        },
+        {
+          "month": "Jan",
+          "revenue_target_cr": 100.0,
+          "pipeline_weighted_cr": 115.0
+        },
+        {
+          "month": "Feb",
+          "revenue_target_cr": 110.0,
+          "pipeline_weighted_cr": 125.0
+        },
+        {
+          "month": "Mar",
+          "revenue_target_cr": 120.0,
+          "pipeline_weighted_cr": 140.0
+        }
+      ],
+      "risks": [
+        {
+          "id": "RSK-01",
+          "risk": "Channel cost inflation (+15%)",
+          "severity": "MEDIUM",
+          "data_status": "SIMULATED"
+        },
+        {
+          "id": "RSK-02",
+          "risk": "Competitor price campaign",
+          "severity": "HIGH",
+          "data_status": "SIMULATED"
+        },
+        {
+          "id": "RSK-03",
+          "risk": "Content bandwidth (team) gap",
+          "severity": "MEDIUM",
+          "data_status": "SIMULATED"
+        }
+      ],
+      "team_capacity": {
+        "capacity_pct": 82,
+        "team_count": 14,
+        "agencies_count": 3,
+        "active_projects": 27
+      },
+      "data_status": "SIMULATED",
+      "simulated": true,
+      "simulation_notice": "SIMULATED FIXTURE DATA \u2014 Backed by in-repo cmo_store.py fixtures; not connected to live ERP/ARTHA/MASTERDB feeds."
+    }
+  },
+  "/api/v1/governance/recommendations": {
+    "status_code": 200,
+    "x_cmo_data_status": "SIMULATED",
+    "body": {
+      "recommendations": [
+        {
+          "id": "REC-001",
+          "priority": 1,
+          "title": "Scale LinkedIn + Industry Outreach",
+          "impact": "\u20b918-24 Cr pipeline potential",
+          "confidence_level": "High Confidence",
+          "confidence_score": 0.87,
+          "action_type": "CAMPAIGN_SCALE"
+        },
+        {
+          "id": "REC-002",
+          "priority": 2,
+          "title": "Approve AI Product GTM Plan",
+          "impact": "Launch readiness at 82%",
+          "confidence_level": "Medium Confidence",
+          "confidence_score": 0.74,
+          "action_type": "GTM_APPROVAL"
+        },
+        {
+          "id": "REC-003",
+          "priority": 3,
+          "title": "Reallocate 10% budget from low-ROI channels",
+          "impact": "Expected ROI uplift: +0.6x",
+          "confidence_level": "High Confidence",
+          "confidence_score": 0.88,
+          "action_type": "BUDGET_REALLOCATION"
+        }
+      ],
+      "data_status": "SIMULATED",
+      "simulated": true,
+      "simulation_notice": "SIMULATED FIXTURE DATA \u2014 Backed by in-repo cmo_store.py fixtures; not connected to live ERP/ARTHA/MASTERDB feeds."
+    }
+  },
+  "/api/v1/governance/decision-queue": {
+    "status_code": 200,
+    "x_cmo_data_status": "SIMULATED",
+    "body": {
+      "pending_count": 4,
+      "queue": [
+        {
+          "decision_id": "DEC-BUD-001",
+          "gate": "BUDGET_GATE",
+          "title": "Budget reallocation (\u20b960 L)",
+          "requested_by": "Performance Marketing Lead",
+          "amount": 6000000.0,
+          "status": "AWAITING_APPROVAL",
+          "requires_role": [
+            "CMO",
+            "Finance Director"
+          ],
+          "history": [],
+          "created_at": "2026-12-04T04:16:53.008091+00:00",
+          "signed_at": null
+        },
+        {
+          "decision_id": "DEC-GTM-002",
+          "gate": "STRATEGY_GATE",
+          "title": "Product launch (AI Suite) - Go/No-Go",
+          "requested_by": "GTM Director",
+          "amount": null,
+          "status": "AWAITING_APPROVAL",
+          "requires_role": [
+            "CMO"
+          ],
+          "history": [],
+          "created_at": "2026-12-04T04:16:53.008091+00:00",
+          "signed_at": null
+        },
+        {
+          "decision_id": "DEC-VND-003",
+          "gate": "VENDOR_CONTRACT_GATE",
+          "title": "Agency contract renewal (Q1-Q4 FY27)",
+          "requested_by": "Brand Operations Lead",
+          "amount": null,
+          "status": "AWAITING_APPROVAL",
+          "requires_role": [
+            "CMO",
+            "Legal Head"
+          ],
+          "history": [],
+          "created_at": "2026-12-04T04:16:53.008091+00:00",
+          "signed_at": null
+        },
+        {
+          "decision_id": "DEC-BRD-004",
+          "gate": "BRAND_LEGAL_GATE",
+          "title": "Brand communication (sensitive PR)",
+          "requested_by": "Corporate Communications",
+          "amount": null,
+          "status": "AWAITING_APPROVAL",
+          "requires_role": [
+            "CMO"
+          ],
+          "history": [],
+          "created_at": "2026-12-04T04:16:53.008091+00:00",
+          "signed_at": null
+        }
+      ],
+      "data_status": "SIMULATED",
+      "simulated": true,
+      "simulation_notice": "SIMULATED FIXTURE DATA \u2014 Seeded from in-repo cmo_store.py governance queue; not connected to live ERP/TANTRA."
+    }
+  },
+  "/api/v1/governance/risks": {
+    "status_code": 200,
+    "x_cmo_data_status": "SIMULATED",
+    "body": [
+      {
+        "id": "RSK-01",
+        "risk": "Channel cost inflation (+15%)",
+        "severity": "MEDIUM",
+        "data_status": "SIMULATED"
+      },
+      {
+        "id": "RSK-02",
+        "risk": "Competitor price campaign",
+        "severity": "HIGH",
+        "data_status": "SIMULATED"
+      },
+      {
+        "id": "RSK-03",
+        "risk": "Content bandwidth (team) gap",
+        "severity": "MEDIUM",
+        "data_status": "SIMULATED"
+      }
+    ]
+  }
+}

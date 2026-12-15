@@ -1,0 +1,36 @@
+{
+  "schema_version": "v1.1.0",
+  "trace_id": "TRC-QRY-20261204-0DA78CC3",
+  "status": "INSUFFICIENT_EVIDENCE",
+  "evidence_ids": {
+    "document_ids": [],
+    "chunk_ids": []
+  },
+  "observed_facts": [],
+  "retrieved_evidence": [],
+  "provenance": [],
+  "freshness": {
+    "sla_hours": 48.0,
+    "policy_status": "RATIFIED",
+    "requires_human_review": true,
+    "non_fresh_document_ids": [],
+    "results": []
+  },
+  "confidence": null,
+  "inference": [],
+  "assumptions": [],
+  "unknowns": [
+    "No document in the knowledge base contains sufficient verified evidence for: What is the benchmark CTR or CAC for Linear TV campaigns?"
+  ],
+  "risks": [],
+  "recommendation": null,
+  "limitations": [
+    "Confidence metric reflects lexical and semantic representation overlap; it is not a calibrated Bayesian posterior probability."
+  ],
+  "error": null,
+  "query": "What is the benchmark CTR or CAC for Linear TV campaigns?",
+  "answer": "INSUFFICIENT EVIDENCE: The available knowledge base does not contain enough information to answer this question reliably.",
+  "citations": [],
+  "evidence": [],
+  "timestamp": "2026-12-04T04:16:53.117715+00:00"
+}

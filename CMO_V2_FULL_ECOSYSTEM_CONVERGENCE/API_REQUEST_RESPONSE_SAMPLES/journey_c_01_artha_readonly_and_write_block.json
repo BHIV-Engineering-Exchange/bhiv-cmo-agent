@@ -1,0 +1,53 @@
+{
+  "economics": {
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/artha/economics",
+      "body": null
+    },
+    "response": {
+      "status_code": 200,
+      "body": {
+        "contract_name": "cmo.artha_economics.v2",
+        "agent_id": "AGT-PI-04",
+        "connection_status": "ARTHA_UNCONNECTED",
+        "read_only": true,
+        "live_balance_status": "UNKNOWN",
+        "ledger_summary": null,
+        "dashboard_summary": null,
+        "marketing_expenses": [],
+        "chain_integrity": null,
+        "policy_cap_reference": "Refer to grounded policy corpus for pre-approved budget caps when ARTHA live balance is UNKNOWN.",
+        "warnings": [
+          "ARTHA_URL is not configured; operating in read-only unconnected fallback mode."
+        ],
+        "fetched_at": "2026-12-10T10:48:11.047407+00:00"
+      }
+    }
+  },
+  "write_attempt_403": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/artha/write",
+      "body": {
+        "contract_id": "none",
+        "method": "POST",
+        "upstream_path": "/api/v1/expenses",
+        "payload": {}
+      }
+    },
+    "response": {
+      "status_code": 403,
+      "body": {
+        "detail": {
+          "error_code": "ARTHA_READ_ONLY_CONTRACT_REQUIRED",
+          "contract_id": "none",
+          "method": "POST",
+          "upstream_path": "/api/v1/expenses",
+          "read_only": true,
+          "message": "ARTHA integration is strictly read-only; no approved write contract is enabled in runtime policy."
+        }
+      }
+    }
+  }
+}

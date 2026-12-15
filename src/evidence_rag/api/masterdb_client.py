@@ -1,25 +1,44 @@
-"""MASTERDB Persistence and Capability Client Adapter.
+"""MASTERDB Persistence, Capability Access, and Pravah Sync Client Adapter.
 
-Connects the CMO Agent to the local MASTERDB platform (cap-cmo-marketing-intelligence)
-while maintaining complete failover resilience to the local RecordStore when disconnected.
+Connects the CMO Agent to BHIV MASTERDB (cap-cmo-marketing-intelligence) while
+maintaining complete failover resilience to local RecordStore persistence when
+MASTERDB is offline or unconfigured.
 """
-import threading
-from typing import Optional, List, Dict, Any
+from datetime import datetime, timezone
+import hashlib
+import json
 from pathlib import Path
+import threading
+import time
+from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
+import uuid
 import httpx
 
-from evidence_rag.record_store import RecordStore
-from evidence_rag.workflow_schemas import WorkflowRecord, ApprovalDecision
-from evidence_rag.logging_config import setup_logger
 from evidence_rag.api.config import api_settings
+from evidence_rag.logging_config import setup_logger
+from evidence_rag.record_store import RecordStore
+from evidence_rag.workflow_schemas import ApprovalDecision, WorkflowRecord, WorkflowStatus
 
 logger = setup_logger("evidence_rag.api.masterdb_client")
 
 _probe_guard = threading.local()
 
+# Valid MASTERDB PravahEventType values from bhiv-masterdb-ingestion-certification-service/models_pravah.py
+_WORKFLOW_TO_PRAVAH_EVENT = {
+    WorkflowStatus.AWAITING_APPROVAL: "VALIDATION_COMPLETED",
+    WorkflowStatus.RECOMMENDATION_READY: "VALIDATION_COMPLETED",
+    WorkflowStatus.CONFLICT_DETECTED: "COMPLIANCE_EVALUATED",
+    WorkflowStatus.INSUFFICIENT_EVIDENCE: "COMPLIANCE_EVALUATED",
+    WorkflowStatus.APPROVED: "CERTIFICATION_GRANTED",
+    WorkflowStatus.REJECTED: "STATUS_CHANGED",
+    WorkflowStatus.INVALID_REQUEST: "TRANSITION_FAILED",
+    WorkflowStatus.INDEX_UNAVAILABLE: "TRANSITION_FAILED",
+}
+
 
 class MasterDBPersistenceAdapter(RecordStore):
-    """Hybrid persistence adapter targeting local MASTERDB capability with RecordStore fallback."""
+    """Hybrid persistence & capability client targeting MASTERDB with RecordStore fallback."""
 
     def __init__(
         self,
@@ -27,175 +46,570 @@ class MasterDBPersistenceAdapter(RecordStore):
         capability_id: Optional[str] = None,
         application_id: Optional[str] = None,
         storage_dir: Optional[Path] = None,
-        record_store: Optional[RecordStore] = None
-    ):
+        record_store: Optional[RecordStore] = None,
+        http_client: Optional[httpx.Client] = None,
+        timeout_seconds: Optional[float] = None,
+        bearer_token: Optional[str] = None,
+    ) -> None:
         target_dir = storage_dir or (record_store.storage_dir if record_store else None)
         super().__init__(storage_dir=target_dir)
-        self.base_url = (base_url or api_settings.masterdb_url).rstrip("/")
+        self.base_url = (api_settings.masterdb_url if base_url is None else base_url).strip().rstrip("/")
         self.capability_id = capability_id or api_settings.masterdb_capability_id
         self.application_id = application_id or api_settings.masterdb_app_id
         self.record_store = self
+        self._http_client = http_client
+        self.timeout_seconds = (
+            api_settings.masterdb_timeout_seconds if timeout_seconds is None else timeout_seconds
+        )
+        self._configured_bearer_token = (
+            api_settings.masterdb_bearer_token if bearer_token is None else bearer_token
+        ).strip()
+        self._cached_service_token: Optional[str] = None
+        self.last_pravah_sync: Optional[Dict[str, Any]] = None
+        self.pravah_sync_log: List[Dict[str, Any]] = []
+
+    def _is_self_loop_url(self) -> bool:
+        """Detect only genuine self-referential port probes to the running CMO API."""
+        if self._http_client is not None or not self.base_url:
+            return False
+        parsed = urlparse(self.base_url)
+        host = (parsed.hostname or "").lower()
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        return host in ("127.0.0.1", "localhost", "0.0.0.0") and port == api_settings.api_port
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        headers: Optional[Dict[str, str]] = None,
+        json_body: Optional[Dict[str, Any]] = None,
+        params: Optional[Dict[str, Any]] = None,
+        timeout: Optional[float] = None,
+    ) -> httpx.Response:
+        url = f"{self.base_url}{path}"
+        effective_timeout = timeout if timeout is not None else self.timeout_seconds
+        if self._http_client is not None:
+            return self._http_client.request(
+                method,
+                url,
+                headers=headers,
+                json=json_body,
+                params=params,
+                timeout=effective_timeout,
+            )
+        with httpx.Client(timeout=effective_timeout) as client:
+            return client.request(
+                method,
+                url,
+                headers=headers,
+                json=json_body,
+                params=params,
+            )
+
+    def _build_headers(
+        self,
+        bearer_token: Optional[str] = None,
+        trace_id: Optional[str] = None,
+    ) -> Dict[str, str]:
+        corr_id = trace_id or f"TRC-CMO-{uuid.uuid4().hex[:8].upper()}"
+        headers: Dict[str, str] = {
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "X-Trace-Id": corr_id,
+            "X-Correlation-Id": corr_id,
+            "X-Request-Id": corr_id,
+            "X-BHIV-Source": self.application_id,
+        }
+        resolved_token = self.resolve_auth_token(bearer_token=bearer_token)
+        if resolved_token and resolved_token != "AUTH_DISABLED":
+            headers["Authorization"] = (
+                resolved_token
+                if resolved_token.lower().startswith("bearer ")
+                else f"Bearer {resolved_token}"
+            )
+        return headers
+
+    def request_service_token(
+        self,
+        *,
+        actor: Optional[str] = None,
+        password: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Request a signed short-lived token from MASTERDB POST /auth/token."""
+        if not self.base_url:
+            return {"ok": False, "status_code": 503, "detail": "MASTERDB_URL is not configured."}
+        target_actor = (actor or api_settings.masterdb_actor or self.application_id).strip()
+        target_pw = api_settings.masterdb_password if password is None else password
+        payload: Dict[str, Any] = {"actor": target_actor}
+        if target_pw is not None:
+            payload["password"] = target_pw
+
+        try:
+            resp = self._request("POST", "/auth/token", json_body=payload)
+            if resp.status_code == 200:
+                body = resp.json()
+                token = body.get("access_token")
+                if token:
+                    self._cached_service_token = token
+                return {"ok": True, "status_code": 200, "token_response": body}
+            detail = resp.text
+            try:
+                err_json = resp.json()
+                detail = err_json.get("detail", detail)
+            except Exception:
+                pass
+            return {"ok": False, "status_code": resp.status_code, "detail": detail}
+        except Exception as exc:
+            return {"ok": False, "status_code": 503, "detail": f"MASTERDB /auth/token unreachable: {exc}"}
+
+    def resolve_auth_token(self, bearer_token: Optional[str] = None) -> Optional[str]:
+        """Resolve token for outbound MASTERDB calls without inventing fake tokens in strict mode."""
+        candidate = (bearer_token or "").strip()
+        if candidate and candidate != "AUTH_DISABLED":
+            if not (api_settings.auth_strict_rs256 and candidate in ("mock-rs256-test-token", "test-token", "cmo-session-dev-token")):
+                return candidate
+
+        if self._configured_bearer_token:
+            return self._configured_bearer_token
+        if self._cached_service_token:
+            return self._cached_service_token
+        if api_settings.masterdb_password:
+            res = self.request_service_token()
+            if res.get("ok") and res.get("token_response", {}).get("access_token"):
+                return res["token_response"]["access_token"]
+        if not api_settings.auth_strict_rs256 and candidate:
+            return candidate
+        return None
 
     def check_connection(self) -> Dict[str, Any]:
-        """Probe MASTERDB health and capability registration."""
-        # 1. Guard against recursive loop
+        """Probe MASTERDB /health, optional /ready, and /runtime/identity."""
+        if not self.base_url:
+            return {
+                "connected": False,
+                "status": "LOCAL_STORE_FALLBACK",
+                "base_url": None,
+                "reason": "MASTERDB_URL is not configured.",
+            }
+
         if getattr(_probe_guard, "active", False):
             return {
                 "connected": False,
                 "status": "LOCAL_STORE_FALLBACK",
                 "base_url": self.base_url,
-                "reason": "Recursive probe suppressed."
+                "reason": "Recursive probe suppressed.",
             }
 
-        # 2. Prevent self-referential loop if base_url points to our own server/port
-        base_clean = self.base_url.rstrip("/")
-        normalized = base_clean.lower()
-        if normalized in (
-            "http://127.0.0.1:8000",
-            "http://localhost:8000",
-            "http://0.0.0.0:8000",
-            f"http://127.0.0.1:{api_settings.api_port}",
-            f"http://localhost:{api_settings.api_port}",
-            f"http://0.0.0.0:{api_settings.api_port}",
-        ):
+        if self._is_self_loop_url():
             return {
                 "connected": False,
                 "status": "LOCAL_STORE_FALLBACK",
                 "base_url": self.base_url,
-                "reason": "MASTERDB_URL points to local API port; operating in local store fallback mode."
+                "reason": "MASTERDB_URL points to local API port; operating in local store fallback mode.",
             }
 
+        t0 = time.perf_counter()
         try:
             _probe_guard.active = True
-            with httpx.Client(timeout=1.5) as client:
-                resp = client.get(f"{self.base_url}/health")
-                if resp.status_code == 200:
-                    return {
-                        "connected": True,
-                        "status": "MASTERDB_CONNECTED",
-                        "base_url": self.base_url,
-                        "capability_id": self.capability_id,
-                        "details": resp.json()
-                    }
+            resp = self._request("GET", "/health", timeout=min(self.timeout_seconds, 1.5))
+            latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            if resp.status_code != 200:
                 return {
                     "connected": False,
                     "status": "MASTERDB_UNAVAILABLE",
                     "base_url": self.base_url,
-                    "status_code": resp.status_code
+                    "status_code": resp.status_code,
+                    "latency_ms": latency_ms,
                 }
-        except Exception as e:
-            logger.debug(f"MASTERDB not reachable at {self.base_url}: {e}. Falling back to local store.")
+
+            readiness: Optional[Dict[str, Any]] = None
+            runtime_identity: Optional[Dict[str, Any]] = None
+            try:
+                ready_resp = self._request("GET", "/ready", timeout=1.0)
+                if ready_resp.status_code in (200, 503):
+                    readiness = ready_resp.json()
+            except Exception:
+                pass
+            try:
+                id_resp = self._request("GET", "/runtime/identity", timeout=1.0)
+                if id_resp.status_code == 200:
+                    runtime_identity = id_resp.json()
+            except Exception:
+                pass
+
+            return {
+                "connected": True,
+                "status": "MASTERDB_CONNECTED",
+                "base_url": self.base_url,
+                "capability_id": self.capability_id,
+                "latency_ms": latency_ms,
+                "details": resp.json(),
+                "readiness": readiness,
+                "runtime_identity": runtime_identity,
+                "last_pravah_sync": self.last_pravah_sync,
+            }
+        except Exception as exc:
+            logger.debug("MASTERDB not reachable at %s: %s. Falling back to local store.", self.base_url, exc)
             return {
                 "connected": False,
                 "status": "LOCAL_STORE_FALLBACK",
                 "base_url": self.base_url,
-                "reason": str(e)
+                "reason": str(exc),
+                "last_pravah_sync": self.last_pravah_sync,
             }
         finally:
             _probe_guard.active = False
 
+    def get_capability_contract(
+        self,
+        *,
+        capability_id: Optional[str] = None,
+        bearer_token: Optional[str] = None,
+        trace_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Fetch machine-readable capability metadata and contract from MASTERDB."""
+        cap_id = capability_id or self.capability_id
+        if not self.base_url or self._is_self_loop_url():
+            return {"connected": False, "status": "MASTERDB_UNCONNECTED", "capability_id": cap_id}
+
+        headers = self._build_headers(bearer_token=bearer_token, trace_id=trace_id)
+        try:
+            cap_resp = self._request("GET", f"/capabilities/{cap_id}", headers=headers)
+            if cap_resp.status_code != 200:
+                return {
+                    "connected": True,
+                    "status": f"HTTP_{cap_resp.status_code}",
+                    "capability_id": cap_id,
+                    "detail": cap_resp.text,
+                }
+            contract_data = None
+            contract_resp = self._request("GET", f"/capabilities/{cap_id}/contract", headers=headers)
+            if contract_resp.status_code == 200:
+                contract_data = contract_resp.json()
+            return {
+                "connected": True,
+                "status": "OK",
+                "capability_id": cap_id,
+                "capability": cap_resp.json(),
+                "contract": contract_data,
+            }
+        except Exception as exc:
+            return {
+                "connected": False,
+                "status": "MASTERDB_UNCONNECTED",
+                "capability_id": cap_id,
+                "reason": str(exc),
+            }
+
+    @staticmethod
+    def _verify_content_digest(payload_data: Any, expected_digest: Optional[str]) -> Optional[bool]:
+        if not expected_digest:
+            return None
+        serialized = json.dumps(payload_data, sort_keys=True, default=str).encode("utf-8")
+        actual = hashlib.sha256(serialized).hexdigest()
+        if actual == expected_digest:
+            return True
+        if isinstance(payload_data, dict) and "records" in payload_data:
+            rec_digest = hashlib.sha256(
+                json.dumps(payload_data["records"], sort_keys=True, default=str).encode("utf-8")
+            ).hexdigest()
+            return rec_digest == expected_digest
+        return False
+
     def fetch_marketing_intelligence(
         self,
         query_params: Optional[Dict[str, Any]] = None,
-        bearer_token: Optional[str] = None
+        bearer_token: Optional[str] = None,
+        *,
+        trace_id: Optional[str] = None,
+        purpose: str = "marketing_intelligence",
     ) -> Dict[str, Any]:
         """Execute governed retrieval against cap-cmo-marketing-intelligence.
 
-        Follows canonical flow:
-        1. Request Access Grant (POST /access/request)
-        2. Retrieve Governed Records (POST /capabilities/{capability_id}/retrieve)
+        Canonical flow:
+        1. POST /access/request -> AccessContract
+        2. POST /capabilities/{capability_id}/retrieve -> CapabilityRetrieveResponse
+        3. Verify SHA-256 digest & preserve provenance + trace_id
         """
-        token = bearer_token or "mock-rs256-test-token"
-        headers = {
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json"
-        }
-
-        try:
-            with httpx.Client(timeout=3.0) as client:
-                # Step 1: Access grant request
-                access_payload = {
-                    "application_id": self.application_id,
-                    "capability_id": self.capability_id,
-                    "purpose": "marketing_intelligence"
-                }
-                grant_resp = client.post(
-                    f"{self.base_url}/access/request",
-                    json=access_payload,
-                    headers=headers
-                )
-                if grant_resp.status_code != 200:
-                    logger.warning(f"MASTERDB access grant request failed: {grant_resp.text}")
-                    return {"status": "ACCESS_DENIED", "details": grant_resp.text}
-
-                grant_data = grant_resp.json()
-                grant_token = grant_data.get("access_token")
-                request_id = grant_data.get("request_id")
-
-                # Step 2: Governed retrieve
-                retrieve_payload = {
-                    "application_id": self.application_id,
-                    "access_token": grant_token,
-                    "request_id": request_id,
-                    "query_params": query_params or {}
-                }
-                retrieve_resp = client.post(
-                    f"{self.base_url}/capabilities/{self.capability_id}/retrieve",
-                    json=retrieve_payload,
-                    headers=headers
-                )
-                if retrieve_resp.status_code == 200:
-                    return retrieve_resp.json()
-                return {"status": "RETRIEVAL_ERROR", "details": retrieve_resp.text}
-
-        except Exception as e:
-            logger.info(f"MASTERDB governed retrieval skipped/failed ({e}); returning fallback intelligence.")
+        effective_trace = trace_id or f"TRC-MDB-{uuid.uuid4().hex[:8].upper()}"
+        if not self.base_url or self._is_self_loop_url():
             return {
                 "status": "OFFLINE_FALLBACK",
                 "capability_id": self.capability_id,
-                "data": {"dataset_id": "ds-cmo-marketing-001", "records": []}
+                "trace_id": effective_trace,
+                "provenance": None,
+                "data": None,
+                "reason": "MASTERDB_URL is offline or points to local fallback.",
+            }
+
+        headers = self._build_headers(bearer_token=bearer_token, trace_id=effective_trace)
+        try:
+            access_payload = {
+                "application_id": self.application_id,
+                "capability_id": self.capability_id,
+                "purpose": purpose,
+                "request_id": effective_trace,
+            }
+            grant_resp = self._request("POST", "/access/request", json_body=access_payload, headers=headers)
+            if grant_resp.status_code != 200:
+                logger.warning("MASTERDB access grant request failed (%s): %s", grant_resp.status_code, grant_resp.text)
+                return {
+                    "status": "ACCESS_DENIED",
+                    "http_status": grant_resp.status_code,
+                    "capability_id": self.capability_id,
+                    "trace_id": effective_trace,
+                    "details": grant_resp.text,
+                }
+
+            grant_data = grant_resp.json()
+            if not grant_data.get("authorized", True):
+                return {
+                    "status": "ACCESS_DENIED",
+                    "capability_id": self.capability_id,
+                    "trace_id": effective_trace,
+                    "details": grant_data.get("reason", "Capability access grant rejected."),
+                }
+
+            grant_token = grant_data.get("access_token")
+            request_id = grant_data.get("request_id")
+
+            retrieve_payload = {
+                "application_id": self.application_id,
+                "access_token": grant_token,
+                "request_id": request_id,
+                "query_params": query_params or {},
+                "trace_id": effective_trace,
+                "execution_id": effective_trace,
+            }
+            retrieve_resp = self._request(
+                "POST",
+                f"/capabilities/{self.capability_id}/retrieve",
+                json_body=retrieve_payload,
+                headers=headers,
+            )
+            if retrieve_resp.status_code != 200:
+                return {
+                    "status": "RETRIEVAL_ERROR",
+                    "http_status": retrieve_resp.status_code,
+                    "capability_id": self.capability_id,
+                    "trace_id": effective_trace,
+                    "details": retrieve_resp.text,
+                }
+
+            body = retrieve_resp.json()
+            expected_digest = body.get("content_digest_sha256")
+            digest_ok = self._verify_content_digest(body.get("data"), expected_digest)
+            if digest_ok is False:
+                return {
+                    "status": "DIGEST_MISMATCH",
+                    "capability_id": self.capability_id,
+                    "trace_id": effective_trace,
+                    "content_digest_sha256": expected_digest,
+                    "details": "Retrieved payload SHA-256 digest does not match content_digest_sha256.",
+                }
+
+            return {
+                "status": "RETRIEVED",
+                "capability_id": self.capability_id,
+                "trace_id": body.get("trace_id") or effective_trace,
+                "request_id": body.get("request_id") or request_id,
+                "contract_version": body.get("contract_version"),
+                "capability": body.get("capability"),
+                "provenance": body.get("provenance"),
+                "access_metadata": body.get("access_metadata"),
+                "content_digest_sha256": expected_digest,
+                "digest_verified": digest_ok,
+                "data": body.get("data"),
+            }
+        except httpx.TimeoutException as exc:
+            logger.warning("MASTERDB retrieval timed out (%s).", exc)
+            return {
+                "status": "TIMEOUT",
+                "capability_id": self.capability_id,
+                "trace_id": effective_trace,
+                "data": None,
+                "reason": f"MASTERDB request timed out: {exc}",
+            }
+        except Exception as exc:
+            logger.info("MASTERDB governed retrieval failed (%s); returning OFFLINE_FALLBACK.", exc)
+            return {
+                "status": "OFFLINE_FALLBACK",
+                "capability_id": self.capability_id,
+                "trace_id": effective_trace,
+                "provenance": None,
+                "data": None,
+                "reason": str(exc),
+            }
+
+    def build_pravah_event(
+        self,
+        *,
+        event_type: str,
+        entity_id: str,
+        trace_id: str,
+        payload: Dict[str, Any],
+        entity_type: str = "task",
+        idempotency_key: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Build a strict PravahEvent payload conforming to MASTERDB models_pravah.py."""
+        return {
+            "event_id": f"evt-{uuid.uuid4().hex[:12]}",
+            "topic": "pravah.cmo.events",
+            "event_type": event_type,
+            "entity_type": entity_type,
+            "entity_id": entity_id,
+            "producer": self.application_id,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "target_status": None,
+            "payload": payload,
+            "correlation_id": trace_id,
+            "idempotency_key": idempotency_key or f"{entity_id}:{trace_id}:{event_type}",
+        }
+
+    def emit_pravah_event(
+        self,
+        event_payload: Dict[str, Any],
+        *,
+        bearer_token: Optional[str] = None,
+        trace_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Emit an immutable governance event to MASTERDB POST /pravah/events."""
+        if not self.base_url or self._is_self_loop_url():
+            sync_rec = {
+                "synced": False,
+                "status": "OFFLINE_FALLBACK",
+                "event_id": event_payload.get("event_id"),
+                "entity_id": event_payload.get("entity_id"),
+                "trace_id": trace_id or event_payload.get("correlation_id"),
+                "reason": "MASTERDB_URL unavailable; stored locally only.",
+            }
+            self.last_pravah_sync = sync_rec
+            self.pravah_sync_log.append(sync_rec)
+            return sync_rec
+
+        headers = self._build_headers(
+            bearer_token=bearer_token,
+            trace_id=trace_id or event_payload.get("correlation_id"),
+        )
+        try:
+            resp = self._request("POST", "/pravah/events", json_body=event_payload, headers=headers, timeout=1.5)
+            if resp.status_code in (200, 201):
+                sync_rec = {
+                    "synced": True,
+                    "status": "COMMITTED",
+                    "http_status": resp.status_code,
+                    "event_id": event_payload.get("event_id"),
+                    "entity_id": event_payload.get("entity_id"),
+                    "trace_id": trace_id or event_payload.get("correlation_id"),
+                    "pravah_response": resp.json(),
+                }
+            else:
+                sync_rec = {
+                    "synced": False,
+                    "status": f"HTTP_{resp.status_code}",
+                    "http_status": resp.status_code,
+                    "event_id": event_payload.get("event_id"),
+                    "entity_id": event_payload.get("entity_id"),
+                    "trace_id": trace_id or event_payload.get("correlation_id"),
+                    "reason": resp.text,
+                }
+        except Exception as exc:
+            sync_rec = {
+                "synced": False,
+                "status": "UNREACHABLE",
+                "event_id": event_payload.get("event_id"),
+                "entity_id": event_payload.get("entity_id"),
+                "trace_id": trace_id or event_payload.get("correlation_id"),
+                "reason": str(exc),
+            }
+
+        self.last_pravah_sync = sync_rec
+        self.pravah_sync_log.append(sync_rec)
+        return sync_rec
+
+    def get_pravah_ledger(
+        self,
+        *,
+        entity_id: Optional[str] = None,
+        limit: int = 50,
+        bearer_token: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Read Pravah replay ledger entries from MASTERDB GET /pravah/ledger."""
+        if not self.base_url or self._is_self_loop_url():
+            return {
+                "connected": False,
+                "status": "LOCAL_STORE_FALLBACK",
+                "entries": [],
+                "local_sync_log": list(self.pravah_sync_log[-limit:]),
+            }
+        params: Dict[str, Any] = {"limit": limit}
+        if entity_id:
+            params["entity_id"] = entity_id
+        headers = self._build_headers(bearer_token=bearer_token)
+        try:
+            resp = self._request("GET", "/pravah/ledger", params=params, headers=headers)
+            if resp.status_code == 200:
+                return {
+                    "connected": True,
+                    "status": "MASTERDB_CONNECTED",
+                    "entries": resp.json(),
+                    "local_sync_log": list(self.pravah_sync_log[-limit:]),
+                }
+            return {
+                "connected": True,
+                "status": f"HTTP_{resp.status_code}",
+                "entries": [],
+                "reason": resp.text,
+                "local_sync_log": list(self.pravah_sync_log[-limit:]),
+            }
+        except Exception as exc:
+            return {
+                "connected": False,
+                "status": "MASTERDB_UNCONNECTED",
+                "entries": [],
+                "reason": str(exc),
+                "local_sync_log": list(self.pravah_sync_log[-limit:]),
             }
 
     def save_record(self, record: WorkflowRecord) -> WorkflowRecord:
-        """Persist workflow record to local store and sync audit event if MASTERDB is online."""
+        """Persist workflow record to local store and sync valid PravahEvent if online."""
         saved = super().save_record(record)
-        # Attempt non-blocking audit sync to Pravah if configured
-        try:
-            self._sync_audit_event(record)
-        except Exception as e:
-            logger.debug(f"Optional MASTERDB audit sync omitted: {e}")
+        self._sync_audit_event(saved)
         return saved
 
     def _sync_audit_event(self, record: WorkflowRecord) -> None:
         """Synchronize high-watermark governance events to MASTERDB Pravah event bus."""
-        event_payload = {
-            "event_type": "CMO_PROPOSAL_RECORDED",
-            "request_id": record.request_id,
-            "trace_id": record.trace_id,
-            "status": record.status.value,
-            "department": record.request.department
-        }
-        with httpx.Client(timeout=0.5) as client:
-            client.post(f"{self.base_url}/pravah/events", json=event_payload)
+        pravah_event_type = _WORKFLOW_TO_PRAVAH_EVENT.get(record.status, "STATUS_CHANGED")
+        event_payload = self.build_pravah_event(
+            event_type=pravah_event_type,
+            entity_id=record.request_id,
+            trace_id=record.trace_id,
+            idempotency_key=f"{record.request_id}:{record.status.value}:{len(record.history)}",
+            payload={
+                "request_id": record.request_id,
+                "trace_id": record.trace_id,
+                "workflow_status": record.status.value,
+                "department": record.request.department,
+                "title": record.request.title,
+                "requested_budget": record.request.requested_budget,
+                "finalized": record.status in (WorkflowStatus.APPROVED, WorkflowStatus.REJECTED),
+            },
+        )
+        self.emit_pravah_event(event_payload, trace_id=record.trace_id)
 
     def get_record(self, request_id: str) -> Optional[WorkflowRecord]:
-        """Fetch audit record by request ID."""
         return super().get_record(request_id)
 
     def list_records(self) -> List[WorkflowRecord]:
-        """List all stored workflow records."""
         return super().list_records()
 
     def record_decision(
         self,
         request_id: str,
-        decision: ApprovalDecision
+        decision: ApprovalDecision,
     ) -> Optional[WorkflowRecord]:
-        """Record human manager approval or rejection and sync audit event to MASTERDB."""
+        """Record human manager approval or rejection and sync Pravah event to MASTERDB."""
         updated = super().record_decision(request_id, decision)
         if updated:
-            try:
-                self._sync_audit_event(updated)
-            except Exception as e:
-                logger.debug(f"Optional MASTERDB decision audit sync omitted: {e}")
+            self._sync_audit_event(updated)
         return updated

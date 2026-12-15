@@ -1,0 +1,71 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/cxo/exchange",
+    "body": {
+      "destination": "CFO_ARTHA",
+      "subject": "Quarterly Growth Budget Verification",
+      "purpose": "Confirm FY26 Q4 headroom before strategic proposal",
+      "evidence_refs": [
+        "DOC-MKT-001",
+        "DOC-MKT-002",
+        "DOC-MKT-004"
+      ]
+    }
+  },
+  "response": {
+    "status_code": 200,
+    "body": {
+      "request_id": "CXO-REQ-20261210-FFA0013C",
+      "trace_id": "TRC-CXO-20261210-059E48FB",
+      "correlation_id": "TRC-CXO-20261210-059E48FB",
+      "idempotency_key": null,
+      "source": "CMO_AGENT",
+      "destination": "CFO_ARTHA",
+      "caller_actor": "cmo-dev-caller",
+      "permission_context": {
+        "actor": "cmo-dev-caller",
+        "roles": [
+          "operator",
+          "viewer"
+        ],
+        "auth_method": "DEV_BEARER",
+        "tantra_verified": false,
+        "read_only": true
+      },
+      "contract_version": "cmo.cxo_exchange.v1",
+      "request_timestamp": "2026-12-10T10:48:10.966422+00:00",
+      "response_timestamp": "2026-12-10T10:48:10.966422+00:00",
+      "status": "BLOCKED",
+      "evidence_refs": [
+        "DOC-MKT-001",
+        "DOC-MKT-002",
+        "DOC-MKT-004"
+      ],
+      "request_payload": {
+        "subject": "Quarterly Growth Budget Verification",
+        "purpose": "Confirm FY26 Q4 headroom before strategic proposal"
+      },
+      "response_payload": {
+        "contract": "cmo.artha_economics.v2",
+        "connection_status": "ARTHA_UNCONNECTED",
+        "live_balance_status": "UNKNOWN",
+        "read_only": true,
+        "ledger_summary": null,
+        "marketing_expenses_count": 0,
+        "policy_cap_reference": "Refer to grounded policy corpus for pre-approved budget caps when ARTHA live balance is UNKNOWN."
+      },
+      "error": {
+        "error_code": "ARTHA_UNCONNECTED",
+        "detail": "ARTHA live financial endpoint is offline/unconfigured; live_balance_status=UNKNOWN."
+      },
+      "audit_record": {
+        "recorded_at": "2026-12-10T10:48:10.966422+00:00",
+        "source": "CMO_AGENT",
+        "destination": "CFO_ARTHA",
+        "trace_id": "TRC-CXO-20261210-059E48FB",
+        "status": "BLOCKED"
+      }
+    }
+  }
+}

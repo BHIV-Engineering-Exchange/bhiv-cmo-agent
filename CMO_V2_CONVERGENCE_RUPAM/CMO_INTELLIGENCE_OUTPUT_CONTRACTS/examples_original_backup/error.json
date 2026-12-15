@@ -1,0 +1,29 @@
+{
+  "schema_version": "v1.0.0",
+  "trace_id": "TRC-QRY-20261202-99AABBCC",
+  "status": "ERROR",
+  "evidence_ids": {
+    "document_ids": [],
+    "chunk_ids": []
+  },
+  "observed_facts": [],
+  "retrieved_evidence": [],
+  "provenance": [],
+  "freshness": null,
+  "confidence": 0.0,
+  "inference": [],
+  "assumptions": [],
+  "unknowns": [
+    "Knowledge index could not be loaded; retrieval and freshness checks did not execute."
+  ],
+  "risks": null,
+  "recommendation": null,
+  "limitations": [
+    "Execution halted before retrieval due to IndexNotFoundError."
+  ],
+  "error": {
+    "error_code": "INDEX_UNAVAILABLE",
+    "detail": "Vector index files (vectors.npy / knowledge_index.json) were not found at the configured index_dir."
+  }
+}
+

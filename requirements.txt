@@ -10,6 +10,9 @@ rich>=13.0.0
 httpx>=0.24.0
 fastapi>=0.110.0
 uvicorn>=0.28.0
+PyJWT[crypto]>=2.8.0
+cryptography>=41.0.0
+jsonschema>=4.20.0
 
 # Optional External LLM Provider
 google-genai>=0.1.0

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0.0",
+  "trace_id": "TRC-QRY-20261202-J9K0L1M2",
+  "status": "ERROR",
+  "evidence_ids": [],
+  "observed_facts": [],
+  "retrieved_evidence": [],
+  "provenance": [],
+  "freshness": {
+    "status": "UNKNOWN",
+    "requires_human_review": true
+  },
+  "confidence": null,
+  "inference": [],
+  "assumptions": [],
+  "unknowns": [
+    "Answer could not be produced because the index was unavailable."
+  ],
+  "risks": [],
+  "recommendation": null,
+  "limitations": [],
+  "error": {
+    "error_code": "INDEX_UNAVAILABLE",
+    "message": "The retrieval index could not be loaded.",
+    "retryable": true
+  }
+}
+

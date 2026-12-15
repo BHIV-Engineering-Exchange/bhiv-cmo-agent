@@ -1,0 +1,32 @@
+{
+  "schema_version": "v1.0.0",
+  "trace_id": "TRC-QRY-20261202-E5F60718",
+  "status": "INSUFFICIENT_EVIDENCE",
+  "evidence_ids": {
+    "document_ids": [],
+    "chunk_ids": []
+  },
+  "observed_facts": [],
+  "retrieved_evidence": [],
+  "provenance": [],
+  "freshness": {
+    "sla_hours": 48.0,
+    "policy_status": "RATIFIED",
+    "requires_human_review": true,
+    "non_fresh_document_ids": [],
+    "results": []
+  },
+  "confidence": 0.0,
+  "inference": [],
+  "assumptions": [],
+  "unknowns": [
+    "No document in the knowledge base states a spending policy for Linear TV."
+  ],
+  "risks": null,
+  "recommendation": null,
+  "limitations": [
+    "Retrieval did not meet the sufficiency threshold. No answer was generated."
+  ],
+  "error": null
+}
+

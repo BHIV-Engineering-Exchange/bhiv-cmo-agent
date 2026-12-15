@@ -18,6 +18,30 @@ from evidence_rag.logging_config import setup_logger
 logger = setup_logger("evidence_rag.generation")
 
 
+UNBACKED_TOPIC_PATTERN = re.compile(
+    r"\b("
+    r"competitor\s+(?:pricing|ad\s+campaigns?)"
+    r"|positioning\s+changes?"
+    r"|market\s+share|emea|live\s+tam"
+    r"|nps\s+score|churn\s+rate|retention\s+incentives?|renewal\s+cohorts?"
+    r"|analyst\s+reports?|brand\s+sentiment|reputation\s+score|negative\s+press|pr\s+escalation"
+    r"|ai\s+suite|launch\s+timeline|product\s+features?|gtm\s+rollout"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def _should_abstain_unbacked_query(query: str) -> bool:
+    """Return True for topics explicitly absent from the local knowledge corpus."""
+    if re.search(r"\blinear[-\s]*(?:tv|television)\b", query, re.IGNORECASE):
+        logger.info("DEFECT-SEMANTIC-001: Abstaining with INSUFFICIENT_EVIDENCE for Linear TV query.")
+        return True
+    if UNBACKED_TOPIC_PATTERN.search(query):
+        logger.info("PO-DEF-06: Abstaining with INSUFFICIENT_EVIDENCE for unbacked live-research query.")
+        return True
+    return False
+
+
 class BaseGenerator(ABC):
     """Abstract generation interface."""
 
@@ -68,10 +92,8 @@ class DeterministicMockGenerator(BaseGenerator):
         if not retrieved_chunks or not context.strip():
             return self.CANONICAL_REFUSAL, ResponseStatus.INSUFFICIENT_EVIDENCE
 
-        # 2b. DEFECT-SEMANTIC-001: Linear TV has no empirical benchmarks or performance data
-        # in the corporate knowledge base (DOC-MKT-003). Queries targeting Linear TV must abstain.
-        if re.search(r"\blinear[-\s]*(?:tv|television)\b", query, re.IGNORECASE):
-            logger.info("DEFECT-SEMANTIC-001: Abstaining with INSUFFICIENT_EVIDENCE for Linear TV query.")
+        # 2b/2c. DEFECT-SEMANTIC-001 & PO-DEF-06: Unbacked topic abstinence guard
+        if _should_abstain_unbacked_query(query):
             return self.CANONICAL_REFUSAL, ResponseStatus.INSUFFICIENT_EVIDENCE
 
         # 3. Grounded extraction from retrieved chunks
@@ -195,10 +217,8 @@ class GeminiGenerator(BaseGenerator):
         if not retrieved_chunks or not context.strip():
             return self.CANONICAL_REFUSAL, ResponseStatus.INSUFFICIENT_EVIDENCE
 
-        # 2b. DEFECT-SEMANTIC-001: Linear TV has no empirical benchmarks or performance data
-        # in the corporate knowledge base (DOC-MKT-003). Queries targeting Linear TV must abstain.
-        if re.search(r"\blinear[-\s]*(?:tv|television)\b", query, re.IGNORECASE):
-            logger.info("DEFECT-SEMANTIC-001: Abstaining with INSUFFICIENT_EVIDENCE for Linear TV query.")
+        # 2b/2c. DEFECT-SEMANTIC-001 & PO-DEF-06: Unbacked topic abstinence guard
+        if _should_abstain_unbacked_query(query):
             return self.CANONICAL_REFUSAL, ResponseStatus.INSUFFICIENT_EVIDENCE
 
         # Format prompt
@@ -319,10 +339,8 @@ class OpenAICompatibleGenerator(BaseGenerator):
         if not retrieved_chunks or not context.strip():
             return self.CANONICAL_REFUSAL, ResponseStatus.INSUFFICIENT_EVIDENCE
 
-        # 2b. DEFECT-SEMANTIC-001: Linear TV has no empirical benchmarks or performance data
-        # in the corporate knowledge base (DOC-MKT-003). Queries targeting Linear TV must abstain.
-        if re.search(r"\blinear[-\s]*(?:tv|television)\b", query, re.IGNORECASE):
-            logger.info("DEFECT-SEMANTIC-001: Abstaining with INSUFFICIENT_EVIDENCE for Linear TV query.")
+        # 2b/2c. DEFECT-SEMANTIC-001 & PO-DEF-06: Unbacked topic abstinence guard
+        if _should_abstain_unbacked_query(query):
             return self.CANONICAL_REFUSAL, ResponseStatus.INSUFFICIENT_EVIDENCE
 
         # Format system prompt and user prompt

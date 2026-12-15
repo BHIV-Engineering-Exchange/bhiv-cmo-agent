@@ -8,18 +8,28 @@ services:
     restart: unless-stopped
     ports:
       - "8001:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
-      - ENVIRONMENT=production
+      - ENVIRONMENT=${ENVIRONMENT:-staging}
       - API_HOST=0.0.0.0
       - API_PORT=8000
-      - API_AUTH_ENABLED=true
-      - AUTH_STRICT_RS256=false
-      - MASTERDB_URL=http://masterdb:8000
-      - MASTERDB_APP_ID=CMO_AGENT
-      - MASTERDB_CAPABILITY_ID=cap-cmo-marketing-intelligence
+      - API_AUTH_ENABLED=${API_AUTH_ENABLED:-true}
+      - AUTH_STRICT_RS256=${AUTH_STRICT_RS256:-false}
+      - AUTH_JWT_PUBLIC_KEY=${AUTH_JWT_PUBLIC_KEY:-}
+      - MASTERDB_URL=${MASTERDB_URL:-http://host.docker.internal:8000}
+      - MASTERDB_APP_ID=${MASTERDB_APP_ID:-CMO_AGENT}
+      - MASTERDB_CAPABILITY_ID=${MASTERDB_CAPABILITY_ID:-cap-cmo-marketing-intelligence}
+      - MASTERDB_ACTOR=${MASTERDB_ACTOR:-CMO_AGENT}
+      - MASTERDB_PASSWORD=${MASTERDB_PASSWORD:-}
+      - ARTHA_URL=${ARTHA_URL:-}
+      - ARTHA_READ_ONLY=true
+      - ARTHA_WRITE_CONTRACT_APPROVED=false
+      - CMO_EXECUTION_ENABLED=false
       - RAG_LOG_FILE=/app/logs/cmo_service.log
     volumes:
       - cmo_records:/app/data/workflow_records
+      - cmo_governance:/app/data/governance
       - cmo_logs:/app/logs
     healthcheck:
       test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health"]
@@ -30,67 +40,13 @@ services:
     networks:
       - cmo-net
 
-  # Local MASTERDB capability testbed service (mock container)
-  masterdb:
-    image: python:3.11-slim
-    container_name: cmo-masterdb-mock
-    restart: unless-stopped
-    ports:
-      - "8000:8000"
-    command: >
-      python -c "
-      import http.server, socketserver, json
-
-      class Handler(http.server.SimpleHTTPRequestHandler):
-          def do_GET(self):
-              if self.path in ('/health', '/ready'):
-                  self.send_response(200)
-                  self.send_header('Content-Type', 'application/json')
-                  self.end_headers()
-                  self.wfile.write(b'{\"status\":\"ok\",\"service\":\"MASTERDB\",\"version\":\"1.3.0\"}')
-              elif 'cap-cmo-marketing-intelligence' in self.path:
-                  self.send_response(200)
-                  self.send_header('Content-Type', 'application/json')
-                  self.end_headers()
-                  self.wfile.write(b'{\"capability_id\":\"cap-cmo-marketing-intelligence\",\"status\":\"READY\"}')
-              else:
-                  self.send_response(404)
-                  self.end_headers()
-
-          def do_POST(self):
-              if self.path == '/access/request':
-                  self.send_response(200)
-                  self.send_header('Content-Type', 'application/json')
-                  self.end_headers()
-                  self.wfile.write(b'{\"request_id\":\"req-mock-001\",\"access_token\":\"grant-mock-token\",\"authorized\":true}')
-              elif 'retrieve' in self.path:
-                  self.send_response(200)
-                  self.send_header('Content-Type', 'application/json')
-                  self.end_headers()
-                  self.wfile.write(b'{\"data\":{\"dataset_id\":\"ds-cmo-marketing-001\",\"records\":[]},\"content_digest_sha256\":\"mock_sha256\"}')
-              elif '/pravah/events' in self.path:
-                  self.send_response(200)
-                  self.send_header('Content-Type', 'application/json')
-                  self.end_headers()
-                  self.wfile.write(b'{\"status\":\"COMMITTED\",\"event_id\":\"evt-001\"}')
-              else:
-                  self.send_response(200)
-                  self.end_headers()
-
-      with socketserver.TCPServer(('0.0.0.0', 8000), Handler) as httpd:
-          print('MASTERDB capability mock listening on port 8000...')
-          httpd.serve_forever()
-      "
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')\""]
-      interval: 10s
-      timeout: 3s
-      retries: 3
-    networks:
-      - cmo-net
+  # Optional: Attach the sibling BHIV-Engineering-Exchange/bhiv-masterdb-ingestion-certification-service
+  # container on the same `cmo-net` network with MASTERDB_URL=http://masterdb:8000 (no mock stub here).
 
 volumes:
   cmo_records:
+    driver: local
+  cmo_governance:
     driver: local
   cmo_logs:
     driver: local
