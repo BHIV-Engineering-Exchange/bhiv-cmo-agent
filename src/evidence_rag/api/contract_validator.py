@@ -13,11 +13,23 @@ CONTRACT_V1_1_1_REL = Path(
 
 def load_intelligence_contract_schema(base_dir: Optional[Path] = None) -> Dict[str, Any]:
     """Load cmo.intelligence_output.v1.1.1 JSON schema from disk."""
-    root = base_dir or REPO_ROOT
-    schema_path = root / CONTRACT_V1_1_1_REL
-    if not schema_path.exists():
-        raise FileNotFoundError(f"Versioned contract schema not found at {schema_path}")
-    return json.loads(schema_path.read_text(encoding="utf-8"))
+    candidate_roots: List[Path] = []
+    for root in (
+        base_dir,
+        REPO_ROOT,
+        Path.cwd(),
+        Path(__file__).resolve().parents[3],
+    ):
+        if root is not None and root not in candidate_roots:
+            candidate_roots.append(root)
+
+    for root in candidate_roots:
+        schema_path = root / CONTRACT_V1_1_1_REL
+        if schema_path.exists():
+            return json.loads(schema_path.read_text(encoding="utf-8"))
+
+    searched = ", ".join(str(r / CONTRACT_V1_1_1_REL) for r in candidate_roots)
+    raise FileNotFoundError(f"Versioned contract schema not found (searched: {searched})")
 
 
 def validate_intelligence_output(
