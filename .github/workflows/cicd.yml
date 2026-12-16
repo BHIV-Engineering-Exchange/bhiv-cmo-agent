@@ -164,8 +164,11 @@ jobs:
             # Validate compose config before deploy
             docker compose -f docker-compose.production.yml config
             
-            # Pull images
-            docker compose -f docker-compose.production.yml pull
+            # Free disk space from stale images before pulling large layers
+            docker image prune -af --filter "until=24h" || true
+
+            # Pull images (retry once on transient containerd snapshotter errors)
+            docker compose -f docker-compose.production.yml pull || (docker image prune -af || true; docker compose -f docker-compose.production.yml pull)
             
             # Log out from Docker Hub
             docker logout
