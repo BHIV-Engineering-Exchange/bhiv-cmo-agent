@@ -118,4 +118,8 @@ Raw evidence packet: `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/API_REQUEST_RESPONSE_SAM
 
 ### Updated Final Product Acceptance Recommendation (`2026-12-16`)
 - **Recommendation:** **`CONDITIONAL ACCEPTANCE`** (Core CMO V2 product functionality, `cmo.intelligence_output.v1.1.1` contract, abstention, token hardening, and approval/execution hard-stops are **VERIFIED LIVE** on `https://cmo.blackholeinfiverse.com/`).
+- **UI Screenshots (`2026-12-16`):**
+  - Journey A: `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/TEST_RESULTS/screenshots/journey_a_deployed.png`
+  - Journey B: `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/TEST_RESULTS/screenshots/journey_b_deployed.png`
+  - Journey C: `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/TEST_RESULTS/screenshots/journey_c_deployed.png`
 - **Conditions for Full Production Go-Live:** (1) Enable `AUTH_STRICT_RS256=true` with TANTRA JWKS (`BLK-001`), (2) populate GitHub Secret `CMO_ENV_FILE` and resolve upstream owner blockers (`PO-DEP-02`), and (3) complete Independent Tester reproduction on this `2026-12-16` deployed build.
