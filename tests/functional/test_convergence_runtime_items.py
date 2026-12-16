@@ -296,3 +296,71 @@ def test_prana_timeout_status_and_replay_verification() -> None:
     assert rep["found"] is True
     assert rep["status"] == "VERIFIED_IN_PRANA_DB"
     assert rep["data"]["execution_token"] == "tok-123"
+
+
+def test_po_dep_01_dockerfiles_copy_frozen_contracts_and_missing_schema_fails_cleanly(monkeypatch) -> None:
+    """PO-DEP-01: Both Dockerfiles must package frozen v1.1.1 contracts and endpoints must never 500 on missing file."""
+    for name in ("Dockerfile", "Dockerfile.prod"):
+        text = (REPO_ROOT / name).read_text(encoding="utf-8")
+        assert "CMO_V2_CONVERGENCE_RUPAM/CMO_INTELLIGENCE_OUTPUT_CONTRACTS/" in text
+
+    monkeypatch.setattr(api_config.api_settings, "auth_strict_rs256", False)
+    app = create_app()
+    client = TestClient(app)
+
+    # Normal behavior: both endpoints return 200
+    assert client.get("/api/v1/contracts/intelligence-output", headers={"Authorization": "Bearer cmo-session-dev-token"}).status_code == 200
+
+    # If schema were missing in a mispackaged runtime, degrade cleanly instead of HTTP 500
+    import evidence_rag.api.routes.contracts as contracts_route
+    import evidence_rag.api.routes.query as query_route
+
+    def _raise_missing(*args, **kwargs):
+        raise FileNotFoundError("Simulated missing schema")
+
+    monkeypatch.setattr(contracts_route, "load_intelligence_contract_schema", _raise_missing)
+    monkeypatch.setattr(query_route, "validate_intelligence_output", _raise_missing)
+
+    c_resp = client.get(
+        "/api/v1/contracts/intelligence-output",
+        headers={"Authorization": "Bearer cmo-session-dev-token"},
+    )
+    assert c_resp.status_code == 503
+    assert c_resp.json()["detail"]["error_code"] == "CONTRACT_SCHEMA_UNAVAILABLE"
+
+    q_resp = client.post(
+        "/api/v1/query",
+        headers={"Authorization": "Bearer cmo-session-dev-token"},
+        json={"query": "What is our Q4 marketing budget cap?"},
+    )
+    assert q_resp.status_code == 200
+    q_body = q_resp.json()
+    assert q_body["status"] == "ERROR"
+    assert q_body["confidence"] is None
+    assert q_body["error"]["error_code"] == "CONTRACT_SCHEMA_UNAVAILABLE"
+
+
+def test_ind_sec_01_rejects_arbitrary_and_forged_bearer_tokens_in_non_strict_mode(monkeypatch) -> None:
+    """IND-SEC-01: Arbitrary opaque strings and forged JWTs must return HTTP 401 even when AUTH_STRICT_RS256=false."""
+    monkeypatch.setattr(api_config.api_settings, "auth_strict_rs256", False)
+    app = create_app()
+    client = TestClient(app)
+
+    # Arbitrary opaque string rejected
+    arb = client.get("/api/v1/auth/whoami", headers={"Authorization": "Bearer invalid-mock-token-999"})
+    assert arb.status_code == 401
+
+    # Forged / unverified 3-segment RS256 JWT rejected (no fallback to DEV_BEARER)
+    forged_jwt = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJtb2NrIn0.invalidsig"
+    forged = client.get("/api/v1/auth/whoami", headers={"Authorization": f"Bearer {forged_jwt}"})
+    assert forged.status_code == 401
+
+    # Unsecured alg=none JWT rejected
+    none_jwt = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJtb2NrIn0.sig"
+    none_resp = client.get("/api/v1/auth/whoami", headers={"Authorization": f"Bearer {none_jwt}"})
+    assert none_resp.status_code == 401
+
+    # Issued development session token still works only when AUTH_STRICT_RS256=false
+    dev_ok = client.get("/api/v1/auth/whoami", headers={"Authorization": "Bearer cmo-session-dev-token"})
+    assert dev_ok.status_code == 200
+    assert dev_ok.json()["auth_method"] == "DEV_BEARER"

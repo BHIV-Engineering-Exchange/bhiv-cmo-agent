@@ -312,7 +312,8 @@ def verify_bearer_token(
             jwks_payload=jwks_payload,
         )
 
-    # Non-strict mode: if caller passed a structured JWT (3 dot-separated parts), verify it cleanly.
+    # Non-strict mode: structured 3-segment JWTs must STILL pass cryptographic verification (IND-SEC-01),
+    # and arbitrary unissued opaque strings are rejected cleanly with 401.
     if clean_token.count(".") == 2:
         try:
             header = jwt.get_unverified_header(clean_token)
@@ -321,28 +322,19 @@ def verify_bearer_token(
             raise JWTAuthError("Bearer JWT token is malformed.") from exc
         if not alg or str(alg).lower() == "none":
             raise JWTAuthError("Unsecured JWT algorithm 'none' is rejected.")
-        if alg == "RS256" and (resolved_pem or resolved_jwks_url or jwks_payload is not None):
-            return _decode_verified_jwt(
-                clean_token,
-                strict_rs256=False,
-                public_key_pem=resolved_pem,
-                jwks_url=resolved_jwks_url,
-                hs256_secret=resolved_secret,
-                allowed_issuers=allowed_issuers,
-                allowed_audiences=allowed_audiences,
-                jwks_payload=jwks_payload,
-            )
-        if alg == "HS256" and resolved_secret:
-            return _decode_verified_jwt(
-                clean_token,
-                strict_rs256=False,
-                public_key_pem=resolved_pem,
-                jwks_url=resolved_jwks_url,
-                hs256_secret=resolved_secret,
-                allowed_issuers=allowed_issuers,
-                allowed_audiences=allowed_audiences,
-                jwks_payload=jwks_payload,
-            )
+        return _decode_verified_jwt(
+            clean_token,
+            strict_rs256=False,
+            public_key_pem=resolved_pem,
+            jwks_url=resolved_jwks_url,
+            hs256_secret=resolved_secret,
+            allowed_issuers=allowed_issuers,
+            allowed_audiences=allowed_audiences,
+            jwks_payload=jwks_payload,
+        )
+
+    if clean_token not in MOCK_PLACEHOLDER_TOKENS:
+        raise JWTAuthError("Invalid or unissued development Bearer token.")
 
     return TantraIdentity(
         actor="cmo-dev-caller",

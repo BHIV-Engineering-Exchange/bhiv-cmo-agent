@@ -50,10 +50,11 @@ COPY requirements.txt pyproject.toml /app/
 RUN pip install numpy==1.26.4 && \
     pip install -r requirements.txt
 
-# Copy application source code and configurations
+# Copy application source code, configurations, and frozen intelligence contracts
 COPY configs/ /app/configs/
 COPY data/ /app/data/
 COPY src/ /app/src/
+COPY CMO_V2_CONVERGENCE_RUPAM/CMO_INTELLIGENCE_OUTPUT_CONTRACTS/ /app/CMO_V2_CONVERGENCE_RUPAM/CMO_INTELLIGENCE_OUTPUT_CONTRACTS/
 
 # Install the package in standard library path
 RUN pip install --no-deps -e .
