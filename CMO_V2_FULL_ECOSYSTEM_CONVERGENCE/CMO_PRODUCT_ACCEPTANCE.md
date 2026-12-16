@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | **Document ID** | `CMO-PO-12` |
-| **Version** | `2.0.0` (Deployed Verification Run — `2026-12-15`) |
+| **Version** | `2.1.0` (Deployed Re-Verification Run — `2026-12-16`) |
 | **Owner** | Pratik Bhuwad — CMO Product Owner |
-| **Branch / Baseline** | `main` @ `fd8fdf3` (PR #2 merge of `feat/cmo-v2-convergence-po` @ `48000fc`) |
-| **Environment Exercised** | Deployed VM `https://cmo.blackholeinfiverse.com/` (plus prior local `.venv` `VERIFIED NON-PRODUCTION` baseline) |
-| **Current PO Verdict** | **`NOT ACCEPTED`** *(Deployed `Journey C` approval hard-stop & `403` execution block pass, and `Journey B` planning/chat respond `200`/`201`, but **`P0` defect: `POST /api/v1/query` returns `HTTP 500 Internal Server Error` on deployed VM**, breaking Journey A; TANTRA `strict_rs256` is `false` (`development_session`), and all upstream ecosystem integrations report `BLOCKED_NOT_CONFIGURED` / `LOCAL_STORE_FALLBACK` / `ARTHA_UNCONNECTED`)* |
+| **Branch / Baseline** | `main` @ `c88bda2` / `19a1de1` (PR #3 deployed to `https://cmo.blackholeinfiverse.com/`) |
+| **Environment Exercised** | Deployed VM `https://cmo.blackholeinfiverse.com/` |
+| **Current PO Verdict** | **`CONDITIONAL ACCEPTANCE`** *(All core CMO product journeys A, B, C, `cmo.intelligence_output.v1.1.1`, `PO-DEP-01` fix, `IND-SEC-01` token hardening, and approval/execution hard-stops **PASS** on the deployed VM; full production release remains conditional on enabling `AUTH_STRICT_RS256=true` (`BLK-001`), populating `CMO_ENV_FILE` upstream configs (`PO-DEP-02`), and Independent Tester reproduction of the `2026-12-16` build)* |
 
 ---
 
@@ -98,3 +98,24 @@ Raw evidence packet: `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/API_REQUEST_RESPONSE_SAM
 ### Final Product Acceptance Recommendation
 - **Recommendation:** **`NOT ACCEPTED`** for production release (aligned with Independent Tester `NO-GO`).
 - **Required to pass:** (1) Fix `P0` `500 Internal Server Error` on `POST /api/v1/query` and `GET /api/v1/contracts/intelligence-output` on `https://cmo.blackholeinfiverse.com/`, (2) enable `AUTH_STRICT_RS256=true` with TANTRA JWKS (`IND-SEC-01` / `PO-DEP-02`) and configure available upstream credentials/URLs, and (3) re-run PO + Independent Tester verification on the fixed deployed build.
+
+---
+
+## 5. Deployed Re-Verification Run (`2026-12-16` — `https://cmo.blackholeinfiverse.com/` @ PR #3)
+
+Raw evidence packet: `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/API_REQUEST_RESPONSE_SAMPLES/deployed_po_acceptance_20261216.json` and `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/EXECUTION_TRACES/deployed_trace_index_20261216.json`.
+
+### Closure of `P0` (`PO-DEP-01`) & `P1` (`IND-SEC-01`)
+| Check | Expected | Actual (Deployed `2026-12-16`) | Trace / ID | Verdict |
+|---|---|---|---|---|
+| **Contract Schema** (`GET /api/v1/contracts/intelligence-output`) | HTTP `200` | HTTP `200` | — | **PASS (`PO-DEP-01` CLOSED)** |
+| **A1: Grounded Policy Query** (`POST /api/v1/query`) | HTTP `200`, `v1.1.1` `ANSWERED` | HTTP `200`, `schema_version="v1.1.1"`, `status="ANSWERED"` | `TRC-QRY-20261216-97569D12` | **PASS (`PO-DEP-01` CLOSED)** |
+| **A2: Live Market Query** (`POST /api/v1/query`) | HTTP `200`, `v1.1.1` `INSUFFICIENT_EVIDENCE` | HTTP `200`, `schema_version="v1.1.1"`, `status="INSUFFICIENT_EVIDENCE"` | `TRC-QRY-20261216-54B58907` | **PASS (`PO-DEP-01` CLOSED)** |
+| **Security (`IND-SEC-01`)**: Missing / Arbitrary / Forged Bearer | HTTP `401` on all 3 | Missing `401`, `invalid-mock-token-999` `401`, forged RS256 JWT `401` | — | **PASS (`IND-SEC-01` CLOSED)** |
+| **Journey A Dashboards** (`kpis`, `forecast-and-risks`) | HTTP `200` | HTTP `200` on both | — | **PASS** |
+| **Journey B** (`cmo/chat`, `budget-summary`, `artha/status`, `planning/campaigns`, `cxo/exchange`) | `200`/`201` + fail-closed `BLOCKED` | `cmo/chat` `200`, `planning` `201` (`AWAITING_APPROVAL`), `cxo/exchange` `200` (`BLOCKED`) | `TRC-PLN-20261216-C94CD158` / `TRC-CXO-20261216-C77F1447` | **PASS** |
+| **Journey C** (`content/briefs`, `calendar/entries`, `proposals/evaluate`, `422` placeholder, `200` human approve, `409` replay, `403` execute) | All controls enforced | `201` brief, `201` calendar, `200` evaluate, `422` placeholder, `200` `APPROVED`, `409` replay, `200` `EXECUTION_DISABLED`, `403` execute | `TRC-BRF-20261216-48E22612`, `TRC-CAL-20261216-5C6C93E0`, `TRC-20261216-6333FB19` | **PASS** |
+
+### Updated Final Product Acceptance Recommendation (`2026-12-16`)
+- **Recommendation:** **`CONDITIONAL ACCEPTANCE`** (Core CMO V2 product functionality, `cmo.intelligence_output.v1.1.1` contract, abstention, token hardening, and approval/execution hard-stops are **VERIFIED LIVE** on `https://cmo.blackholeinfiverse.com/`).
+- **Conditions for Full Production Go-Live:** (1) Enable `AUTH_STRICT_RS256=true` with TANTRA JWKS (`BLK-001`), (2) populate GitHub Secret `CMO_ENV_FILE` and resolve upstream owner blockers (`PO-DEP-02`), and (3) complete Independent Tester reproduction on this `2026-12-16` deployed build.

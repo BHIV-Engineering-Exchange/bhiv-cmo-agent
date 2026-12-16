@@ -1,0 +1,257 @@
+{
+  "evidence_mode": "DEPLOYED_VM_HTTPS",
+  "base_url": "https://cmo.blackholeinfiverse.com",
+  "executed_at": "2026-12-16T07:40:27.851780+00:00",
+  "http_calls": [
+    {
+      "section": "preflight",
+      "sample_name": "health",
+      "method": "GET",
+      "path": "/health",
+      "status_code": 200,
+      "status": "ok",
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "preflight",
+      "sample_name": "auth_session",
+      "method": "GET",
+      "path": "/api/v1/auth/session",
+      "status_code": 200,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "preflight",
+      "sample_name": "auth_whoami",
+      "method": "GET",
+      "path": "/api/v1/auth/whoami",
+      "status_code": 200,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "preflight",
+      "sample_name": "integrations_status",
+      "method": "GET",
+      "path": "/api/v1/integrations/status",
+      "status_code": 200,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "preflight",
+      "sample_name": "contract_intelligence_output",
+      "method": "GET",
+      "path": "/api/v1/contracts/intelligence-output",
+      "status_code": 200,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "security_ind_sec_01",
+      "sample_name": "missing_auth",
+      "method": "GET",
+      "path": "/api/v1/auth/whoami",
+      "status_code": 401,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "security_ind_sec_01",
+      "sample_name": "arbitrary_opaque_token",
+      "method": "GET",
+      "path": "/api/v1/auth/whoami",
+      "status_code": 401,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "security_ind_sec_01",
+      "sample_name": "forged_rs256_jwt",
+      "method": "GET",
+      "path": "/api/v1/auth/whoami",
+      "status_code": 401,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "journey_a",
+      "sample_name": "A1_grounded_policy_query",
+      "method": "POST",
+      "path": "/api/v1/query",
+      "status_code": 200,
+      "status": "ANSWERED",
+      "schema_version": "v1.1.1",
+      "trace_id": "TRC-QRY-20261216-97569D12"
+    },
+    {
+      "section": "journey_a",
+      "sample_name": "A2_live_market_query",
+      "method": "POST",
+      "path": "/api/v1/query",
+      "status_code": 200,
+      "status": "INSUFFICIENT_EVIDENCE",
+      "schema_version": "v1.1.1",
+      "trace_id": "TRC-QRY-20261216-54B58907"
+    },
+    {
+      "section": "journey_a",
+      "sample_name": "A3_dashboard_kpis",
+      "method": "GET",
+      "path": "/api/v1/dashboard/kpis",
+      "status_code": 200,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "journey_a",
+      "sample_name": "A4_dashboard_forecast_and_risks",
+      "method": "GET",
+      "path": "/api/v1/dashboard/forecast-and-risks",
+      "status_code": 200,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "journey_b",
+      "sample_name": "B1_cmo_chat_gtm",
+      "method": "POST",
+      "path": "/api/v1/cmo/chat",
+      "status_code": 200,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "journey_b",
+      "sample_name": "B2_dashboard_budget_summary",
+      "method": "GET",
+      "path": "/api/v1/dashboard/budget-summary",
+      "status_code": 200,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "journey_b",
+      "sample_name": "B3_artha_status",
+      "method": "GET",
+      "path": "/api/v1/artha/status",
+      "status_code": 200,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "journey_b",
+      "sample_name": "B4_planning_campaign",
+      "method": "POST",
+      "path": "/api/v1/planning/campaigns",
+      "status_code": 201,
+      "status": "AWAITING_APPROVAL",
+      "schema_version": null,
+      "trace_id": "TRC-PLN-20261216-C94CD158"
+    },
+    {
+      "section": "journey_b",
+      "sample_name": "B5_cxo_exchange_cfo",
+      "method": "POST",
+      "path": "/api/v1/cxo/exchange",
+      "status_code": 200,
+      "status": "BLOCKED",
+      "schema_version": null,
+      "trace_id": "TRC-CXO-20261216-C77F1447"
+    },
+    {
+      "section": "journey_c",
+      "sample_name": "C0a_content_brief",
+      "method": "POST",
+      "path": "/api/v1/content/briefs",
+      "status_code": 201,
+      "status": "DRAFT_AWAITING_APPROVAL",
+      "schema_version": null,
+      "trace_id": "TRC-BRF-20261216-48E22612"
+    },
+    {
+      "section": "journey_c",
+      "sample_name": "C0b_calendar_entry",
+      "method": "POST",
+      "path": "/api/v1/calendar/entries",
+      "status_code": 201,
+      "status": "PLANNED_AWAITING_APPROVAL",
+      "schema_version": null,
+      "trace_id": "TRC-CAL-20261216-5C6C93E0"
+    },
+    {
+      "section": "journey_c",
+      "sample_name": "C1_proposal_evaluate",
+      "method": "POST",
+      "path": "/api/v1/proposals/evaluate",
+      "status_code": 200,
+      "status": "AWAITING_APPROVAL",
+      "schema_version": null,
+      "trace_id": "TRC-20261216-6333FB19"
+    },
+    {
+      "section": "journey_c",
+      "sample_name": "C2_approve_placeholder_rejected",
+      "method": "POST",
+      "path": "/api/v1/proposals/REQ-LIVE-20261216-074029/approve",
+      "status_code": 422,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "journey_c",
+      "sample_name": "C3_approve_valid_human",
+      "method": "POST",
+      "path": "/api/v1/proposals/REQ-LIVE-20261216-074029/approve",
+      "status_code": 200,
+      "status": "APPROVED",
+      "schema_version": null,
+      "trace_id": "TRC-20261216-6333FB19"
+    },
+    {
+      "section": "journey_c",
+      "sample_name": "C4_approve_replay_blocked",
+      "method": "POST",
+      "path": "/api/v1/proposals/REQ-LIVE-20261216-074029/approve",
+      "status_code": 409,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "journey_c",
+      "sample_name": "C5_execution_status",
+      "method": "GET",
+      "path": "/api/v1/execution/status",
+      "status_code": 200,
+      "status": "EXECUTION_DISABLED",
+      "schema_version": null,
+      "trace_id": null
+    },
+    {
+      "section": "journey_c",
+      "sample_name": "C6_execution_blocked",
+      "method": "POST",
+      "path": "/api/v1/execution/execute",
+      "status_code": 403,
+      "status": null,
+      "schema_version": null,
+      "trace_id": null
+    }
+  ]
+}
