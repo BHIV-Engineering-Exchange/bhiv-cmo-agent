@@ -1,0 +1,97 @@
+{
+  "captured_at_utc": "2026-12-14T09:09:30Z",
+  "authorization": "PO-authorized controlled APPROVED-proposal dry-run (single test, reverted immediately)",
+  "contract_id": "cmo.execution_dry_run.v1",
+  "niyantran_url": "https://niyantran.blackholeinfiverse.com",
+  "tenant_id": "ten-bhiv-core",
+  "steps": {
+    "execution_status_during_dry_run": {
+      "status_code": 200,
+      "body": {
+        "execution_enabled": true,
+        "status": "AUTHORIZED_EXECUTION_ENABLED",
+        "financial_mutations_blocked": true,
+        "campaign_publishing_disabled": false,
+        "approved_contract_id": "cmo.execution_dry_run.v1",
+        "checked_at": "2026-12-14T09:09:33.832906+00:00"
+      }
+    },
+    "proposal_evaluate": {
+      "status_code": 200,
+      "status": "AWAITING_APPROVAL",
+      "trace_id": "TRC-20261214-E13CC59F"
+    },
+    "proposal_approve": {
+      "status_code": 200,
+      "status": "APPROVED",
+      "reviewer": "cmo-dev-caller",
+      "trace_id": "TRC-20261214-E13CC59F"
+    },
+    "execution_execute": {
+      "status_code": 200,
+      "body": {
+        "executed": false,
+        "authorized": true,
+        "status": "HTTP_401",
+        "proposal_id": "REQ-NYN-DRYRUN-1B2D85",
+        "trace_id": "TRC-20261214-E13CC59F",
+        "contract_id": "cmo.execution_dry_run.v1",
+        "niyantran_result": {
+          "ok": false,
+          "status": "HTTP_401",
+          "service": "WORKFLOW_EXECUTOR_NIYANTRAN",
+          "method": "POST",
+          "path": "/api/tantra/execution/participate",
+          "http_status": 401,
+          "trace_id": "TRC-20261214-E13CC59F",
+          "data": {
+            "status": "rejected",
+            "reason": "unauthorized_execution",
+            "execution_id": "exec-cmo-dryrun-fea15eedd2",
+            "trace_id": "TRC-20261214-E13CC59F",
+            "rejection_id": "06f72dc0fa04eb904201679b27a5e1c81565a7eea27422265ad0a1ab3ed69808"
+          },
+          "reason": "WORKFLOW_EXECUTOR_NIYANTRAN rejected POST /api/tantra/execution/participate with HTTP 401.",
+          "timestamp": "2026-12-14T09:09:43.314354+00:00",
+          "execution_id": "exec-cmo-dryrun-fea15eedd2",
+          "issued_at": "2026-12-14T09:09:42.983587+00:00"
+        },
+        "timestamp": "2026-12-14T09:09:45.541043+00:00"
+      }
+    },
+    "niyantran_execution_history": {
+      "method": "GET",
+      "url": "https://niyantran.blackholeinfiverse.com/api/tantra/execution/exec-cmo-dryrun-fea15eedd2/history",
+      "request_headers_sent": {
+        "x-tenant-id": "ten-bhiv-core",
+        "x-execution-id": "exec-cmo-dryrun-fea15eedd2",
+        "x-trace-id": "TRC-20261214-E13CC59F",
+        "x-execution-key": "<REDACTED len=64>"
+      },
+      "status_code": 401,
+      "body": {
+        "status": "rejected",
+        "reason": "unauthorized_execution",
+        "execution_id": "exec-cmo-dryrun-fea15eedd2",
+        "trace_id": "TRC-20261214-E13CC59F",
+        "rejection_id": "529b23e711831b673814f7748893b5b15bd3e66d7207209f276cb971026b909c"
+      }
+    },
+    "post_run_execution_status_reverted": {
+      "env_file_CMO_EXECUTION_ENABLED": "CMO_EXECUTION_ENABLED=false",
+      "env_file_CMO_EXECUTION_APPROVED_CONTRACT_ID": "CMO_EXECUTION_APPROVED_CONTRACT_ID=",
+      "status_code": 200,
+      "body": {
+        "execution_enabled": false,
+        "status": "EXECUTION_DISABLED",
+        "financial_mutations_blocked": true,
+        "campaign_publishing_disabled": true,
+        "approved_contract_id": null,
+        "checked_at": "2026-12-14T09:09:49.025445+00:00"
+      }
+    }
+  },
+  "proposal_id": "REQ-NYN-DRYRUN-1B2D85",
+  "trace_id": "TRC-20261214-E13CC59F",
+  "execution_id": "exec-cmo-dryrun-fea15eedd2"
+}

@@ -164,7 +164,37 @@ def _finalize_validated_query_response(
     trace_id: str,
 ) -> KnowledgeQueryResponse:
     """Validate every /query response against cmo.intelligence_output.v1.1.1 at runtime (POD-06)."""
-    validation = validate_intelligence_output(candidate.model_dump())
+    try:
+        validation = validate_intelligence_output(candidate.model_dump())
+    except FileNotFoundError as exc:
+        logger.error("POD-06 contract schema unavailable for trace_id=%s: %s", trace_id, exc)
+        return KnowledgeQueryResponse(
+            schema_version="v1.1.1",
+            trace_id=trace_id,
+            status="ERROR",
+            evidence_ids={"document_ids": [], "chunk_ids": []},
+            observed_facts=[],
+            retrieved_evidence=[],
+            provenance=[],
+            freshness=None,
+            confidence=None,
+            inference=[],
+            assumptions=[],
+            unknowns=[
+                "Canonical contract schema cmo.intelligence_output.v1.1.1 is unavailable in runtime."
+            ],
+            risks=[],
+            recommendation=None,
+            limitations=[str(exc)],
+            error={
+                "error_code": "CONTRACT_SCHEMA_UNAVAILABLE",
+                "detail": str(exc),
+            },
+            query=query_text,
+            answer="ERROR: Intelligence output contract schema is unavailable in this runtime.",
+            citations=[],
+            evidence=[],
+        )
     if validation["valid"]:
         return candidate
 

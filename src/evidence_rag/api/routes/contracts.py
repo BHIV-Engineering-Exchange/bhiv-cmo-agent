@@ -37,7 +37,16 @@ class ExecutionAttemptRequest(BaseModel):
 @router.get("/contracts/intelligence-output")
 def get_intelligence_output_contract(token: str = Depends(verify_tantra_token)) -> Dict[str, Any]:
     """Inspect active versioned intelligence output contract schema (cmo.intelligence_output.v1.1.1)."""
-    schema = load_intelligence_contract_schema()
+    try:
+        schema = load_intelligence_contract_schema()
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "error_code": "CONTRACT_SCHEMA_UNAVAILABLE",
+                "detail": str(exc),
+            },
+        ) from exc
     return {
         "contract_id": schema.get("$id", "cmo.intelligence_output.v1.1.1"),
         "title": schema.get("title"),
@@ -53,7 +62,16 @@ def validate_intelligence_output_payload(
     token: str = Depends(verify_tantra_token),
 ) -> Dict[str, Any]:
     """Validate a payload against Rupam's cmo.intelligence_output.v1.1.1 JSON Schema & semantic rules."""
-    return validate_intelligence_output(payload)
+    try:
+        return validate_intelligence_output(payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "error_code": "CONTRACT_SCHEMA_UNAVAILABLE",
+                "detail": str(exc),
+            },
+        ) from exc
 
 
 @router.get("/prana/status")
