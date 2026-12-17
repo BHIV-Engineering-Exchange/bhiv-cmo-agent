@@ -48,6 +48,7 @@ RUN pip install --upgrade pip setuptools wheel
 COPY requirements.txt pyproject.toml /app/
 # Explicitly pin numpy 1.26.4 to ensure binary reproducibility
 RUN pip install numpy==1.26.4 && \
+    pip install --index-url https://download.pytorch.org/whl/cpu torch && \
     pip install -r requirements.txt
 
 # Copy application source code, configurations, and frozen intelligence contracts
