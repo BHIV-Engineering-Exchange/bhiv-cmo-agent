@@ -37,8 +37,18 @@ class PranaClient:
         api_key: Optional[str] = None,
         timeout_seconds: Optional[float] = None,
         http_client: Optional[httpx.Client] = None,
+        base_url: Optional[str] = None,
     ) -> None:
-        self.ingest_url = (api_settings.prana_ingest_url if ingest_url is None else ingest_url).strip()
+        if ingest_url is not None:
+            resolved_ingest = ingest_url.strip().rstrip("/")
+        elif base_url is not None:
+            clean_base = base_url.strip().rstrip("/")
+            resolved_ingest = (
+                clean_base if (not clean_base or clean_base.endswith("/prana/ingest")) else f"{clean_base}/prana/ingest"
+            )
+        else:
+            resolved_ingest = api_settings.prana_ingest_url.strip().rstrip("/")
+        self.ingest_url = resolved_ingest
         self.api_key = (api_settings.prana_api_key if api_key is None else api_key).strip()
         self.timeout_seconds = (
             api_settings.prana_timeout_seconds if timeout_seconds is None else timeout_seconds
@@ -119,14 +129,39 @@ class PranaClient:
                     resp = client.post(self.ingest_url, json=body, headers=headers)
 
             if resp.status_code in (200, 201, 202):
+                resp_json: Dict[str, Any] = {}
+                if resp.content:
+                    try:
+                        parsed = resp.json()
+                        if isinstance(parsed, dict):
+                            resp_json = parsed
+                    except Exception:
+                        resp_json = {}
+
+                accepted = resp_json.get("accepted")
+                persisted = resp_json.get("persisted")
+                propagation_mode = resp_json.get("propagation_mode")
+                server_status = resp_json.get("status")
+                is_accepted = True if accepted is None else bool(accepted)
+
                 record = {
-                    "sent": True,
-                    "status": "INGESTED",
+                    "sent": is_accepted,
+                    "status": "INGESTED" if is_accepted else "PRANA_NOT_ACCEPTED",
                     "http_status": resp.status_code,
                     "event_type": event_type,
                     "entity_id": entity_id,
                     "trace_id": trace_id,
+                    "accepted": accepted,
+                    "persisted": persisted,
+                    "propagation_mode": propagation_mode,
+                    "server_status": server_status,
                 }
+                if resp_json.get("event_id"):
+                    record["prana_event_id"] = resp_json.get("event_id")
+                if resp_json.get("total_elapsed_ms") is not None:
+                    record["total_elapsed_ms"] = resp_json.get("total_elapsed_ms")
+                if isinstance(resp_json.get("forwarding_status"), dict):
+                    record["forwarding_status"] = resp_json.get("forwarding_status")
             else:
                 record = {
                     "sent": False,

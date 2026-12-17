@@ -1,5 +1,5 @@
 {
-  "captured_at_utc": "2026-12-14T09:09:30Z",
+  "captured_at_utc": "2026-12-17T08:10:51Z",
   "authorization": "PO-authorized controlled APPROVED-proposal dry-run (single test, reverted immediately)",
   "contract_id": "cmo.execution_dry_run.v1",
   "niyantran_url": "https://niyantran.blackholeinfiverse.com",
@@ -13,68 +13,241 @@
         "financial_mutations_blocked": true,
         "campaign_publishing_disabled": false,
         "approved_contract_id": "cmo.execution_dry_run.v1",
-        "checked_at": "2026-12-14T09:09:33.832906+00:00"
+        "checked_at": "2026-12-17T08:10:54.252388+00:00"
       }
     },
     "proposal_evaluate": {
       "status_code": 200,
       "status": "AWAITING_APPROVAL",
-      "trace_id": "TRC-20261214-E13CC59F"
+      "trace_id": "TRC-20261217-ED796A83"
     },
     "proposal_approve": {
       "status_code": 200,
       "status": "APPROVED",
       "reviewer": "cmo-dev-caller",
-      "trace_id": "TRC-20261214-E13CC59F"
+      "trace_id": "TRC-20261217-ED796A83"
     },
     "execution_execute": {
       "status_code": 200,
       "body": {
-        "executed": false,
+        "executed": true,
         "authorized": true,
-        "status": "HTTP_401",
-        "proposal_id": "REQ-NYN-DRYRUN-1B2D85",
-        "trace_id": "TRC-20261214-E13CC59F",
+        "status": "EXECUTED_VIA_NIYANTRAN",
+        "proposal_id": "REQ-NYN-DRYRUN-D4DF58",
+        "trace_id": "TRC-20261217-ED796A83",
         "contract_id": "cmo.execution_dry_run.v1",
+        "execution_id": "exec-cmo-dryrun-695f75a875",
         "niyantran_result": {
-          "ok": false,
-          "status": "HTTP_401",
+          "ok": true,
+          "status": "VERIFIED_RESPONSE",
           "service": "WORKFLOW_EXECUTOR_NIYANTRAN",
           "method": "POST",
           "path": "/api/tantra/execution/participate",
-          "http_status": 401,
-          "trace_id": "TRC-20261214-E13CC59F",
+          "http_status": 200,
+          "trace_id": "TRC-20261217-ED796A83",
           "data": {
-            "status": "rejected",
-            "reason": "unauthorized_execution",
-            "execution_id": "exec-cmo-dryrun-fea15eedd2",
-            "trace_id": "TRC-20261214-E13CC59F",
-            "rejection_id": "06f72dc0fa04eb904201679b27a5e1c81565a7eea27422265ad0a1ab3ed69808"
+            "status": "completed",
+            "execution_id": "exec-cmo-dryrun-695f75a875",
+            "trace_id": "TRC-20261217-ED796A83",
+            "tenant_id": "ten-bhiv-core",
+            "contract_hash": "500c395af73e88c9ae42bbdb06b7612d2b6fce3bc304247857e12015cce153ea",
+            "result_hash": "3ddd3f4aeacadd6f219220263058a1469f911a2b416a79f4c37599999910dd24",
+            "events": {
+              "execution_started": "59865c7419081423772f72359194551e6089d959abcc14ceb4a803cf456f5157",
+              "execution_completed": "59bf22c6a63c4928d3db1fb0f1ac822acd284e734a02525d0f896408391c36fb"
+            },
+            "lineage": {
+              "start_hash": "1ec14709415aef424cb19094bab65a7a9d9b314fa9029af7d21dff15076fe813",
+              "end_hash": "a63cbd8fea3afb3fa29f89b54996d89f29b219ee73a6a1906020389c4cb0ee4f"
+            }
           },
-          "reason": "WORKFLOW_EXECUTOR_NIYANTRAN rejected POST /api/tantra/execution/participate with HTTP 401.",
-          "timestamp": "2026-12-14T09:09:43.314354+00:00",
-          "execution_id": "exec-cmo-dryrun-fea15eedd2",
-          "issued_at": "2026-12-14T09:09:42.983587+00:00"
+          "timestamp": "2026-12-17T08:10:57.576243+00:00",
+          "execution_id": "exec-cmo-dryrun-695f75a875",
+          "issued_at": "2026-12-17T08:10:56.233502+00:00"
         },
-        "timestamp": "2026-12-14T09:09:45.541043+00:00"
+        "timestamp": "2026-12-17T08:10:57.576243+00:00"
       }
     },
     "niyantran_execution_history": {
       "method": "GET",
-      "url": "https://niyantran.blackholeinfiverse.com/api/tantra/execution/exec-cmo-dryrun-fea15eedd2/history",
+      "url": "https://niyantran.blackholeinfiverse.com/api/tantra/execution/exec-cmo-dryrun-695f75a875/history",
       "request_headers_sent": {
         "x-tenant-id": "ten-bhiv-core",
-        "x-execution-id": "exec-cmo-dryrun-fea15eedd2",
-        "x-trace-id": "TRC-20261214-E13CC59F",
+        "x-execution-id": "exec-cmo-dryrun-695f75a875",
+        "x-trace-id": "TRC-20261217-ED796A83",
         "x-execution-key": "<REDACTED len=64>"
       },
-      "status_code": 401,
+      "status_code": 200,
       "body": {
-        "status": "rejected",
-        "reason": "unauthorized_execution",
-        "execution_id": "exec-cmo-dryrun-fea15eedd2",
-        "trace_id": "TRC-20261214-E13CC59F",
-        "rejection_id": "529b23e711831b673814f7748893b5b15bd3e66d7207209f276cb971026b909c"
+        "status": "ok",
+        "execution_id": "exec-cmo-dryrun-695f75a875",
+        "trace_id": "TRC-20261217-ED796A83",
+        "tenant_id": "ten-bhiv-core",
+        "contract_hash": "500c395af73e88c9ae42bbdb06b7612d2b6fce3bc304247857e12015cce153ea",
+        "session": {
+          "_id": "6b239911805ceb9c08ad66c5",
+          "executionId": "exec-cmo-dryrun-695f75a875",
+          "traceId": "TRC-20261217-ED796A83",
+          "tenantId": "ten-bhiv-core",
+          "contractHash": "500c395af73e88c9ae42bbdb06b7612d2b6fce3bc304247857e12015cce153ea",
+          "contractVersion": "1.0",
+          "contract": {
+            "contract_version": "1.0",
+            "execution_id": "exec-cmo-dryrun-695f75a875",
+            "trace_id": "TRC-20261217-ED796A83",
+            "tenant_id": "ten-bhiv-core",
+            "issued_at": "2026-12-17T08:10:56.233502+00:00",
+            "governance": {
+              "authority": "SETU",
+              "route": "/api/tantra/execution/participate",
+              "method": "POST",
+              "policy_id": "cmo.execution_dry_run.v1",
+              "decision": "allow"
+            },
+            "execution": {
+              "action": "cmo_dry_run",
+              "requested_outcome": "completed",
+              "payload": {
+                "contract_id": "cmo.execution_dry_run.v1",
+                "proposal_id": "REQ-NYN-DRYRUN-D4DF58",
+                "approved_by": "cmo-dev-caller",
+                "parameters": {
+                  "channel": "LinkedIn",
+                  "requested_budget": 15000,
+                  "dry_run": true
+                }
+              }
+            }
+          },
+          "governance": {
+            "authority": "SETU",
+            "route": "/api/tantra/execution/participate",
+            "method": "POST",
+            "policy_id": "cmo.execution_dry_run.v1",
+            "decision": "allow"
+          },
+          "issuedAt": "2026-12-17T08:10:56.233Z",
+          "receivedAt": "2026-12-17T08:10:57.560Z",
+          "status": "completed",
+          "actorId": "setu",
+          "actorType": "authority",
+          "__v": 0,
+          "lastEventAt": "2026-12-17T08:10:58.421Z",
+          "lastEventType": "execution_completed"
+        },
+        "events": [
+          {
+            "_id": "6b239911805ceb9c08ad66de",
+            "eventId": "59865c7419081423772f72359194551e6089d959abcc14ceb4a803cf456f5157",
+            "executionId": "exec-cmo-dryrun-695f75a875",
+            "traceId": "TRC-20261217-ED796A83",
+            "tenantId": "ten-bhiv-core",
+            "eventType": "execution_started",
+            "eventIndex": 0,
+            "eventTimestamp": "2026-12-17T08:10:56.233Z",
+            "payload": {
+              "input_hash": "36a77bae565fabf7062fcbd4d3b1bcd7ab22533607efd80f570ed67f57c53656",
+              "event_timestamp": "2026-12-17T08:10:56.233502+00:00",
+              "contract_hash": "500c395af73e88c9ae42bbdb06b7612d2b6fce3bc304247857e12015cce153ea",
+              "execution_action": "cmo_dry_run",
+              "governance": {
+                "authority": "SETU",
+                "route": "/api/tantra/execution/participate",
+                "method": "POST",
+                "policy_id": "cmo.execution_dry_run.v1",
+                "decision": "allow"
+              }
+            },
+            "prevHash": null,
+            "hash": "1ec14709415aef424cb19094bab65a7a9d9b314fa9029af7d21dff15076fe813",
+            "__v": 0
+          },
+          {
+            "_id": "6b239912805ceb9c08ad673a",
+            "eventId": "59bf22c6a63c4928d3db1fb0f1ac822acd284e734a02525d0f896408391c36fb",
+            "executionId": "exec-cmo-dryrun-695f75a875",
+            "traceId": "TRC-20261217-ED796A83",
+            "tenantId": "ten-bhiv-core",
+            "eventType": "execution_completed",
+            "eventIndex": 1,
+            "eventTimestamp": "2026-12-17T08:10:58.421Z",
+            "payload": {
+              "result_hash": "3ddd3f4aeacadd6f219220263058a1469f911a2b416a79f4c37599999910dd24",
+              "output": null,
+              "contract_hash": "500c395af73e88c9ae42bbdb06b7612d2b6fce3bc304247857e12015cce153ea",
+              "execution_action": "cmo_dry_run",
+              "governance": {
+                "authority": "SETU",
+                "route": "/api/tantra/execution/participate",
+                "method": "POST",
+                "policy_id": "cmo.execution_dry_run.v1",
+                "decision": "allow"
+              }
+            },
+            "prevHash": "1ec14709415aef424cb19094bab65a7a9d9b314fa9029af7d21dff15076fe813",
+            "hash": "a63cbd8fea3afb3fa29f89b54996d89f29b219ee73a6a1906020389c4cb0ee4f",
+            "__v": 0
+          }
+        ],
+        "lineage": [
+          {
+            "_id": "6b239912805ceb9c08ad66f1",
+            "lineageId": "59865c7419081423772f72359194551e6089d959abcc14ceb4a803cf456f5157",
+            "executionId": "exec-cmo-dryrun-695f75a875",
+            "traceId": "TRC-20261217-ED796A83",
+            "tenantId": "ten-bhiv-core",
+            "eventId": "59865c7419081423772f72359194551e6089d959abcc14ceb4a803cf456f5157",
+            "eventType": "execution_started",
+            "eventIndex": 0,
+            "eventTimestamp": "2026-12-17T08:10:56.233Z",
+            "payloadSnapshot": {
+              "input_hash": "36a77bae565fabf7062fcbd4d3b1bcd7ab22533607efd80f570ed67f57c53656",
+              "event_timestamp": "2026-12-17T08:10:56.233502+00:00",
+              "contract_hash": "500c395af73e88c9ae42bbdb06b7612d2b6fce3bc304247857e12015cce153ea",
+              "execution_action": "cmo_dry_run",
+              "governance": {
+                "authority": "SETU",
+                "route": "/api/tantra/execution/participate",
+                "method": "POST",
+                "policy_id": "cmo.execution_dry_run.v1",
+                "decision": "allow"
+              }
+            },
+            "prevHash": null,
+            "hash": "bdd8b2247aae2877ba53c1f4beaa603da4a522f669ebea14e67e76d8eba78eec",
+            "createdAt": "2026-12-17T08:10:58.038Z",
+            "__v": 0
+          },
+          {
+            "_id": "6b239912805ceb9c08ad6764",
+            "lineageId": "59bf22c6a63c4928d3db1fb0f1ac822acd284e734a02525d0f896408391c36fb",
+            "executionId": "exec-cmo-dryrun-695f75a875",
+            "traceId": "TRC-20261217-ED796A83",
+            "tenantId": "ten-bhiv-core",
+            "eventId": "59bf22c6a63c4928d3db1fb0f1ac822acd284e734a02525d0f896408391c36fb",
+            "eventType": "execution_completed",
+            "eventIndex": 1,
+            "eventTimestamp": "2026-12-17T08:10:58.421Z",
+            "payloadSnapshot": {
+              "result_hash": "3ddd3f4aeacadd6f219220263058a1469f911a2b416a79f4c37599999910dd24",
+              "output": null,
+              "contract_hash": "500c395af73e88c9ae42bbdb06b7612d2b6fce3bc304247857e12015cce153ea",
+              "execution_action": "cmo_dry_run",
+              "governance": {
+                "authority": "SETU",
+                "route": "/api/tantra/execution/participate",
+                "method": "POST",
+                "policy_id": "cmo.execution_dry_run.v1",
+                "decision": "allow"
+              }
+            },
+            "prevHash": "bdd8b2247aae2877ba53c1f4beaa603da4a522f669ebea14e67e76d8eba78eec",
+            "hash": "2c15c8989d32dd7a39efc293a3f52949c6bc46043227a286ff25d6fc818a5330",
+            "createdAt": "2026-12-17T08:10:58.529Z",
+            "__v": 0
+          }
+        ],
+        "rejections": []
       }
     },
     "post_run_execution_status_reverted": {
@@ -87,11 +260,11 @@
         "financial_mutations_blocked": true,
         "campaign_publishing_disabled": true,
         "approved_contract_id": null,
-        "checked_at": "2026-12-14T09:09:49.025445+00:00"
+        "checked_at": "2026-12-17T08:11:01.069526+00:00"
       }
     }
   },
-  "proposal_id": "REQ-NYN-DRYRUN-1B2D85",
-  "trace_id": "TRC-20261214-E13CC59F",
-  "execution_id": "exec-cmo-dryrun-fea15eedd2"
+  "proposal_id": "REQ-NYN-DRYRUN-D4DF58",
+  "trace_id": "TRC-20261217-ED796A83",
+  "execution_id": "exec-cmo-dryrun-695f75a875"
 }

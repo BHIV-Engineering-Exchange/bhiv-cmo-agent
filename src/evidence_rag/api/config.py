@@ -6,6 +6,17 @@ from pydantic import BaseModel, Field
 from evidence_rag.config import REPO_ROOT
 
 
+def _resolve_prana_ingest_url() -> str:
+    """Resolve PRANA ingest endpoint from PRANA_INGEST_URL or PRANA_BASE_URL."""
+    explicit = os.getenv("PRANA_INGEST_URL", "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    base = os.getenv("PRANA_BASE_URL", "").strip().rstrip("/")
+    if base:
+        return base if base.endswith("/prana/ingest") else f"{base}/prana/ingest"
+    return "http://163.128.209.18:8103/prana/ingest"
+
+
 class APISettings(BaseModel):
     """Runtime settings for Path B microservice."""
     api_title: str = "CMO Agent - Evidence Grounded Decision Intelligence (Path B)"
@@ -74,9 +85,10 @@ class APISettings(BaseModel):
     artha_approved_write_contracts: str = Field(
         default_factory=lambda: os.getenv("ARTHA_APPROVED_WRITE_CONTRACTS", "").strip()
     )
-    prana_ingest_url: str = Field(
-        default_factory=lambda: os.getenv("PRANA_INGEST_URL", "http://163.128.209.18:8103/prana/ingest").strip()
+    prana_base_url: str = Field(
+        default_factory=lambda: os.getenv("PRANA_BASE_URL", "http://163.128.209.18:8103").strip().rstrip("/")
     )
+    prana_ingest_url: str = Field(default_factory=_resolve_prana_ingest_url)
     prana_api_key: str = Field(default_factory=lambda: os.getenv("PRANA_API_KEY", "").strip())
     prana_timeout_seconds: float = Field(
         default_factory=lambda: float(os.getenv("PRANA_TIMEOUT_SECONDS", "2.0"))
@@ -88,7 +100,7 @@ class APISettings(BaseModel):
         default_factory=lambda: (os.getenv("BUCKET_API_KEY") or os.getenv("BUCKET_AUTH_TOKEN") or "").strip()
     )
     bucket_timeout_seconds: float = Field(
-        default_factory=lambda: float(os.getenv("BUCKET_TIMEOUT_SECONDS", "3.0"))
+        default_factory=lambda: float(os.getenv("BUCKET_TIMEOUT_SECONDS", "30.0"))
     )
     insightflow_url: str = Field(default_factory=lambda: os.getenv("INSIGHTFLOW_URL", "").strip().rstrip("/"))
     insightflow_token: str = Field(default_factory=lambda: os.getenv("INSIGHTFLOW_TOKEN", "").strip())
