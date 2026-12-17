@@ -1,0 +1,95 @@
+{
+  "test1_permission_check": {
+    "status": 200,
+    "body": {
+      "allowed": true,
+      "state": "GRANT",
+      "reason": "ALLOW: Valid permission in state 'GRANT'",
+      "trace_id": "TRC-VJR-CMO-PERM-01",
+      "permission_id": "perm-e58db626-41510c143aa3fc22",
+      "commitment_hash": "126108ae5a827df1883bd0f79f93742212aa9daa69fb6f399d32d5185cc07fd4",
+      "evaluated_at": 1797501377
+    }
+  },
+  "test2_evidence_record": {
+    "status": 200,
+    "body": {
+      "evidence_hash": "sha256:7ea755f81c45a107bb18f3ed7a8df99ef5b9bd5f6cdb8fd7ec494ee1bc062164",
+      "recorded_at": 1797501377,
+      "stored": true,
+      "stored_in": [
+        "TruthStore (tantra_truth.jsonl)"
+      ],
+      "success": true,
+      "trace_id": "TRC-VJR-CMO-ANCHOR-01"
+    }
+  },
+  "test3_evidence_replay": {
+    "status": 409,
+    "body": {
+      "duplicate": true,
+      "existing_hash": "sha256:7ea755f81c45a107bb18f3ed7a8df99ef5b9bd5f6cdb8fd7ec494ee1bc062164",
+      "recorded_at": 1797501377,
+      "success": false,
+      "trace_id": "TRC-VJR-CMO-ANCHOR-01"
+    }
+  },
+  "test4a_verify": {
+    "status": 409,
+    "body": {
+      "result": {
+        "found": true,
+        "on_chain": false,
+        "hashes_match": false,
+        "record": {
+          "trace_id": "TRC-VJR-CMO-ANCHOR-01",
+          "execution_hash": "sha256:7ea755f81c45a107bb18f3ed7a8df99ef5b9bd5f6cdb8fd7ec494ee1bc062164",
+          "validation_hash": "sha256:7ea755f81c45a107bb18f3ed7a8df99ef5b9bd5f6cdb8fd7ec494ee1bc062164",
+          "replay_hash": "sha256:7ea755f81c45a107bb18f3ed7a8df99ef5b9bd5f6cdb8fd7ec494ee1bc062164",
+          "tx_hash": "evidence_TRC-VJR-CMO-ANCHOR-01",
+          "fraud_decision": "",
+          "timestamp": 1797501377,
+          "prev_hash": "7b438d47b77f9d0c4230d4a3075e4cab313f11f177ae40d070419d9578c5a5a9",
+          "entry_hash": "824746226d12b858d7767a0ff8bdabe10b87dfee8d3d0a8597288ab0d442eaa3"
+        },
+        "rejection_reason": "transaction exists in truth store but not found on blockchain"
+      },
+      "success": false
+    }
+  },
+  "test4b_chain_integrity": {
+    "status": 200,
+    "body": {
+      "intact": true,
+      "message": "truth store chain is intact \u2014 no tampering detected",
+      "success": true
+    }
+  },
+  "test5a_provenance_retrieval": {
+    "status": 200,
+    "body": {
+      "actor_id": "CMO_AGENT",
+      "capability_id": "cap-cmo-marketing-intelligence",
+      "dataset_id": "ds-cmo-marketing-001",
+      "evidence_hash": "sha256:e19aa710547e3a305d528528d071927eba05680da8820ca39d8d50cfdca45118",
+      "recorded_at": 1797501377,
+      "retrieval_outcome": "SUCCESS",
+      "stored": true,
+      "stored_in": [
+        "TruthStore (data/tantra_truth.jsonl)"
+      ],
+      "success": true,
+      "trace_id": "TRC-VJR-CMO-PROV-01"
+    }
+  },
+  "test5b_provenance_replay": {
+    "status": 409,
+    "body": {
+      "duplicate": true,
+      "existing_hash": "sha256:e19aa710547e3a305d528528d071927eba05680da8820ca39d8d50cfdca45118",
+      "recorded_at": 1797501377,
+      "success": false,
+      "trace_id": "TRC-VJR-CMO-PROV-01"
+    }
+  }
+}
