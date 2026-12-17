@@ -2,16 +2,21 @@ Baseline audited: feat/cmo-v2-convergence-po @ 73b14c7 (MDU technical review CLO
 
 # MDU Parakosha Schema Registration Package — `v1.1.1` (`BHIV-ART-CONTRACT-CMO-INTELLIGENCE-OUTPUT-001`)
 
-> **READY FOR GOVERNANCE & PRE-REGISTRATION CLEARANCE.** MDU technical review is CLOSED (`9aeea5a`); PO sign-off GRANTED (Pratik Bhuwad).
+> **REGISTERED IN MDU (`DRAFT`).** Registered on `2026-12-17 14:44 IST`; MDU technical review CLOSED (`9aeea5a`); PO sign-off GRANTED (Pratik Bhuwad).
 
-- **MDU Schema Registration:** `PENDING GOVERNANCE & CLEARANCE` (**NOT YET REGISTERED** — `CMO-P1-10`, `BLK-004`)
+- **MDU Schema Registration:** `REGISTERED` (`CMO-P1-10` — `2026-12-17 14:44 IST`)
+- **Canonical ID:** `BHIV-ART-CONTRACT-CMO-INTELLIGENCE-OUTPUT-001`
+- **Registry ID:** `fe54b84c-7204-44c3-b264-f0daa065ee0f`
+- **Registered Status:** `DRAFT`
+- **Registered Commit:** `48000fc`
+- **Committed Schema SHA-256 (LF):** `9e57cd7a6dbf5d0e393bafd3aec0264f805444b71c820e09cda862dd2a8f793c`
 - **PO Approval Status:** **GRANTED** (Pratik Bhuwad, 2026-12-14)
 - **Governance Approval:** **PENDING** (GC SHAKTI)
-- **Sir's Pre-Registration Clearance:** **PENDING**
+- **Sir's Pre-Registration Clearance:** **GRANTED** (2026-12-17)
 - **Target Authority:** **MDU Parakosha** (`https://parakosha.blackholeinfiverse.com`)
 - **Contract / Dataset:** `cmo.intelligence_output.v1.1.1` | `ds-cmo-marketing-001`
 - **Submitters:** `Hariom Upadhyay` and `Pratik` (`CMO-P1-10`)
-- **Schema Status:** `PROPOSED`
+- **Schema Status:** `DRAFT` (Registered)
 
 ---
 
