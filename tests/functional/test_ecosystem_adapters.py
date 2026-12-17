@@ -33,8 +33,8 @@ def test_integrations_status_requires_auth_and_reports_unconfigured_posture(tmp_
 
 
 def test_bucket_insightflow_and_vajra_adapters_and_fail_closed_limits() -> None:
-    # 1. Fail closed when keys missing
-    assert BucketClient(base_url="http://163.128.209.18:8012", api_key="").get_latest_hash()["status"] == "BLOCKED_NOT_CONFIGURED"
+    # 1. Fail closed when required URL / keys missing (Bucket only requires URL while BKT-P1-04 is pending)
+    assert BucketClient(base_url="", api_key="").get_latest_hash()["status"] == "BLOCKED_NOT_CONFIGURED"
     assert InsightFlowClient(ingest_url="", insight_token="").ingest_decision_telemetry(
         event_type="EVAL", decision_id="D-1", decision="ALLOW", reason="ok"
     )["status"] == "BLOCKED_NOT_CONFIGURED"
@@ -64,6 +64,12 @@ def test_bucket_insightflow_and_vajra_adapters_and_fail_closed_limits() -> None:
 
     bucket = BucketClient(base_url="http://163.128.209.18:8012", api_key="bkt-key", http_client=mock_http)
     assert bucket.get_latest_hash(trace_id="TRC-B1")["ok"] is True
+
+    # Keyless mode (URL only, BKT-P1-04 pending) connects without sending empty X-API-Key
+    keyless_bucket = BucketClient(base_url="http://163.128.209.18:8012", api_key="", http_client=mock_http)
+    assert keyless_bucket.is_configured is True
+    assert keyless_bucket.get_latest_hash(trace_id="TRC-B1-KEYLESS")["ok"] is True
+    assert "x-api-key" not in {k.lower() for k in calls[-1][2]}
     art = bucket.store_artifact(
         artifact_id="ART-001",
         artifact_type="cmo_evidence",

@@ -364,3 +364,52 @@ def test_ind_sec_01_rejects_arbitrary_and_forged_bearer_tokens_in_non_strict_mod
     dev_ok = client.get("/api/v1/auth/whoami", headers={"Authorization": "Bearer cmo-session-dev-token"})
     assert dev_ok.status_code == 200
     assert dev_ok.json()["auth_method"] == "DEV_BEARER"
+
+
+def test_prana_async_ack_handling_and_base_url_resolution(monkeypatch) -> None:
+    """Verify GAP-25 async ACK fields (accepted, persisted, propagation_mode=async) and PRANA_BASE_URL support."""
+    monkeypatch.delenv("PRANA_INGEST_URL", raising=False)
+    monkeypatch.setenv("PRANA_BASE_URL", "http://163.128.209.18:8103")
+    assert api_config._resolve_prana_ingest_url() == "http://163.128.209.18:8103/prana/ingest"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        if body["entity_id"] == "ENT-REJECT":
+            return httpx.Response(200, json={"accepted": False, "persisted": False, "propagation_mode": "async"})
+        return httpx.Response(
+            200,
+            json={
+                "status": "forwarded",
+                "accepted": True,
+                "propagation_mode": "async",
+                "event_id": "evt-async-1",
+                "trace_id": body["trace_id"],
+                "execution_token": "should-never-leak-into-status",
+                "persisted": True,
+                "total_elapsed_ms": 120,
+                "forwarding_status": {"karma": "queued", "bucket": "queued"},
+            },
+        )
+
+    prana = PranaClient(
+        base_url="http://163.128.209.18:8103",
+        api_key="test-key",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    assert prana.ingest_url == "http://163.128.209.18:8103/prana/ingest"
+
+    ok = prana.emit_transition("state_changed", entity_id="ENT-ASYNC", trace_id="TRC-PRN-ASYNC-01")
+    assert ok["sent"] is True
+    assert ok["status"] == "INGESTED"
+    assert ok["accepted"] is True
+    assert ok["persisted"] is True
+    assert ok["propagation_mode"] == "async"
+    assert ok["prana_event_id"] == "evt-async-1"
+    assert "execution_token" not in ok
+    assert prana.status_snapshot()["last_event"]["propagation_mode"] == "async"
+
+    rejected = prana.emit_transition("execution_failed", entity_id="ENT-REJECT", trace_id="TRC-PRN-ASYNC-02")
+    assert rejected["sent"] is False
+    assert rejected["status"] == "PRANA_NOT_ACCEPTED"
+    assert rejected["accepted"] is False
+    assert rejected["persisted"] is False

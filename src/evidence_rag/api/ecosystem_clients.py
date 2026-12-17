@@ -186,6 +186,11 @@ class BucketClient(_HttpAdapterBase):
             http_client=http_client,
         )
 
+    @property
+    def is_configured(self) -> bool:
+        """Bucket port 8012 accepts requests without X-API-Key while BKT-P1-04 is pending."""
+        return bool(self.base_url)
+
     def _headers(self, trace_id: Optional[str] = None) -> Dict[str, str]:
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
         if trace_id:
