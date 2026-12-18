@@ -1,0 +1,8 @@
+# Runtime Trace Samples
+
+- **VAJRA Live Traces (`VERIFIED LIVE`):** `TRC-VJR-CMO-PERM-01`, `TRC-VJR-CMO-ANCHOR-01`, `TRC-VJR-CMO-PROV-01`, `TRC-VM-20261217-DIG3`, `TRC-VM-20261217-CHK4`
+- **PRANA Live Trace (`VERIFIED LIVE`):** `TRC-20261217-F6950BAF`
+- **Bucket Live Trace (`VERIFIED LIVE` Read):** `TRC-BKT-LIVE-VRF-01`
+- **InsightFlow Live Trace (`VERIFIED LIVE`):** `TRC-VM-INS-20261217-02`
+- **Workflow Executor Dry-Run (`VERIFIED LIVE` Controlled):** `exec-cmo-dryrun-695f75a875` / `TRC-20261217-ED796A83`
+- **Full Trace Index:** `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/EXECUTION_TRACES/`
