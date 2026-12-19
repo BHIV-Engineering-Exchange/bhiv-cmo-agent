@@ -29,7 +29,7 @@ logger = setup_logger("evidence_rag.api.artha_client")
 
 # Named read-only GET endpoints verified against BHIV-SYSTEM/bhiv-Ai-Artha routes
 ARTHA_READ_ENDPOINTS: Dict[str, str] = {
-    "health": "/health",
+    "health": "/api/health",
     "health_detailed": "/health/detailed",
     "ledger_summary": "/api/v1/ledger/summary",
     "ledger_balances": "/api/v1/ledger/balances",

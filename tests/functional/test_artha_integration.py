@@ -37,7 +37,7 @@ def _make_mock_artha_client(
             raise httpx.ConnectError("ARTHA connection refused", request=request)
 
         path = request.url.path
-        if request.method == "GET" and path == "/health":
+        if request.method == "GET" and path == "/api/health":
             return httpx.Response(
                 200,
                 json={
@@ -375,7 +375,7 @@ def test_artha_dashboard_url_normalization_html_fallback_and_token_precedence() 
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append((str(request.url), dict(request.headers)))
-        if request.url.path == "/health":
+        if request.url.path == "/api/health":
             return httpx.Response(200, text="<!doctype html><html></html>", headers={"content-type": "text/html"})
         if request.url.path == "/api/v1/ledger/summary":
             return httpx.Response(
@@ -394,7 +394,7 @@ def test_artha_dashboard_url_normalization_html_fallback_and_token_precedence() 
     status = client.get_status(bearer_token="cmo-caller-token")
     assert status.connection_status.value == "ARTHA_UNCONNECTED"
     assert "HTML SPA fallback" in (status.fallback_reason or "")
-    assert seen[0][0] == "https://artha.example.com/health"
+    assert seen[0][0] == "https://artha.example.com/api/health"
     assert seen[0][1]["authorization"] == "Bearer scoped-artha-viewer-jwt"
 
     read_res = client.read_resource("ledger_summary", bearer_token="cmo-caller-token")
