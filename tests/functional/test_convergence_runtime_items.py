@@ -413,3 +413,107 @@ def test_prana_async_ack_handling_and_base_url_resolution(monkeypatch) -> None:
     assert rejected["status"] == "PRANA_NOT_ACCEPTED"
     assert rejected["accepted"] is False
     assert rejected["persisted"] is False
+
+
+def test_tantra_eddsa_ed25519_okp_jwks_pem_and_cmo_p1_14_binding() -> None:
+    """Verify TANTRA EdDSA (Ed25519) + OKP JWKS alongside RS256 and CMO-P1-14 identity binding."""
+    import base64
+    import time
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ed25519, rsa
+    import jwt
+    import pytest
+    from evidence_rag.api.security import (
+        JWTAuthError,
+        ReviewerIdentityMismatchError,
+        bind_identity_to_reviewer,
+        verify_bearer_token,
+    )
+
+    ed_priv = ed25519.Ed25519PrivateKey.generate()
+    ed_pub = ed_priv.public_key()
+    ed_pub_pem = ed_pub.public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    ).decode("utf-8")
+    ed_raw = ed_pub.public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    x_b64 = base64.urlsafe_b64encode(ed_raw).rstrip(b"=").decode("ascii")
+
+    # Build mixed JWKS containing both OKP (Ed25519) and RSA keys
+    rsa_priv = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    rsa_jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(rsa_priv.public_key()))
+    rsa_jwk.update({"kid": "tantra-rsa-01", "use": "sig", "alg": "RS256"})
+
+    mixed_jwks = {
+        "keys": [
+            rsa_jwk,
+            {
+                "kty": "OKP",
+                "crv": "Ed25519",
+                "x": x_b64,
+                "kid": "tantra-ed25519-01",
+                "use": "sig",
+                "alg": "EdDSA",
+            },
+        ]
+    }
+
+    now = int(time.time())
+    claims = {
+        "sub": "Rhugved",
+        "iss": "tantra-sarathi",
+        "aud": "masterdb",
+        "roles": ["ecosystem-reader"],
+        "iat": now,
+        "nbf": now - 5,
+        "exp": now + 600,
+    }
+    ed_token_with_kid = jwt.encode(
+        claims,
+        ed_priv,
+        algorithm="EdDSA",
+        headers={"kid": "tantra-ed25519-01"},
+    )
+    ed_token_no_kid = jwt.encode(claims, ed_priv, algorithm="EdDSA")
+
+    # 1. Mixed JWKS selection by kid and by OKP/Ed25519 fallback
+    ident_kid = verify_bearer_token(ed_token_with_kid, strict_rs256=True, jwks_payload=mixed_jwks)
+    assert ident_kid.actor == "Rhugved"
+    assert ident_kid.auth_method == "EdDSA"
+    assert ident_kid.issuer == "tantra-sarathi"
+    assert ident_kid.is_tantra_verified is True
+
+    ident_no_kid = verify_bearer_token(ed_token_no_kid, strict_rs256=True, jwks_payload=mixed_jwks)
+    assert ident_no_kid.auth_method == "EdDSA"
+
+    # 2. Direct Ed25519 PEM verification
+    ident_pem = verify_bearer_token(ed_token_no_kid, strict_rs256=True, public_key_pem=ed_pub_pem)
+    assert ident_pem.actor == "Rhugved"
+    assert ident_pem.auth_method == "EdDSA"
+
+    # 3. Reject tampered/wrong-key signature, bad issuer, and bad audience
+    other_ed_priv = ed25519.Ed25519PrivateKey.generate()
+    bad_sig_token = jwt.encode(claims, other_ed_priv, algorithm="EdDSA", headers={"kid": "tantra-ed25519-01"})
+    with pytest.raises(JWTAuthError):
+        verify_bearer_token(bad_sig_token, strict_rs256=True, jwks_payload=mixed_jwks)
+
+    bad_iss_token = jwt.encode({**claims, "iss": "unknown-issuer"}, ed_priv, algorithm="EdDSA")
+    with pytest.raises(JWTAuthError, match="issuer"):
+        verify_bearer_token(bad_iss_token, strict_rs256=True, jwks_payload=mixed_jwks)
+
+    bad_aud_token = jwt.encode({**claims, "aud": "wrong-audience"}, ed_priv, algorithm="EdDSA")
+    with pytest.raises(JWTAuthError, match="audience"):
+        verify_bearer_token(bad_aud_token, strict_rs256=True, jwks_payload=mixed_jwks)
+
+    # 4. CMO-P1-14 reviewer identity binding enforced for EdDSA even when strict=False
+    with pytest.raises(ReviewerIdentityMismatchError, match="CMO-P1-14"):
+        bind_identity_to_reviewer("Spoofed Reviewer", ident_kid, strict=False)
+
+    bound_reviewer, meta = bind_identity_to_reviewer("Rhugved - Runtime Lead", ident_kid, strict=False)
+    assert bound_reviewer == "Rhugved - Runtime Lead"
+    assert meta["identity_bound"] is True
+    assert meta["token_auth_method"] == "EdDSA"
+    assert meta["token_verified"] is True

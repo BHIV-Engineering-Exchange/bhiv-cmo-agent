@@ -1,0 +1,108 @@
+{
+  "captured_at_utc": "2026-12-18T06:40:03.459784+00:00",
+  "execution_notes": "Proposal evaluate and InsightFlow telemetry executed on deployed VM (https://cmo.blackholeinfiverse.com/); Bucket write executed via updated schema-aligned BucketClient (local FastAPI runtime -> live http://163.128.209.18:8012/bucket/artifact) pending commit/push/redeploy to VM.",
+  "cmo_request_id": "REQ-CORR-20261218-C55576",
+  "trace_id": "TRC-20261218-56E26CE3",
+  "insightflow_decision_id": "TRC-20261218-56E26CE3",
+  "artifact_id": "ART-REQ-CORR-20261218-C55576",
+  "step_1_vm_proposal_evaluate": {
+    "url": "https://cmo.blackholeinfiverse.com/api/v1/proposals/evaluate",
+    "status_code": 200,
+    "created_at": "2026-12-18T06:40:04.530047+00:00",
+    "workflow_status": "AWAITING_APPROVAL"
+  },
+  "step_2_vm_insightflow_ingest": {
+    "url": "https://cmo.blackholeinfiverse.com/api/v1/integrations/insightflow/telemetry",
+    "sent_utc": "2026-12-18T06:40:04.375911+00:00",
+    "status_code": 200,
+    "trace_header": "TRC-20261218-56E26CE3",
+    "request_body": {
+      "event_type": "cmo_correlated_verification",
+      "decision_id": "TRC-20261218-56E26CE3",
+      "decision": "AWAITING_APPROVAL",
+      "reason": "Correlated CMO execution for REQ-CORR-20261218-C55576 (trace_id=TRC-20261218-56E26CE3)",
+      "client_id": "cmo-agent-v2"
+    },
+    "response_body": {
+      "ok": true,
+      "status": "VERIFIED_RESPONSE",
+      "service": "INSIGHTFLOW",
+      "method": "POST",
+      "path": "/telemetry/ingest",
+      "http_status": 200,
+      "trace_id": "TRC-20261218-56E26CE3",
+      "data": {
+        "status": "ingested",
+        "decision_id": "TRC-20261218-56E26CE3"
+      },
+      "timestamp": "2026-12-18T06:40:04.933528+00:00"
+    }
+  },
+  "step_3_bucket_write_schema_aligned": {
+    "route": "/api/v1/integrations/bucket/artifact -> http://163.128.209.18:8012/bucket/artifact",
+    "sent_utc": "2026-12-18T06:40:04.426413+00:00",
+    "status_code": 200,
+    "trace_header": "TRC-20261218-56E26CE3",
+    "request_body": {
+      "artifact_id": "ART-REQ-CORR-20261218-C55576",
+      "artifact_type": "cmo_correlated_evidence_packet",
+      "trace_id": "TRC-20261218-56E26CE3",
+      "payload": {
+        "cmo_request_id": "REQ-CORR-20261218-C55576",
+        "trace_id": "TRC-20261218-56E26CE3",
+        "insightflow_decision_id": "TRC-20261218-56E26CE3",
+        "insightflow_timestamp_utc": "2026-12-18T06:40:04.933528+00:00",
+        "workflow_status": "AWAITING_APPROVAL",
+        "source_service": "cmo-agent-v2"
+      }
+    },
+    "response_body": {
+      "ok": false,
+      "status": "HTTP_400",
+      "service": "BUCKET",
+      "method": "POST",
+      "path": "/bucket/artifact",
+      "http_status": 400,
+      "trace_id": "TRC-20261218-56E26CE3",
+      "data": {
+        "detail": {
+          "error": "ValidationError",
+          "message": "Artifact validation failed: Invalid parent_hash. Expected: 583cf951a10e56fc8c3cb268dc9c3e6aacbf32e01365596c751279413039f54e, Got: f515cbec45258b01cbf3d546cc13f9c7124f5071407eff33d9c2ca988e7056df",
+          "artifact_id": "ART-REQ-CORR-20261218-C55576"
+        }
+      },
+      "reason": "BUCKET rejected POST /bucket/artifact with HTTP 400.",
+      "timestamp": "2026-12-18T06:40:48.537785+00:00"
+    }
+  },
+  "step_4_bucket_readback_and_latest_hash": {
+    "get_artifact": {
+      "ok": false,
+      "status": "HTTP_500",
+      "service": "BUCKET",
+      "method": "GET",
+      "path": "/bucket/artifact/ART-REQ-CORR-20261218-C55576",
+      "http_status": 500,
+      "trace_id": "TRC-20261218-56E26CE3",
+      "data": {
+        "detail": "Artifact not found: ART-REQ-CORR-20261218-C55576"
+      },
+      "reason": "BUCKET rejected GET /bucket/artifact/ART-REQ-CORR-20261218-C55576 with HTTP 500.",
+      "timestamp": "2026-12-18T06:40:59.710865+00:00"
+    },
+    "latest_hash_post": {
+      "ok": true,
+      "status": "VERIFIED_RESPONSE",
+      "service": "BUCKET",
+      "method": "GET",
+      "path": "/bucket/latest-hash",
+      "http_status": 200,
+      "trace_id": "TRC-20261218-56E26CE3",
+      "data": {
+        "last_hash": "a0e3d2dfb200b22291810671230c5bfe8b86f93d90005b0f74e45ef5e5f2bbf9",
+        "artifact_count": 846628
+      },
+      "timestamp": "2026-12-18T06:41:08.510763+00:00"
+    }
+  }
+}

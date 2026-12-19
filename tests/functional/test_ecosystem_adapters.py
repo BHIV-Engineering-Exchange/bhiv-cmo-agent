@@ -49,9 +49,32 @@ def test_bucket_insightflow_and_vajra_adapters_and_fail_closed_limits() -> None:
         body = json.loads(request.content.decode("utf-8")) if request.content else None
         calls.append((request.method, request.url.path, dict(request.headers), body))
         if request.url.path == "/bucket/latest-hash":
-            return httpx.Response(200, json={"latest_hash": "abc123"})
+            return httpx.Response(200, json={"last_hash": "abc123", "artifact_count": 846532})
         if request.url.path == "/bucket/artifact":
-            return httpx.Response(201, json={"stored": True, "artifact_id": body["artifact_id"]})
+            for field in (
+                "artifact_id",
+                "trace_id",
+                "timestamp_utc",
+                "schema_version",
+                "source_module_id",
+                "artifact_type",
+            ):
+                assert body.get(field), f"Missing Bucket required field: {field}"
+            assert "hash" not in body and "content_sha256" not in body
+            if body.get("parent_hash") == "abc123":
+                expected_head = "f" * 64
+                return httpx.Response(
+                    400,
+                    json={
+                        "detail": {
+                            "error": "ValidationError",
+                            "message": f"Artifact validation failed: Invalid parent_hash. Expected: {expected_head}, Got: abc123",
+                            "artifact_id": body["artifact_id"],
+                        }
+                    },
+                )
+            assert body.get("parent_hash") == "f" * 64
+            return httpx.Response(200, json={"stored": True, "artifact_id": body["artifact_id"], "hash": "srv-hash-01"})
         if request.url.path == "/telemetry/ingest":
             assert "X-Insight-Token" in {k.title(): v for k, v in request.headers.items()} or "x-insight-token" in request.headers
             assert "trace_id" not in body  # Per c4f180b: uses decision_id as correlation ID
@@ -74,10 +97,10 @@ def test_bucket_insightflow_and_vajra_adapters_and_fail_closed_limits() -> None:
         artifact_id="ART-001",
         artifact_type="cmo_evidence",
         trace_id="TRC-B1",
-        parent_hash="0" * 64,
         payload={"summary": "verified"},
     )
     assert art["ok"] is True
+    assert art["data"]["hash"] == "srv-hash-01"
 
     # Enforce 16MB limit before sending HTTP call
     oversize_bucket = BucketClient(base_url="http://163.128.209.18:8012", api_key="bkt-key", http_client=mock_http)

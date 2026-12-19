@@ -1,7 +1,7 @@
 """Cryptographic JWT verification and TANTRA/MASTERDB identity resolution.
 
 Aligned with BHIV-Engineering-Exchange/bhiv-masterdb-ingestion-certification-service auth/service.py:
-- Verifies RS256 JWTs against AUTH_JWT_PUBLIC_KEY / AUTH_JWT_PUBLIC_KEY_PATH (>=2048-bit RSA).
+- Verifies EdDSA (Ed25519) and RS256 JWTs against AUTH_JWT_PUBLIC_KEY / AUTH_JWT_PUBLIC_KEY_PATH or JWKS.
 - Validates exp, nbf, iat future skew (<=300s), sub, iss, aud, and roles claims.
 - Rejects placeholder/mock tokens and HS256 symmetric tokens in AUTH_STRICT_RS256=true mode.
 - Preserves non-strict dev bearer token compatibility only when AUTH_STRICT_RS256=false.
@@ -12,7 +12,7 @@ import re
 import time
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 import unicodedata
-from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.asymmetric import ed25519, rsa
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 import httpx
 import jwt
@@ -74,19 +74,33 @@ def validate_rsa_public_key(pem_str: str) -> rsa.RSAPublicKey:
     return key
 
 
+def validate_ed25519_public_key(pem_str: str) -> ed25519.Ed25519PublicKey:
+    """Ensure Ed25519 public key PEM is syntactically valid."""
+    if not pem_str or not pem_str.strip():
+        raise JWTAuthError("Authoritative EdDSA public key is missing.")
+    try:
+        key = load_pem_public_key(pem_str.encode("utf-8"))
+    except Exception as exc:
+        raise JWTAuthError(f"Authoritative EdDSA public key is malformed: {exc}") from exc
+    if not isinstance(key, ed25519.Ed25519PublicKey):
+        raise JWTAuthError("Authoritative EdDSA key must be an Ed25519 public key.")
+    return key
+
+
 def _parse_csv_set(raw: Optional[str], fallback: Set[str]) -> Set[str]:
     items = {part.strip() for part in (raw or "").split(",") if part.strip()}
     return items or set(fallback)
 
 
-def resolve_rsa_key_from_jwks(
+def resolve_key_from_jwks(
     jwks_url: str,
     *,
+    alg: str = "RS256",
     kid: Optional[str] = None,
     jwks_payload: Optional[Dict[str, Any]] = None,
     timeout_seconds: Optional[float] = None,
-) -> rsa.RSAPublicKey:
-    """Resolve an RS256 public key (>=2048-bit) from a TANTRA /.well-known/jwks.json endpoint."""
+) -> Union[rsa.RSAPublicKey, ed25519.Ed25519PublicKey]:
+    """Resolve an EdDSA (OKP Ed25519) or RS256 (>=2048-bit RSA) key from /.well-known/jwks.json."""
     url = (jwks_url or "").strip()
     if not url and jwks_payload is None:
         raise JWTAuthError("Neither AUTH_JWT_PUBLIC_KEY nor AUTH_JWKS_URL is configured.")
@@ -115,16 +129,22 @@ def resolve_rsa_key_from_jwks(
     if not isinstance(keys, list) or not keys:
         raise JWTAuthError("JWKS response contains no valid keys.")
 
+    expected_kty = "OKP" if alg == "EdDSA" else "RSA"
     selected = None
     if kid:
         selected = next((k for k in keys if isinstance(k, dict) and k.get("kid") == kid), None)
     elif len(keys) == 1 and isinstance(keys[0], dict):
         selected = keys[0]
+    elif alg == "EdDSA":
+        selected = next(
+            (k for k in keys if isinstance(k, dict) and k.get("kty") == "OKP" and k.get("crv") == "Ed25519"),
+            None,
+        )
     else:
-        selected = next((k for k in keys if isinstance(k, dict) and k.get("kty") == "RSA"), None)
+        selected = next((k for k in keys if isinstance(k, dict) and k.get("kty") == expected_kty), None)
 
     if not selected:
-        raise JWTAuthError(f"No matching RSA signing key found in JWKS for kid='{kid}'.")
+        raise JWTAuthError(f"No matching {expected_kty} signing key found in JWKS for kid='{kid}'.")
 
     try:
         jwk_obj = jwt.PyJWK.from_dict(selected)
@@ -132,8 +152,32 @@ def resolve_rsa_key_from_jwks(
     except Exception as exc:
         raise JWTAuthError(f"Failed to parse JWK key: {exc}") from exc
 
+    if alg == "EdDSA":
+        if not isinstance(key, ed25519.Ed25519PublicKey):
+            raise JWTAuthError("JWKS signing key for EdDSA must be an OKP Ed25519 public key.")
+        return key
+
     if not isinstance(key, rsa.RSAPublicKey) or key.key_size < 2048:
         raise JWTAuthError("JWKS signing key must be an RSA key of at least 2048 bits.")
+    return key
+
+
+def resolve_rsa_key_from_jwks(
+    jwks_url: str,
+    *,
+    kid: Optional[str] = None,
+    jwks_payload: Optional[Dict[str, Any]] = None,
+    timeout_seconds: Optional[float] = None,
+) -> rsa.RSAPublicKey:
+    """Backward-compatible wrapper returning an RS256 public key from JWKS."""
+    key = resolve_key_from_jwks(
+        jwks_url,
+        alg="RS256",
+        kid=kid,
+        jwks_payload=jwks_payload,
+        timeout_seconds=timeout_seconds,
+    )
+    assert isinstance(key, rsa.RSAPublicKey)
     return key
 
 
@@ -156,25 +200,30 @@ def _decode_verified_jwt(
     except Exception as exc:
         raise JWTAuthError("Bearer token is malformed or has an unreadable JWT header.") from exc
 
-    if alg == "RS256":
-        rsa_key: Union[rsa.RSAPublicKey, str]
+    if alg in ("RS256", "EdDSA"):
+        asymmetric_key: Union[rsa.RSAPublicKey, ed25519.Ed25519PublicKey]
         if public_key_pem:
-            rsa_key = validate_rsa_public_key(public_key_pem)
+            asymmetric_key = (
+                validate_ed25519_public_key(public_key_pem)
+                if alg == "EdDSA"
+                else validate_rsa_public_key(public_key_pem)
+            )
         elif jwks_url or jwks_payload is not None:
-            rsa_key = resolve_rsa_key_from_jwks(
+            asymmetric_key = resolve_key_from_jwks(
                 jwks_url or "",
+                alg=alg,
                 kid=kid,
                 jwks_payload=jwks_payload,
             )
         else:
             raise JWTAuthError(
-                "RS256 token supplied but neither AUTH_JWT_PUBLIC_KEY nor AUTH_JWKS_URL is configured."
+                f"{alg} token supplied but neither AUTH_JWT_PUBLIC_KEY nor AUTH_JWKS_URL is configured."
             )
         try:
             payload = jwt.decode(
                 token,
-                rsa_key,
-                algorithms=["RS256"],
+                asymmetric_key,
+                algorithms=[alg],
                 options={"verify_aud": False, "verify_nbf": True, "verify_exp": True},
             )
         except jwt.ExpiredSignatureError as exc:
@@ -182,7 +231,7 @@ def _decode_verified_jwt(
         except jwt.ImmatureSignatureError as exc:
             raise JWTAuthError(f"JWT token is not yet valid: {exc}") from exc
         except jwt.InvalidTokenError as exc:
-            raise JWTAuthError(f"JWT RS256 signature or claims invalid: {exc}") from exc
+            raise JWTAuthError(f"JWT {alg} signature or claims invalid: {exc}") from exc
 
         iat = payload.get("iat")
         if iat is not None:
@@ -220,7 +269,7 @@ def _decode_verified_jwt(
         return TantraIdentity(
             actor=sub.strip(),
             roles=valid_roles,
-            auth_method="RS256",
+            auth_method=alg,
             issuer=iss,
             is_tantra_verified=is_tantra,
             raw_token=token,
@@ -367,7 +416,7 @@ def bind_identity_to_reviewer(
     """
     claimed_clean = (claimed_identity or "").strip()
     enforce = api_settings.auth_strict_rs256 if strict is None else strict
-    requires_binding = enforce or identity.auth_method in ("RS256", "HS256")
+    requires_binding = enforce or identity.auth_method in ("RS256", "EdDSA", "HS256")
 
     if not requires_binding:
         return claimed_clean, {

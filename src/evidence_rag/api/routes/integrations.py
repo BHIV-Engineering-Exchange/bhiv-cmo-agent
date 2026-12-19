@@ -35,7 +35,7 @@ class BucketArtifactBody(BaseModel):
     artifact_id: Optional[str] = None
     artifact_type: str = Field(default="cmo_evidence_packet", min_length=2)
     trace_id: Optional[str] = None
-    parent_hash: str = Field(default="0" * 64, min_length=1)
+    parent_hash: Optional[str] = None
     payload: Dict[str, Any] = Field(default_factory=dict)
 
 

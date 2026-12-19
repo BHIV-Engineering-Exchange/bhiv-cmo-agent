@@ -4,8 +4,8 @@ All adapters reuse shared HTTP dispatch and fail closed (BLOCKED / NOT_CONFIGURE
 when credentials or endpoints are absent. Zero synthetic live responses are ever returned.
 """
 from datetime import datetime, timezone
-import hashlib
 import json
+import re
 from typing import Any, Dict, List, Optional
 import uuid
 import httpx
@@ -202,6 +202,38 @@ class BucketClient(_HttpAdapterBase):
     def get_latest_hash(self, *, trace_id: Optional[str] = None) -> Dict[str, Any]:
         return self._dispatch("GET", "/bucket/latest-hash", headers=self._headers(trace_id), trace_id=trace_id)
 
+    def get_artifact(self, artifact_id: str, *, trace_id: Optional[str] = None) -> Dict[str, Any]:
+        """Read back an artifact from Bucket by artifact_id (GET /bucket/artifact/{artifact_id})."""
+        return self._dispatch(
+            "GET",
+            f"/bucket/artifact/{artifact_id}",
+            headers=self._headers(trace_id),
+            trace_id=trace_id,
+        )
+
+    def _resolve_parent_hash(self, parent_hash: Optional[str], *, trace_id: Optional[str] = None) -> str:
+        """Use caller parent_hash when provided; otherwise fetch live last_hash from /bucket/latest-hash."""
+        candidate = (parent_hash or "").strip()
+        if candidate and candidate != "0" * 64:
+            return candidate
+        if self.is_configured:
+            latest = self.get_latest_hash(trace_id=trace_id)
+            data = latest.get("data")
+            if latest.get("ok") and isinstance(data, dict):
+                resolved = str(data.get("last_hash") or data.get("latest_hash") or data.get("hash") or "").strip()
+                if resolved:
+                    return resolved
+        return candidate or ("0" * 64)
+
+    @staticmethod
+    def _extract_expected_parent_hash(res: Dict[str, Any]) -> Optional[str]:
+        """Extract server-expected parent_hash from Bucket HTTP 400 Invalid parent_hash errors."""
+        data = res.get("data")
+        detail = data.get("detail") if isinstance(data, dict) else data
+        message = detail.get("message", "") if isinstance(detail, dict) else str(detail or "")
+        match = re.search(r"Expected:\s*([0-9a-fA-F]{64})", message)
+        return match.group(1) if match else None
+
     def store_artifact(
         self,
         *,
@@ -209,10 +241,18 @@ class BucketClient(_HttpAdapterBase):
         artifact_type: str,
         source_system: str = "cmo-agent-v2",
         trace_id: str,
-        parent_hash: str,
+        parent_hash: Optional[str] = None,
         payload: Dict[str, Any],
     ) -> Dict[str, Any]:
-        """Validate 16MB UTF-8 JSON limit and store an immutable Artifact Envelope v1.0.0."""
+        """Validate 16MB UTF-8 JSON limit and store an immutable Artifact Envelope v1.0.0.
+
+        Aligned with Bucket /bucket/schema-info:
+        - Required: artifact_id, trace_id, timestamp_utc, schema_version, source_module_id, artifact_type
+        - Optional: parent_hash (fetched from /bucket/latest-hash when omitted), payload
+        - Hash is computed server-side by Bucket; no top-level hash or content_sha256 is sent.
+        - Retries up to 3 times on HTTP 400 Invalid parent_hash when parent_hash is auto-resolved,
+          re-synchronizing against Bucket's fast-advancing append-only chain head.
+        """
         content_bytes = json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
         if len(content_bytes) > BUCKET_MAX_PAYLOAD_BYTES:
             return self._record({
@@ -226,24 +266,36 @@ class BucketClient(_HttpAdapterBase):
                 "timestamp": _utc_now_iso(),
             })
 
-        envelope = {
-            "envelope_version": "1.0.0",
-            "artifact_id": artifact_id,
-            "artifact_type": artifact_type,
-            "source_system": source_system,
-            "trace_id": trace_id,
-            "timestamp": _utc_now_iso(),
-            "parent_hash": parent_hash,
-            "content_sha256": hashlib.sha256(content_bytes).hexdigest(),
-            "payload": payload,
-        }
-        return self._dispatch(
-            "POST",
-            "/bucket/artifact",
-            headers=self._headers(trace_id),
-            json_body=envelope,
-            trace_id=trace_id,
-        )
+        auto_resolve = not ((parent_hash or "").strip() and (parent_hash or "").strip() != "0" * 64)
+        resolved_parent_hash = self._resolve_parent_hash(parent_hash, trace_id=trace_id)
+        max_attempts = 4 if auto_resolve else 1
+
+        last_res: Dict[str, Any] = {}
+        for attempt in range(max_attempts):
+            envelope = {
+                "schema_version": "1.0.0",
+                "artifact_id": artifact_id,
+                "artifact_type": artifact_type,
+                "source_module_id": source_system,
+                "trace_id": trace_id,
+                "timestamp_utc": _utc_now_iso(),
+                "parent_hash": resolved_parent_hash,
+                "payload": payload,
+            }
+            last_res = self._dispatch(
+                "POST",
+                "/bucket/artifact",
+                headers=self._headers(trace_id),
+                json_body=envelope,
+                trace_id=trace_id,
+            )
+            if last_res.get("ok") or not auto_resolve or last_res.get("http_status") != 400:
+                return last_res
+            expected_hash = self._extract_expected_parent_hash(last_res)
+            if not expected_hash or attempt == max_attempts - 1:
+                return last_res
+            resolved_parent_hash = expected_hash
+        return last_res
 
 
 class InsightFlowClient(_HttpAdapterBase):
