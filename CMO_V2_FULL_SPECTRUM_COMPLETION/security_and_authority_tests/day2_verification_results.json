@@ -14,10 +14,10 @@
       "trace_id": "TRC-QRY-20261222-8ECA5F00"
     },
     "J3_campaign_ops": {
-      "evaluate_http": 422,
-      "evaluate_verdict": null,
-      "trace_id": null,
-      "decisions_http": 404
+      "evaluate_http": 200,
+      "evaluate_status": "AWAITING_APPROVAL",
+      "proposal_id": null,
+      "decision_queue_http": 200
     },
     "J4_brand_customer": {
       "query_http": 200,

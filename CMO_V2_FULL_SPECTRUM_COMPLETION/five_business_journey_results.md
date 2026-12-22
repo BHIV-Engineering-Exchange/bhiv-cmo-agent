@@ -7,7 +7,7 @@
 | --- | --- | --- | --- |
 | **1** | **Company Growth Strategy** | `VERIFIED NON-PRODUCTION` | `POST /api/v1/query` → `200 OK` (`ANSWERED`, `2` citations, `TRC-QRY-20261222-79207C21`); `GET /api/v1/dashboard/strategy-progress` → `200 OK` (`SIMULATED FIXTURE DATA`). |
 | **2** | **Product Launch & GTM** | `BLOCKED` (0 GTM docs) | `POST /api/v1/query` → `200 OK` (`INSUFFICIENT_EVIDENCE`, `confidence: null`, `TRC-QRY-20261222-8ECA5F00`). Safely abstains; GTM/product docs absent from corpus. |
-| **3** | **Campaign Planning, Approval & Measurement** | `VERIFIED NON-PRODUCTION` | Guided Steps 1–5 verified in `cmo-qa-report.pdf` (`TC-FLOW-01`..`03`, `TC-PLAN-01`..`04`, `TC-APP-01`..`02`); live write `TC-APP-03` queued for staging. |
+| **3** | **Campaign Planning, Approval & Measurement** | `VERIFIED NON-PRODUCTION` | `POST /api/v1/proposals/evaluate` → `200 OK` (`AWAITING_APPROVAL`, `REQ-MKT-20261222-59A611`, `TRC-20261222-44DE0202`); `GET /api/v1/governance/decision-queue` → `200 OK`; live write `TC-APP-03` queued for staging. |
 | **4** | **Brand & Customer Intelligence** | `BLOCKED` (0 Brand/Customer docs) | `POST /api/v1/query` → `200 OK` (`INSUFFICIENT_EVIDENCE`, `confidence: null`, `TRC-QRY-20261222-8D3744D5`). Safely abstains; Brand/Customer docs absent. |
 | **5** | **Executive Marketing Management** | `SIMULATED` | `GET /api/v1/dashboard/kpis` → `200 OK` (`SIMULATED FIXTURE DATA`); `GET /api/v1/integrations/status` → `200 OK`. |
 
