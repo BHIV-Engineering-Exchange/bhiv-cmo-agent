@@ -194,6 +194,28 @@
     .field { margin-bottom: 16px; }
     label { display: block; font-weight: 600; margin-bottom: 6px; color: var(--text-primary); }
     .hint { font-size: 0.85em; color: var(--text-secondary); margin-top: 4px; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .field-error {
+      font-size: 0.86em;
+      color: var(--danger-text);
+      margin-top: 6px;
+      font-weight: 600;
+    }
+    input[aria-invalid="true"] {
+      border-color: var(--danger-border);
+      outline: 2px solid var(--danger-border);
+      outline-offset: 1px;
+    }
     input[type="text"], input[type="number"], input[type="password"], select, textarea {
       width: 100%;
       min-height: 48px;
@@ -438,8 +460,9 @@
 
       <div class="field">
         <label for="inpBudget">3. Planned Budget ($ USD)</label>
-        <input type="number" id="inpBudget" value="30000" min="1" max="100000" step="500" onchange="recordChange('Planned Budget')" />
-        <div class="hint">Test input only. Governed by DOC-MKT-002 policy spend limits ($50,000 maximum).</div>
+        <input type="number" id="inpBudget" value="30000" min="1" max="100000" step="500" aria-describedby="inpBudgetHint inpBudgetError" oninput="clearBudgetError()" onchange="recordChange('Planned Budget')" />
+        <div class="hint" id="inpBudgetHint">Test input only. Governed by DOC-MKT-002 policy spend limits ($50,000 maximum).</div>
+        <div class="field-error" id="inpBudgetError" role="alert" aria-live="assertive" style="display: none;"></div>
       </div>
 
       <details>
@@ -595,12 +618,13 @@
         <strong>API Bearer Token (Session Memory Only)</strong>
         <div class="hint">Enter a TANTRA Bearer token when backend API authentication is enabled. Never hardcoded or stored on disk; omitted if blank.</div>
       </div>
-      <div class="token-row">
+      <form class="token-row" onsubmit="event.preventDefault(); applyAuthToken();">
+        <label for="inpAuthToken" class="sr-only">API Bearer Token</label>
         <input type="password" id="inpAuthToken" autocomplete="off" placeholder="Paste Bearer token (without 'Bearer ' prefix)" />
-        <button class="btn-secondary" id="btnApplyToken" onclick="applyAuthToken()">Apply</button>
-        <button class="btn-quiet" id="btnClearToken" onclick="clearAuthToken()">Clear</button>
-        <button class="btn-quiet" id="btnSessionToken" onclick="initSessionAuth(true)">Fetch Session Token</button>
-      </div>
+        <button type="submit" class="btn-secondary" id="btnApplyToken">Apply</button>
+        <button type="button" class="btn-quiet" id="btnClearToken" onclick="clearAuthToken()">Clear</button>
+        <button type="button" class="btn-quiet" id="btnSessionToken" onclick="initSessionAuth(true)">Fetch Session Token</button>
+      </form>
       <div class="hint" id="authTokenStatus">Auth Header: Omitted (no token set)</div>
     </div>
 
@@ -861,7 +885,9 @@
           if (statusEl) statusEl.textContent = 'Auth Header: Active session token configured (' + data.mode + ')';
           clearAuthError();
           refreshTraceInspector();
-          await loadCommandCenterSnapshot();
+          if (force) {
+            await loadCommandCenterSnapshot();
+          }
         }
       }
     } catch (_) {}
@@ -996,6 +1022,29 @@
     document.getElementById('undoBanner').classList.remove('show');
   }
 
+  function showBudgetError(message) {
+    const inp = document.getElementById('inpBudget');
+    const errEl = document.getElementById('inpBudgetError');
+    if (inp) {
+      inp.setAttribute('aria-invalid', 'true');
+      inp.focus();
+    }
+    if (errEl) {
+      errEl.textContent = message;
+      errEl.style.display = 'block';
+    }
+  }
+
+  function clearBudgetError() {
+    const inp = document.getElementById('inpBudget');
+    const errEl = document.getElementById('inpBudgetError');
+    if (inp) inp.removeAttribute('aria-invalid');
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.style.display = 'none';
+    }
+  }
+
   async function evaluatePlan() {
     const channel = document.getElementById('inpChannel').value;
     const budgetVal = document.getElementById('inpBudget').value;
@@ -1005,9 +1054,10 @@
     const goalText = document.getElementById('inpGoalText').value.trim();
 
     if (!budgetVal || !Number.isFinite(budget) || budget <= 0) {
-      alert('Invalid budget: Please enter a planned budget greater than $0.');
+      showBudgetError('Invalid budget: Please enter a planned budget greater than $0.');
       return;
     }
+    clearBudgetError();
 
     document.getElementById('s5-error-banner').classList.remove('show');
     clearAuthError();
@@ -1536,7 +1586,7 @@
         }).join('') || '<li>No citations returned.</li>';
         resBox.style.display = 'block';
         btn.disabled = false;
-        btn.textContent = 'Ask Policy Engine →';
+        btn.textContent = 'Ask Policy Engine (v1.1.1) →';
         return;
       }
 
@@ -1555,7 +1605,7 @@
       citesEl.innerHTML = '<li>No citations returned.</li>';
       resBox.style.display = 'block';
       btn.disabled = false;
-      btn.textContent = 'Ask Policy Engine →';
+      btn.textContent = 'Ask Policy Engine (v1.1.1) →';
       return;
     } catch (e) {
       // Fail closed on network failure: surface API_UNAVAILABLE cleanly (CMO-P1-04)
