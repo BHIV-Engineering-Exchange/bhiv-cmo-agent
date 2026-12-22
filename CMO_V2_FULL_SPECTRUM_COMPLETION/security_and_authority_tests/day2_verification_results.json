@@ -1,0 +1,42 @@
+{
+  "journeys": {
+    "J1_growth_strategy": {
+      "query_http": 200,
+      "query_status": "ANSWERED",
+      "trace_id": "TRC-QRY-20261222-79207C21",
+      "citations": 2,
+      "strategy_http": 200
+    },
+    "J2_product_gtm": {
+      "query_http": 200,
+      "query_status": "INSUFFICIENT_EVIDENCE",
+      "confidence": null,
+      "trace_id": "TRC-QRY-20261222-8ECA5F00"
+    },
+    "J3_campaign_ops": {
+      "evaluate_http": 422,
+      "evaluate_verdict": null,
+      "trace_id": null,
+      "decisions_http": 404
+    },
+    "J4_brand_customer": {
+      "query_http": 200,
+      "query_status": "INSUFFICIENT_EVIDENCE",
+      "confidence": null,
+      "trace_id": "TRC-QRY-20261222-8D3744D5"
+    },
+    "J5_executive_mgmt": {
+      "kpis_http": 200,
+      "integrations_http": 200
+    }
+  },
+  "authority_and_failure": {
+    "missing_auth_http": 401,
+    "forged_token_http": 401,
+    "invalid_input_http": 422,
+    "execution_hard_stop_http": 404,
+    "execution_hard_stop_detail": {
+      "detail": "Not Found"
+    }
+  }
+}
