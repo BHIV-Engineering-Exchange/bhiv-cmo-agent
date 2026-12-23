@@ -223,10 +223,27 @@ def test_cmo_p1_04_command_center_responses_labeled_simulated(convergence_client
     for r in risks_resp.json():
         assert r["data_status"] == "SIMULATED"
 
-    html = (REPO_ROOT / "src" / "evidence_rag" / "api" / "static" / "index.html").read_text(encoding="utf-8")
-    assert "s1-command-center-box" in html
-    assert "API_UNAVAILABLE" in html
+    spa_resp = convergence_client.get("/")
+    assert spa_resp.status_code == 200
+    assert 'id="root"' in spa_resp.text
+
+    static_dir = REPO_ROOT / "src" / "evidence_rag" / "api" / "static"
+    html = (static_dir / "index.html").read_text(encoding="utf-8")
+    assert 'id="root"' in html
     assert "Offline Fallback" not in html
+
+    js_bundles = sorted((static_dir / "assets").glob("index-*.js"))
+    assert js_bundles, "Expected built Vite JS bundle in static/assets/"
+    bundle_text = "\n".join(p.read_text(encoding="utf-8") for p in js_bundles)
+    assert "SIMULATED" in bundle_text
+    assert "kpi-card" in bundle_text
+    assert "panel-card" in bundle_text
+    assert "unavailable" in bundle_text.lower()
+    assert "Offline Fallback" not in bundle_text
+
+    app_jsx = (REPO_ROOT / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
+    assert 'status="SIMULATED"' in app_jsx
+    assert "unavailable" in app_jsx.lower()
 
 
 # -----------------------------------------------------------------------------

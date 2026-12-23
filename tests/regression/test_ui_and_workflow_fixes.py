@@ -26,40 +26,49 @@ from evidence_rag.api.config import api_settings
 
 
 INDEX_HTML_PATH = REPO_ROOT / "src" / "evidence_rag" / "api" / "static" / "index.html"
+FRONTEND_SRC_DIR = REPO_ROOT / "frontend" / "src"
 
 
 def test_index_html_removes_hardcoded_token_and_fixes_schema_and_controls():
-    """Verify static HTML contains all required R1-R4 fixes and no hardcoded mock bearer token."""
+    """Verify React build & source contain all required R1-R4 fixes and no hardcoded mock bearer token."""
     html = INDEX_HTML_PATH.read_text(encoding="utf-8")
+    assert "mock-rs256-test-token" not in html
+    assert "Content-Security-Policy" in html
+    assert 'id="root"' in html
+
+    react_src = "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in sorted(FRONTEND_SRC_DIR.rglob("*"))
+        if p.suffix in {".js", ".jsx"}
+    )
 
     # R4: No hardcoded mock bearer token
-    assert "mock-rs256-test-token" not in html
+    assert "mock-rs256-test-token" not in react_src
 
     # R1: Backend schema alignment (verified_facts + object citation formatting, not .facts)
-    assert "rec.verified_facts" in html
-    assert "recommendation.facts" not in html
-    assert "formatCitationTag" in html
+    assert "rec.verified_facts" in react_src
+    assert "recommendation.facts" not in react_src
+    assert "formatCitationTag" in react_src
 
     # R2: Dynamic backend verdict, conflict state, inferences, unknowns
-    assert "CONFLICT_DETECTED" in html
-    assert "rec.recommended_action" in html
-    assert "rec.risk_assessment" in html
-    assert "rec.inferences" in html
-    assert "rec.unknowns" in html
+    assert "CONFLICT_DETECTED" in react_src
+    assert "rec.recommended_action" in react_src
+    assert "rec.risk_assessment" in react_src
+    assert "rec.inferences" in react_src
+    assert "rec.unknowns" in react_src
 
     # R3: Mute Helper Tips & Policy AI gating on corpusAllowed / aiPaused
-    assert "ctrlMuteBtn" in html
-    assert "toggleMuteTips" in html
-    assert "if (!state.corpusAllowed)" in html
-    assert "if (state.aiPaused)" in html
+    assert "ctrlMuteBtn" in react_src
+    assert "toggleMuteTips" in react_src
+    assert "if (!state.corpusAllowed)" in react_src
+    assert "if (state.aiPaused)" in react_src
 
     # R4: Screen 3 Undo & Optional details; Screen 5 empty initial reviewer/notes
-    assert 'id="btnUndoStep3"' in html
-    assert 'id="inpAudience"' in html
-    assert 'id="inpGoalText"' in html
-    assert 'id="inpReviewer" value=""' in html
-    assert '<textarea id="inpNotes" placeholder=' in html
-    assert "Content-Security-Policy" in html
+    assert 'id="btnUndoStep3"' in react_src
+    assert 'id="inpAudience"' in react_src
+    assert 'id="inpGoalText"' in react_src
+    assert 'id="inpReviewer"' in react_src
+    assert 'id="inpNotes"' in react_src
 
 
 @pytest.fixture

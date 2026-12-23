@@ -495,12 +495,36 @@ def test_versioned_intelligence_contracts_v1_1_1_and_frontend_no_offline_sim(tmp
         assert abst["confidence"] is None
         val_abst = validate_intelligence_output(abst)
         assert val_abst["valid"] is True, val_abst["errors"]
+
+        # Verify live status & executive chat endpoints backing the Vite SPA
+        mdb_status = client.get("/api/v1/masterdb/status", headers=AUTH_HEADERS)
+        assert mdb_status.status_code == 200
+        artha_status = client.get("/api/v1/artha/status", headers=AUTH_HEADERS)
+        assert artha_status.status_code == 200
+        chat_resp = client.post(
+            "/api/v1/cmo/chat",
+            headers=AUTH_HEADERS,
+            json={"query": "What is our marketing ROI?"},
+        )
+        assert chat_resp.status_code == 200
+
+        spa_resp = client.get("/")
+        assert spa_resp.status_code == 200
+        assert 'id="root"' in spa_resp.text
     finally:
         app.dependency_overrides.clear()
 
-    html = (REPO_ROOT / "src" / "evidence_rag" / "api" / "static" / "index.html").read_text(encoding="utf-8")
+    static_dir = REPO_ROOT / "src" / "evidence_rag" / "api" / "static"
+    html = (static_dir / "index.html").read_text(encoding="utf-8")
+    assert 'id="root"' in html
     assert "OFFLINE SIMULATION FALLBACK" not in html
     assert "LOCAL SIMULATED PROTOTYPE" not in html
-    assert "/api/v1/masterdb/status" in html
-    assert "/api/v1/artha/status" in html
-    assert "/api/v1/cmo/chat" in html
+
+    js_bundles = sorted((static_dir / "assets").glob("index-*.js"))
+    assert js_bundles, "Expected built Vite JS bundle in static/assets/"
+    bundle_text = "\n".join(p.read_text(encoding="utf-8") for p in js_bundles)
+    assert "OFFLINE SIMULATION FALLBACK" not in bundle_text
+    assert "LOCAL SIMULATED PROTOTYPE" not in bundle_text
+    assert "/api/v1/artha/status" in bundle_text
+    assert "/api/v1/integrations/status" in bundle_text
+    assert "/api/v1/query" in bundle_text
