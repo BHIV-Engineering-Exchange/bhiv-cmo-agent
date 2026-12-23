@@ -1,6 +1,7 @@
 """Configuration settings for CMO Agent Path B API Service."""
 import os
 from pathlib import Path
+from typing import Optional
 from pydantic import BaseModel, Field
 
 from evidence_rag.config import REPO_ROOT
@@ -21,6 +22,11 @@ class APISettings(BaseModel):
     """Runtime settings for Path B microservice."""
     api_title: str = "CMO Agent - Evidence Grounded Decision Intelligence (Path B)"
     api_version: str = "2.0.0"
+    environment: str = Field(
+        default_factory=lambda: (
+            os.getenv("ENVIRONMENT") or os.getenv("APP_ENV") or "development"
+        ).strip().lower()
+    )
     api_host: str = Field(default_factory=lambda: os.getenv("API_HOST", "0.0.0.0"))
     api_port: int = Field(default_factory=lambda: int(os.getenv("API_PORT", "8001")))
     masterdb_url: str = Field(default_factory=lambda: os.getenv("MASTERDB_URL", "http://127.0.0.1:8000"))
@@ -34,11 +40,53 @@ class APISettings(BaseModel):
     masterdb_timeout_seconds: float = Field(
         default_factory=lambda: float(os.getenv("MASTERDB_TIMEOUT_SECONDS", "3.0"))
     )
+    masterdb_max_retries: int = Field(
+        default_factory=lambda: int(os.getenv("MASTERDB_MAX_RETRIES", "2"))
+    )
+    masterdb_allow_local_fallback: bool = Field(
+        default_factory=lambda: os.getenv(
+            "MASTERDB_ALLOW_LOCAL_FALLBACK",
+            "false" if (os.getenv("ENVIRONMENT") or "").strip().lower() in ("production", "prod") else "true",
+        ).lower()
+        in ("true", "1", "yes")
+    )
     auth_enabled: bool = Field(
         default_factory=lambda: os.getenv("API_AUTH_ENABLED", "true").lower() in ("true", "1", "yes")
     )
     auth_strict_rs256: bool = Field(
         default_factory=lambda: os.getenv("AUTH_STRICT_RS256", "false").lower() in ("true", "1", "yes")
+    )
+    auth_tantra_eddsa_only: bool = Field(
+        default_factory=lambda: os.getenv(
+            "AUTH_TANTRA_EDDSA_ONLY",
+            "true" if (os.getenv("ENVIRONMENT") or "").strip().lower() in ("production", "prod") else "false",
+        ).lower()
+        in ("true", "1", "yes")
+    )
+    auth_replay_protection_enabled: bool = Field(
+        default_factory=lambda: os.getenv("AUTH_REPLAY_PROTECTION_ENABLED", "true").lower()
+        in ("true", "1", "yes")
+    )
+    auth_replay_db_path: str = Field(
+        default_factory=lambda: os.getenv(
+            "AUTH_REPLAY_DB_PATH",
+            str(REPO_ROOT / "data" / "security" / "jti_replay.db"),
+        ).strip()
+    )
+    auth_max_token_lifetime_seconds: int = Field(
+        default_factory=lambda: int(os.getenv("AUTH_MAX_TOKEN_LIFETIME_SECONDS", "3600"))
+    )
+    auth_clock_skew_seconds: int = Field(
+        default_factory=lambda: int(os.getenv("AUTH_CLOCK_SKEW_SECONDS", "60"))
+    )
+    auth_machine_actors: str = Field(
+        default_factory=lambda: os.getenv(
+            "AUTH_MACHINE_ACTORS",
+            "tantra-sarathi-reader,tantra-evaluator,cmo_agent,cmo-agent,tantra-bridge",
+        ).strip()
+    )
+    auth_biqos_actors: str = Field(
+        default_factory=lambda: os.getenv("AUTH_BIQOS_ACTORS", "biqos-service,biqos-reader").strip()
     )
     auth_jwt_public_key: str = Field(
         default_factory=lambda: os.getenv("AUTH_JWT_PUBLIC_KEY", "").replace("\\n", "\n").strip()
@@ -56,13 +104,13 @@ class APISettings(BaseModel):
     auth_jwt_issuers: str = Field(
         default_factory=lambda: os.getenv(
             "AUTH_ISSUER",
-            "tantra-sarathi,masterdb,masterdb-production,masterdb-local",
+            "https://sarathi.bhiv.internal/authority,tantra-sarathi,masterdb,masterdb-production,masterdb-local",
         ).strip()
     )
     auth_jwt_audiences: str = Field(
         default_factory=lambda: os.getenv(
             "AUTH_JWT_AUDIENCE",
-            "masterdb,tantra-bridge,masterdb-production,cmo-agent",
+            "cmo,masterdb,tantra-bridge,masterdb-production,cmo-agent",
         ).strip()
     )
     cmo_execution_enabled: bool = Field(
@@ -130,6 +178,52 @@ class APISettings(BaseModel):
         default_factory=lambda: float(os.getenv("CXO_TIMEOUT_SECONDS", "3.0"))
     )
     base_dir: Path = REPO_ROOT
+
+
+def is_production_environment(settings: Optional["APISettings"] = None) -> bool:
+    """Return True when runtime environment is explicitly production."""
+    cfg = settings or api_settings
+    return (cfg.environment or "").strip().lower() in ("production", "prod")
+
+
+def validate_runtime_configuration(settings: Optional["APISettings"] = None) -> list[str]:
+    """Return a list of configuration errors for unsafe/missing production settings."""
+    from urllib.parse import urlparse
+
+    cfg = settings or api_settings
+    errors: list[str] = []
+    if not is_production_environment(cfg):
+        return errors
+
+    if not cfg.auth_enabled:
+        errors.append("API_AUTH_ENABLED must be true in production.")
+    if not (cfg.auth_strict_rs256 or cfg.auth_tantra_eddsa_only):
+        errors.append("AUTH_STRICT_RS256 or AUTH_TANTRA_EDDSA_ONLY must be true in production.")
+    if not cfg.auth_replay_protection_enabled:
+        errors.append("AUTH_REPLAY_PROTECTION_ENABLED must be true in production.")
+    if not (cfg.auth_jwt_public_key or cfg.auth_jwt_public_key_path or cfg.auth_jwks_url):
+        errors.append("One of AUTH_JWT_PUBLIC_KEY, AUTH_JWT_PUBLIC_KEY_PATH, or AUTH_JWKS_URL is required in production.")
+    if cfg.auth_jwks_url and not cfg.auth_jwks_url.lower().startswith("https://"):
+        errors.append("AUTH_JWKS_URL must use https:// in production.")
+
+    mdb_url = (cfg.masterdb_url or "").strip()
+    if not mdb_url:
+        errors.append("MASTERDB_URL is required in production.")
+    else:
+        parsed = urlparse(mdb_url)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme not in ("http", "https") or not host:
+            errors.append("MASTERDB_URL must be a valid http(s) URL in production.")
+        elif host in ("127.0.0.1", "localhost", "0.0.0.0", "::1"):
+            errors.append("MASTERDB_URL cannot point to localhost/loopback in production (self-loop prohibited).")
+    if cfg.masterdb_allow_local_fallback:
+        errors.append("MASTERDB_ALLOW_LOCAL_FALLBACK must be false in production.")
+    if cfg.masterdb_app_id != "CMO_AGENT":
+        errors.append("MASTERDB_APP_ID must match registered CMO_AGENT.")
+    if cfg.masterdb_capability_id != "cap-cmo-marketing-intelligence":
+        errors.append("MASTERDB_CAPABILITY_ID must match registered cap-cmo-marketing-intelligence.")
+
+    return errors
 
 
 api_settings = APISettings()

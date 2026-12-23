@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from evidence_rag.api.config import api_settings
+from evidence_rag.api.masterdb_client import MasterDBPersistenceError
 from evidence_rag.api.routes import (
     health_router,
     query_router,
@@ -120,6 +121,13 @@ def create_app() -> FastAPI:
         return JSONResponse(
             status_code=status_code,
             content={"detail": msg, "error_code": "VALUE_ERROR"}
+        )
+
+    @app.exception_handler(MasterDBPersistenceError)
+    async def masterdb_persistence_error_handler(request: Request, exc: MasterDBPersistenceError):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": str(exc), "error_code": "MASTERDB_PERSISTENCE_UNAVAILABLE"},
         )
 
     return app

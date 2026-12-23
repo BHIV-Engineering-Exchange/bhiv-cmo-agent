@@ -22,6 +22,7 @@ from evidence_rag.api.dependencies import (
     resolve_identity_from_raw_token,
     verify_tantra_token,
 )
+from evidence_rag.api.prana_client import should_skip_prana_telemetry
 from evidence_rag.api.security import ReviewerIdentityMismatchError, bind_identity_to_reviewer
 from evidence_rag.logging_config import setup_logger
 
@@ -81,22 +82,23 @@ def sign_off_gate_decision(
         bound_signer, binding_meta = bind_identity_to_reviewer(req.signer_identity, caller_identity)
         req_bound = req.model_copy(update={"signer_identity": bound_signer})
         sign_off = store.sign_off_decision(decision_id, req_bound)
-        prana = get_prana_client()
-        event_name = "approval_granted" if sign_off.action == "APPROVED" else "approval_rejected"
-        prana.emit_transition(
-            event_name,
-            entity_id=decision_id,
-            trace_id=decision_id,
-            actor=sign_off.signer_identity,
-            payload={"gate": sign_off.gate.value, **binding_meta},
-        )
-        prana.emit_transition(
-            "completed",
-            entity_id=decision_id,
-            trace_id=decision_id,
-            actor=sign_off.signer_identity,
-            payload={"status": sign_off.status.value},
-        )
+        if not should_skip_prana_telemetry(decision_id, caller_identity):
+            prana = get_prana_client()
+            event_name = "approval_granted" if sign_off.action == "APPROVED" else "approval_rejected"
+            prana.emit_transition(
+                event_name,
+                entity_id=decision_id,
+                trace_id=decision_id,
+                actor=sign_off.signer_identity,
+                payload={"gate": sign_off.gate.value, **binding_meta},
+            )
+            prana.emit_transition(
+                "completed",
+                entity_id=decision_id,
+                trace_id=decision_id,
+                actor=sign_off.signer_identity,
+                payload={"status": sign_off.status.value},
+            )
         logger.info(
             f"Gate decision {decision_id} successfully signed off: action={sign_off.action}, "
             f"signer={sign_off.signer_identity}, gate={sign_off.gate.value}"

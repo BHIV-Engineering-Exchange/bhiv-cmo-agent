@@ -170,4 +170,4 @@ def resolve_identity_from_raw_token(token: Optional[str]) -> TantraIdentity:
             is_tantra_verified=False,
             raw_token=token or "AUTH_DISABLED",
         )
-    return verify_bearer_token(token or "")
+    return verify_bearer_token(token or "", skip_replay_check=True)

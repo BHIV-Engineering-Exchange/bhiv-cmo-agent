@@ -7,8 +7,12 @@ Aligned with BHIV-Engineering-Exchange/bhiv-masterdb-ingestion-certification-ser
 - Preserves non-strict dev bearer token compatibility only when AUTH_STRICT_RS256=false.
 """
 from datetime import datetime, timezone
+import hashlib
+import json
 from pathlib import Path
 import re
+import sqlite3
+import threading
 import time
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 import unicodedata
@@ -19,17 +23,42 @@ import jwt
 from pydantic import BaseModel, Field
 
 from evidence_rag.api.config import api_settings
+from evidence_rag.logging_config import setup_logger
+
+logger = setup_logger("evidence_rag.api.security")
 
 MOCK_PLACEHOLDER_TOKENS = frozenset({"mock-rs256-test-token", "test-token", "cmo-session-dev-token"})
 _JWKS_CACHE: Dict[str, Dict[str, Any]] = {}
+
+TRUSTED_ROLE_PERMISSIONS: Dict[str, Tuple[str, ...]] = {
+    "viewer": ("cmo:read",),
+    "ecosystem-reader": ("cmo:read", "cmo:query", "cmo:masterdb:retrieve"),
+    "operator": ("cmo:read", "cmo:query", "cmo:propose", "cmo:masterdb:retrieve"),
+    "reviewer": ("cmo:read", "cmo:query", "cmo:approve"),
+    "tantra-evaluator": ("cmo:read", "tantra:evaluate"),
+    "biqos-reader": ("cmo:read", "biqos:read"),
+    "admin": ("cmo:read", "cmo:query", "cmo:propose", "cmo:approve", "cmo:masterdb:retrieve", "cmo:masterdb:audit"),
+    "bhiv-admin": ("cmo:read", "cmo:query", "cmo:propose", "cmo:approve", "cmo:masterdb:retrieve", "cmo:masterdb:audit"),
+}
+
+_ALLOWED_VERDICTS = frozenset({"ALLOW", "PASS", "CERTIFIED", "APPROVED"})
+_DENIED_VERDICTS = frozenset({"DENY", "FAIL", "REJECT", "REJECTED", "BLOCK", "BLOCKED"})
 
 
 class JWTAuthError(ValueError):
     """Raised when JWT validation or claim verification fails."""
 
 
+class JWTReplayError(JWTAuthError):
+    """Raised when a JWT jti has already been consumed (replay attempt)."""
+
+
+class ReplayStoreUnavailableError(JWTAuthError):
+    """Raised when the JTI replay store is unavailable (fail closed)."""
+
+
 class ReviewerIdentityMismatchError(PermissionError):
-    """Raised when submitted reviewer/signer identity disagrees with verified JWT sub (CMO-P1-14)."""
+    """Raised when submitted reviewer/signer identity disagrees with verified JWT sub or violates identity separation."""
 
 
 class TantraIdentity(BaseModel):
@@ -37,10 +66,179 @@ class TantraIdentity(BaseModel):
 
     actor: str
     roles: List[str] = Field(default_factory=list)
+    permissions: List[str] = Field(default_factory=list)
     auth_method: str
     issuer: Optional[str] = None
+    actor_type: str = "human"
+    jti: Optional[str] = None
+    policy_reference: Optional[str] = None
+    verdict: Optional[str] = None
     is_tantra_verified: bool = False
     raw_token: str = Field(default="", exclude=True)
+
+
+def log_security_audit(
+    outcome: str,
+    reason_code: str,
+    *,
+    actor: Optional[str] = None,
+    actor_type: Optional[str] = None,
+    auth_method: Optional[str] = None,
+    issuer: Optional[str] = None,
+    jti: Optional[str] = None,
+    policy_ref: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Emit sanitized structured security audit log without secrets or raw tokens."""
+    record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "outcome": outcome,
+        "reason_code": reason_code,
+        "actor": actor or "anonymous",
+        "actor_type": actor_type or "unknown",
+        "auth_method": auth_method or "unknown",
+        "issuer": issuer or "unknown",
+        "jti_sha256": hashlib.sha256(jti.encode("utf-8")).hexdigest()[:16] if jti else None,
+        "policy_ref": policy_ref,
+    }
+    msg = json.dumps(record, sort_keys=True)
+    if outcome == "DENY":
+        logger.warning("SECURITY_AUDIT %s", msg)
+    else:
+        logger.info("SECURITY_AUDIT %s", msg)
+    return record
+
+
+class JtiReplayStore:
+    """Atomic, concurrency-safe SQLite JTI replay protection store across workers."""
+
+    def __init__(self, db_path: str) -> None:
+        self.db_path = db_path
+        self._lock = threading.Lock()
+        self._init_schema()
+
+    def _connect(self) -> sqlite3.Connection:
+        if self.db_path != ":memory:":
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(self.db_path, timeout=5.0, isolation_level=None)
+        conn.execute("PRAGMA busy_timeout = 5000")
+        return conn
+
+    def _init_schema(self) -> None:
+        try:
+            with self._lock:
+                conn = self._connect()
+                try:
+                    if self.db_path != ":memory:":
+                        conn.execute("PRAGMA journal_mode=WAL")
+                    conn.execute(
+                        "CREATE TABLE IF NOT EXISTS jti_replay ("
+                        "jti TEXT PRIMARY KEY, "
+                        "exp INTEGER NOT NULL, "
+                        "recorded_at INTEGER NOT NULL)"
+                    )
+                finally:
+                    conn.close()
+        except sqlite3.Error as exc:
+            raise ReplayStoreUnavailableError(f"Failed to initialize JTI replay store: {exc}") from exc
+
+    def consume_jti(self, jti: str, exp_ts: int) -> None:
+        """Atomically record a JTI; raises JWTReplayError on replay or ReplayStoreUnavailableError on DB failure."""
+        if not jti or not jti.strip():
+            raise JWTAuthError("JWT token is missing required 'jti' claim.")
+        now_ts = int(time.time())
+        try:
+            with self._lock:
+                conn = self._connect()
+                try:
+                    conn.execute("BEGIN IMMEDIATE")
+                    conn.execute("DELETE FROM jti_replay WHERE exp < ?", (now_ts,))
+                    conn.execute(
+                        "INSERT INTO jti_replay (jti, exp, recorded_at) VALUES (?, ?, ?)",
+                        (jti.strip(), int(exp_ts), now_ts),
+                    )
+                    conn.execute("COMMIT")
+                except sqlite3.IntegrityError as exc:
+                    conn.execute("ROLLBACK")
+                    raise JWTReplayError("Token replay detected: 'jti' has already been consumed.") from exc
+                except sqlite3.Error as exc:
+                    try:
+                        conn.execute("ROLLBACK")
+                    except sqlite3.Error:
+                        pass
+                    raise ReplayStoreUnavailableError(f"JTI replay store failure: {exc}") from exc
+                finally:
+                    conn.close()
+        except (JWTReplayError, ReplayStoreUnavailableError):
+            raise
+        except sqlite3.Error as exc:
+            raise ReplayStoreUnavailableError(f"JTI replay store unavailable: {exc}") from exc
+
+
+_REPLAY_STORE_LOCK = threading.Lock()
+_REPLAY_STORES: Dict[str, JtiReplayStore] = {}
+
+
+def get_jti_replay_store(db_path: Optional[str] = None) -> JtiReplayStore:
+    """Return process-wide JtiReplayStore for the configured db_path."""
+    path = (db_path or api_settings.auth_replay_db_path or "").strip()
+    if not path:
+        raise ReplayStoreUnavailableError("AUTH_REPLAY_DB_PATH is not configured.")
+    with _REPLAY_STORE_LOCK:
+        store = _REPLAY_STORES.get(path)
+        if store is None:
+            store = JtiReplayStore(path)
+            _REPLAY_STORES[path] = store
+        return store
+
+
+def reset_jti_replay_store(db_path: Optional[str] = None) -> None:
+    """Clear cached JtiReplayStore instances (for tests)."""
+    with _REPLAY_STORE_LOCK:
+        if db_path is None:
+            _REPLAY_STORES.clear()
+        else:
+            _REPLAY_STORES.pop(db_path, None)
+
+
+def resolve_permissions_from_records(
+    roles: List[str],
+    trusted_records: Optional[Dict[str, Tuple[str, ...]]] = None,
+) -> List[str]:
+    """Resolve permissions strictly from trusted server-side role-permission records."""
+    mapping = trusted_records or TRUSTED_ROLE_PERMISSIONS
+    perms: Set[str] = set()
+    for role in roles:
+        role_perms = mapping.get(role.strip().lower())
+        if role_perms:
+            perms.update(role_perms)
+    return sorted(perms)
+
+
+def _classify_actor_type(actor: str, iss: Optional[str], payload: Dict[str, Any]) -> str:
+    actor_low = actor.strip().lower()
+    biqos_actors = {a.strip().lower() for a in api_settings.auth_biqos_actors.split(",") if a.strip()}
+    machine_actors = {a.strip().lower() for a in api_settings.auth_machine_actors.split(",") if a.strip()}
+    if actor_low in biqos_actors or (iss and iss.strip().lower() == "biqos"):
+        return "biqos"
+    if actor_low in machine_actors or str(payload.get("actor_type", "")).strip().lower() == "machine":
+        return "machine"
+    return "human"
+
+
+def authorize_biqos_identity(identity: TantraIdentity) -> TantraIdentity:
+    """Isolate BIQOS service authorization from TANTRA machine and human reviewer paths."""
+    if identity.actor_type != "biqos" or "biqos:read" not in identity.permissions:
+        log_security_audit(
+            "DENY",
+            "DENY:BIQOS_AUTHORIZATION_REQUIRED",
+            actor=identity.actor,
+            actor_type=identity.actor_type,
+            auth_method=identity.auth_method,
+            issuer=identity.issuer,
+            jti=identity.jti,
+        )
+        raise ReviewerIdentityMismatchError("Caller is not an authorized BIQOS identity.")
+    return identity
 
 
 def load_rsa_public_key_pem(
@@ -75,12 +273,35 @@ def validate_rsa_public_key(pem_str: str) -> rsa.RSAPublicKey:
 
 
 def validate_ed25519_public_key(pem_str: str) -> ed25519.Ed25519PublicKey:
-    """Ensure Ed25519 public key PEM is syntactically valid."""
+    """Ensure Ed25519 public key (PEM SPKI, base64 DER, raw 32-byte base64url/hex, or JWK) is valid."""
     if not pem_str or not pem_str.strip():
         raise JWTAuthError("Authoritative EdDSA public key is missing.")
+    cleaned = pem_str.replace("\\n", "\n").strip()
+    if cleaned.startswith("{"):
+        try:
+            jwk_dict = json.loads(cleaned)
+            if jwk_dict.get("kty") != "OKP" or jwk_dict.get("crv") != "Ed25519":
+                raise JWTAuthError("Ed25519 JWK must have kty='OKP' and crv='Ed25519'.")
+            key = jwt.PyJWK.from_dict(jwk_dict).key
+            if not isinstance(key, ed25519.Ed25519PublicKey):
+                raise JWTAuthError("Authoritative EdDSA key must be an Ed25519 public key.")
+            return key
+        except JWTAuthError:
+            raise
+        except Exception as exc:
+            raise JWTAuthError(f"Authoritative EdDSA JWK is malformed: {exc}") from exc
     try:
-        key = load_pem_public_key(pem_str.encode("utf-8"))
+        key = load_pem_public_key(cleaned.encode("utf-8"))
     except Exception as exc:
+        import base64
+        compact = re.sub(r"\s+", "", cleaned)
+        try:
+            padded = compact + "=" * (-len(compact) % 4)
+            raw = base64.urlsafe_b64decode(padded.encode("ascii"))
+            if len(raw) == 32:
+                return ed25519.Ed25519PublicKey.from_public_bytes(raw)
+        except Exception:
+            pass
         raise JWTAuthError(f"Authoritative EdDSA public key is malformed: {exc}") from exc
     if not isinstance(key, ed25519.Ed25519PublicKey):
         raise JWTAuthError("Authoritative EdDSA key must be an Ed25519 public key.")
@@ -191,14 +412,24 @@ def _decode_verified_jwt(
     allowed_issuers: Set[str],
     allowed_audiences: Set[str],
     jwks_payload: Optional[Dict[str, Any]] = None,
+    tantra_eddsa_only: bool = False,
+    require_jti: bool = False,
+    replay_store: Optional[JtiReplayStore] = None,
+    require_evaluator_claims: bool = False,
+    skip_replay_check: bool = False,
 ) -> TantraIdentity:
-    """Decode and validate an RS256 (or dev HS256) JWT matching MASTERDB auth semantics."""
+    """Decode and validate an EdDSA / RS256 (or dev HS256) JWT with fail-closed replay and claim checks."""
     try:
         header = jwt.get_unverified_header(token)
         alg = header.get("alg")
         kid = header.get("kid")
     except Exception as exc:
+        log_security_audit("DENY", "DENY:MALFORMED_JWT_HEADER")
         raise JWTAuthError("Bearer token is malformed or has an unreadable JWT header.") from exc
+
+    if tantra_eddsa_only and alg != "EdDSA":
+        log_security_audit("DENY", "DENY:DISALLOWED_ALGORITHM", auth_method=str(alg))
+        raise JWTAuthError(f"TANTRA authentication requires EdDSA; algorithm '{alg}' is rejected.")
 
     if alg in ("RS256", "EdDSA"):
         asymmetric_key: Union[rsa.RSAPublicKey, ed25519.Ed25519PublicKey]
@@ -216,37 +447,62 @@ def _decode_verified_jwt(
                 jwks_payload=jwks_payload,
             )
         else:
+            log_security_audit("DENY", "DENY:MISSING_VERIFICATION_KEY", auth_method=alg)
             raise JWTAuthError(
                 f"{alg} token supplied but neither AUTH_JWT_PUBLIC_KEY nor AUTH_JWKS_URL is configured."
             )
+
+        leeway = api_settings.auth_clock_skew_seconds if tantra_eddsa_only else 300
         try:
             payload = jwt.decode(
                 token,
                 asymmetric_key,
                 algorithms=[alg],
+                leeway=leeway,
                 options={"verify_aud": False, "verify_nbf": True, "verify_exp": True},
             )
         except jwt.ExpiredSignatureError as exc:
+            log_security_audit("DENY", "DENY:TOKEN_EXPIRED", auth_method=alg)
             raise JWTAuthError("JWT token has expired.") from exc
         except jwt.ImmatureSignatureError as exc:
+            log_security_audit("DENY", "DENY:TOKEN_NOT_YET_VALID", auth_method=alg)
             raise JWTAuthError(f"JWT token is not yet valid: {exc}") from exc
         except jwt.InvalidTokenError as exc:
+            log_security_audit("DENY", "DENY:INVALID_SIGNATURE_OR_CLAIMS", auth_method=alg)
             raise JWTAuthError(f"JWT {alg} signature or claims invalid: {exc}") from exc
 
+        now_ts = time.time()
+        enforce_full_claims = tantra_eddsa_only or require_jti
+
         iat = payload.get("iat")
+        nbf = payload.get("nbf")
+        exp = payload.get("exp")
+        if enforce_full_claims and (iat is None or nbf is None or exp is None):
+            log_security_audit("DENY", "DENY:MISSING_TEMPORAL_CLAIMS", auth_method=alg)
+            raise JWTAuthError("JWT token is missing mandatory 'exp', 'iat', or 'nbf' claim.")
+
         if iat is not None:
             iat_ts = iat.timestamp() if isinstance(iat, datetime) else float(iat)
-            if iat_ts > time.time() + 300:
+            if iat_ts > now_ts + leeway:
+                log_security_audit("DENY", "DENY:IAT_FUTURE_SKEW", auth_method=alg)
                 raise JWTAuthError("JWT iat timestamp is too far in the future.")
+            if exp is not None:
+                exp_ts = exp.timestamp() if isinstance(exp, datetime) else float(exp)
+                if (exp_ts - iat_ts) > api_settings.auth_max_token_lifetime_seconds:
+                    log_security_audit("DENY", "DENY:EXCESSIVE_TOKEN_LIFETIME", auth_method=alg)
+                    raise JWTAuthError("JWT token lifetime exceeds maximum allowed duration.")
 
         sub = payload.get("sub")
         if not sub or not isinstance(sub, str) or not sub.strip():
+            log_security_audit("DENY", "DENY:MISSING_SUB", auth_method=alg)
             raise JWTAuthError("JWT token is missing required 'sub' (actor) claim.")
 
         iss = payload.get("iss")
         if not isinstance(iss, str) or not iss.strip():
+            log_security_audit("DENY", "DENY:MISSING_ISS", actor=sub.strip(), auth_method=alg)
             raise JWTAuthError("JWT token is missing required 'iss' claim.")
         if strict_rs256 and iss == "masterdb-test-fixture":
+            log_security_audit("DENY", "DENY:PROHIBITED_TEST_ISSUER", actor=sub.strip(), auth_method=alg, issuer=iss)
             raise JWTAuthError("Test issuer 'masterdb-test-fixture' is prohibited under strict RS256 mode.")
         if iss not in allowed_issuers:
             raise JWTAuthError(f"Untrusted JWT issuer '{iss}'.")
@@ -265,12 +521,73 @@ def _decode_verified_jwt(
         if not valid_roles:
             raise JWTAuthError("JWT token contains no valid roles.")
 
-        is_tantra = iss in ("tantra-sarathi", "masterdb", "masterdb-production", "masterdb-test-fixture")
+        # Validate evaluator, policy_ref, and verdict authorization claims when present or required
+        policy_ref = payload.get("policy_ref") or payload.get("policy_reference")
+        verdict = payload.get("verdict")
+        evaluator_id = payload.get("evaluator_id")
+        if require_evaluator_claims and (not evaluator_id or not policy_ref or not verdict):
+            log_security_audit(
+                "DENY",
+                "DENY:MISSING_EVALUATOR_CLAIMS",
+                actor=sub.strip(),
+                auth_method=alg,
+                issuer=iss,
+            )
+            raise JWTAuthError("JWT token is missing required evaluator_id, policy_ref, or verdict claim.")
+        if verdict is not None:
+            v_upper = str(verdict).strip().upper()
+            if v_upper in _DENIED_VERDICTS or v_upper not in _ALLOWED_VERDICTS:
+                log_security_audit(
+                    "DENY",
+                    "DENY:EVALUATOR_VERDICT_REJECTED",
+                    actor=sub.strip(),
+                    auth_method=alg,
+                    issuer=iss,
+                    policy_ref=str(policy_ref) if policy_ref else None,
+                )
+                raise JWTAuthError(f"JWT evaluator verdict '{verdict}' is not authorized.")
+
+        # Atomic JTI replay protection (mandatory under tantra_eddsa_only / require_jti)
+        jti_raw = payload.get("jti")
+        jti_val = jti_raw.strip() if isinstance(jti_raw, str) and jti_raw.strip() else None
+        if enforce_full_claims and not jti_val:
+            log_security_audit("DENY", "DENY:MISSING_JTI", actor=sub.strip(), auth_method=alg, issuer=iss)
+            raise JWTAuthError("JWT token is missing required 'jti' claim.")
+
+        if jti_val and not skip_replay_check and (enforce_full_claims or replay_store is not None):
+            exp_val = int(exp.timestamp() if isinstance(exp, datetime) else float(exp)) if exp is not None else int(time.time() + 300)
+            active_store = replay_store or get_jti_replay_store()
+            active_store.consume_jti(jti_val, exp_val)
+
+        actor_type = _classify_actor_type(sub.strip(), iss, payload)
+        resolved_perms = resolve_permissions_from_records(valid_roles)
+        is_tantra = iss in (
+            "https://sarathi.bhiv.internal/authority",
+            "tantra-sarathi",
+            "masterdb",
+            "masterdb-production",
+            "masterdb-test-fixture",
+        )
+        log_security_audit(
+            "ALLOW",
+            "ALLOW:TOKEN_VERIFIED",
+            actor=sub.strip(),
+            actor_type=actor_type,
+            auth_method=alg,
+            issuer=iss,
+            jti=jti_val,
+            policy_ref=str(policy_ref) if policy_ref else None,
+        )
         return TantraIdentity(
             actor=sub.strip(),
             roles=valid_roles,
+            permissions=resolved_perms,
             auth_method=alg,
             issuer=iss,
+            actor_type=actor_type,
+            jti=jti_val,
+            policy_reference=str(policy_ref) if policy_ref else None,
+            verdict=str(verdict) if verdict else None,
             is_tantra_verified=is_tantra,
             raw_token=token,
         )
@@ -317,11 +634,18 @@ def verify_bearer_token(
     jwks_url: Optional[str] = None,
     jwks_payload: Optional[Dict[str, Any]] = None,
     hs256_secret: Optional[str] = None,
+    tantra_eddsa_only: Optional[bool] = None,
+    require_jti: bool = False,
+    replay_store: Optional[JtiReplayStore] = None,
+    require_evaluator_claims: bool = False,
+    skip_replay_check: bool = False,
 ) -> TantraIdentity:
     """Verify Bearer token and resolve a TantraIdentity.
 
-    - In strict RS256 mode: rejects mock placeholder strings and requires a cryptographically
-      verified RS256 JWT with valid sub, iss, aud, roles, nbf, and exp claims (via PEM or JWKS).
+    - When tantra_eddsa_only=True: enforces EdDSA-only, mandatory exp/iat/nbf/iss/aud/sub/jti,
+      max token lifetime, and atomic JTI replay protection.
+    - When strict_rs256=True: rejects mock placeholder strings and requires a cryptographically
+      verified asymmetric JWT with valid claims.
     - In non-strict development/test mode: validates any supplied 3-segment JWT cleanly,
       or allows non-JWT development bearer tokens while marking is_tantra_verified=False.
     """
@@ -329,7 +653,8 @@ def verify_bearer_token(
     if not clean_token:
         raise JWTAuthError("Bearer token cannot be empty.")
 
-    strict = api_settings.auth_strict_rs256 if strict_rs256 is None else strict_rs256
+    eddsa_only = api_settings.auth_tantra_eddsa_only if tantra_eddsa_only is None else tantra_eddsa_only
+    strict = (api_settings.auth_strict_rs256 if strict_rs256 is None else strict_rs256) or eddsa_only
     resolved_pem = load_rsa_public_key_pem(
         public_key_pem if public_key_pem is not None else api_settings.auth_jwt_public_key,
         public_key_path if public_key_path is not None else api_settings.auth_jwt_public_key_path,
@@ -338,13 +663,19 @@ def verify_bearer_token(
     resolved_secret = hs256_secret if hs256_secret is not None else api_settings.auth_jwt_secret
     allowed_issuers = _parse_csv_set(
         api_settings.auth_jwt_issuers,
-        {"tantra-sarathi", "masterdb", "masterdb-production", "masterdb-local"},
+        {
+            "https://sarathi.bhiv.internal/authority",
+            "tantra-sarathi",
+            "masterdb",
+            "masterdb-production",
+            "masterdb-local",
+        },
     )
     if not strict:
         allowed_issuers.add("masterdb-test-fixture")
     allowed_audiences = _parse_csv_set(
         api_settings.auth_jwt_audiences,
-        {"masterdb", "tantra-bridge", "masterdb-production", "cmo-agent"},
+        {"cmo", "masterdb", "tantra-bridge", "masterdb-production", "cmo-agent"},
     )
 
     if strict:
@@ -359,6 +690,11 @@ def verify_bearer_token(
             allowed_issuers=allowed_issuers,
             allowed_audiences=allowed_audiences,
             jwks_payload=jwks_payload,
+            tantra_eddsa_only=eddsa_only,
+            require_jti=require_jti or eddsa_only,
+            replay_store=replay_store,
+            require_evaluator_claims=require_evaluator_claims,
+            skip_replay_check=skip_replay_check,
         )
 
     # Non-strict mode: structured 3-segment JWTs must STILL pass cryptographic verification (IND-SEC-01),
@@ -406,15 +742,38 @@ def bind_identity_to_reviewer(
     *,
     strict: Optional[bool] = None,
 ) -> Tuple[str, Dict[str, Any]]:
-    """Enforce CMO-P1-14: bind approval/sign-off reviewer_identity to verified JWT subject.
+    """Enforce reviewer identity separation (BLK-001) and CMO-P1-14 identity binding.
 
-    When strict RS256 mode is enabled or a real RS256/HS256 JWT was verified, the submitted
-    reviewer/signer identity must match the verified JWT `sub` claim (either exact match
-    or all subject identifier tokens present in the submitted display/title string).
-    In non-strict DEV_BEARER/AUTH_DISABLED modes, existing reviewer strings are accepted
-    while recording token provenance in binding metadata.
+    - Machine tokens (actor_type == 'machine'): human reviewer identity MUST be distinct
+      from the machine JWT `sub` (removes direct human reviewer binding to machine `sub`).
+    - BIQOS tokens (actor_type == 'biqos'): prohibited from performing human reviewer sign-off.
+    - Human tokens (actor_type == 'human'): bound to verified JWT `sub` under CMO-P1-14.
     """
     claimed_clean = (claimed_identity or "").strip()
+    if identity.actor_type == "biqos":
+        raise ReviewerIdentityMismatchError(
+            "BIQOS service identity cannot perform human reviewer sign-off (BLK-001)."
+        )
+
+    actor_norm = _normalize_identity_text(identity.actor)
+    claimed_norm = _normalize_identity_text(claimed_clean)
+
+    if identity.actor_type == "machine":
+        if not claimed_norm or claimed_norm == actor_norm:
+            raise ReviewerIdentityMismatchError(
+                f"Human reviewer identity cannot be bound to machine JWT subject '{identity.actor}' (BLK-001)."
+            )
+        return claimed_clean, {
+            "identity_bound": False,
+            "identity_separation": "MACHINE_HUMAN_SEPARATED",
+            "machine_actor": identity.actor,
+            "human_reviewer": claimed_clean,
+            "token_subject": identity.actor,
+            "token_auth_method": identity.auth_method,
+            "token_verified": identity.is_tantra_verified,
+            "token_issuer": identity.issuer,
+        }
+
     enforce = api_settings.auth_strict_rs256 if strict is None else strict
     requires_binding = enforce or identity.auth_method in ("RS256", "EdDSA", "HS256")
 
@@ -426,8 +785,6 @@ def bind_identity_to_reviewer(
             "token_verified": identity.is_tantra_verified,
         }
 
-    actor_norm = _normalize_identity_text(identity.actor)
-    claimed_norm = _normalize_identity_text(claimed_clean)
     actor_tokens = [w for w in re.split(r"[\s_.\-@]+", actor_norm) if len(w) >= 2]
     claimed_tokens = set(re.split(r"[\s_.\-@,/]+", claimed_norm))
 
