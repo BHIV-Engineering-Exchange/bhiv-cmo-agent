@@ -1,68 +1,56 @@
-# CMO TANTRA + MasterDB Final Closure Report
+# CMO TANTRA + MasterDB Final Convergence & Closure Report
 
-**Repository:** `BHIV-Engineering-Exchange/bhiv-cmo-agent` (`evidence-grounded-rag`)  
-**Branch:** `feat/tantra-masterdb-integration` (branched from `origin/main` `b44ec70`)  
-**Date:** 2026-12-23  
-
----
-
-## 1. Executive Summary
-
-All code-level security, persistence, configuration hardening, and offline automated test requirements for **TANTRA BLK-001** and **MasterDB BLK-002, GAP-23, and GAP-24** have been implemented and verified offline (**259/259 tests passing**). Live positive E2E token verification and remote MasterDB write persistence remain **BLOCKED** externally on Sarathi EdDSA signing credentials / JWKS URL and MasterDB `CMO_AGENT` service credentials.
+**Repository:** `BHIV-Engineering-Exchange/bhiv-cmo-agent` (`https://github.com/BHIV-Engineering-Exchange/bhiv-cmo-agent`)
+**Branch:** `feat/tantra-masterdb-integration` (from `origin/main` `17b91ee`)
+**PR:** `https://github.com/BHIV-Engineering-Exchange/bhiv-cmo-agent/pull/4`
+**Date:** 2026-12-23
 
 ---
 
-## 2. Blocker Closure Matrix
+## 1. Executive Summary & Repository Identity
 
-| ID | Scope | Root Cause | Resolution Implemented | Status |
-|---|---|---|---|---|
-| **BLK-001** | TANTRA EdDSA Auth, JTI Replay & Identity Separation | `security.py` allowed RS256 on TANTRA paths, lacked mandatory `jti`/`iat`/`nbf`/lifetime checks, had no JTI replay store, and bound human reviewer directly to machine `sub`. | Added `auth_tantra_eddsa_only` enforcement, mandatory `exp`/`iat`/`nbf`/`iss`/`aud`/`sub`/`jti` + lifetime/skew checks, atomic SQLite `JtiReplayStore` (fail-closed), evaluator/policy/verdict validation, trusted server-side role->permission resolution, machine/human/BIQOS identity separation, and sanitized `SECURITY_AUDIT` logging. | **CODE COMPLETE / OFFLINE VERIFIED** *(live Sarathi EdDSA token pending)* |
-| **BLK-002** | MasterDB Localhost Self-Loop & Production Endpoint | `config.py` defaulted `MASTERDB_URL` to `http://127.0.0.1:8000` and `.env.example` referenced obsolete Render URL; production config validation was absent. | Added `validate_runtime_configuration()` rejecting loopback/localhost `MASTERDB_URL` in `ENVIRONMENT=production`; updated `.env.example` to `https://kosha.blackholeinfiverse.com` (`CMO_AGENT` / `cap-cmo-marketing-intelligence`). | **CODE COMPLETE / OFFLINE VERIFIED** *(live `CMO_AGENT` auth token pending)* |
-| **GAP-23** | Silent Local Persistence Fallback in Production | `MasterDBPersistenceAdapter` silently fell back to local `RecordStore` even in production, and `/ready` did not exist. | Added `MASTERDB_ALLOW_LOCAL_FALLBACK=false` in production, `MasterDBPersistenceError` (HTTP `503`) on failed remote persistence/sync in prod, and `GET /ready` returning `503` when MasterDB, config, or replay store is degraded. | **CODE COMPLETE / OFFLINE VERIFIED** |
-| **GAP-24** | Retries, Duplicate-Write Prevention & Readiness | `_request()` had no bounded retries on transient `5xx`/timeouts, and `emit_pravah_event` did not deduplicate committed `idempotency_key`s. | Added bounded exponential-backoff retries (`MASTERDB_MAX_RETRIES=2`) strictly for idempotent `GET` / `idempotency_key` requests, in-memory `idempotency_key` deduplication in `emit_pravah_event()`, and `GET /ready` persistence/config reporting. | **CODE COMPLETE / OFFLINE VERIFIED** |
+- **Repository Identity Confirmed:** `KNOWN_GAPS_AND_BLOCKERS.md` (`CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/KNOWN_GAPS_AND_BLOCKERS.md`) and `defect_register.md` (`CMO_V2_FULL_SPECTRUM_COMPLETION/defect_register.md`) reside in `BHIV-Engineering-Exchange/bhiv-cmo-agent`.
+- **Vite SPA Discrepancy Resolved:** `BHIV-Engineering-Exchange/bhiv-cmo-agent` (`origin/main` `17b91ee` and PR #4) has **no** Vite SPA migration (it serves `src/evidence_rag/api/static/index.html`), and both `test_versioned_intelligence_contracts_v1_1_1_and_frontend_no_offline_sim` and `test_cmo_p1_04_command_center_responses_labeled_simulated` **pass** cleanly (`253/253` on `origin/main`, `259/259` on PR #4).
+- **Honest Closure Verdict:** CMO-side implementation and offline verification are **CODE COMPLETE & OFFLINE VERIFIED (259/259 tests passing)**, while `BLK-001`, `BLK-002`, `GAP-23`, and `GAP-24` remain **BLOCKED** on external upstream TANTRA/MasterDB dependencies for live E2E and remote 16-field `WorkflowRecord` storage.
 
 ---
 
-## 3. Files Changed
+## 2. Official Requirement Traceability Matrix
 
-- [src/evidence_rag/api/config.py](src/evidence_rag/api/config.py) — Added `environment`, `auth_tantra_eddsa_only`, `auth_replay_protection_enabled`, `auth_replay_db_path`, `auth_max_token_lifetime_seconds`, `auth_clock_skew_seconds`, `auth_machine_actors`, `auth_biqos_actors`, `masterdb_max_retries`, `masterdb_allow_local_fallback`, `is_production_environment()`, and `validate_runtime_configuration()`.
-- [src/evidence_rag/api/security.py](src/evidence_rag/api/security.py) — Added `JtiReplayStore`, `JWTReplayError`, `ReplayStoreUnavailableError`, `TRUSTED_ROLE_PERMISSIONS`, `resolve_permissions_from_records()`, `authorize_biqos_identity()`, `log_security_audit()`, EdDSA-only TANTRA enforcement, mandatory claim/lifetime checks, and machine/human/BIQOS identity separation in `bind_identity_to_reviewer()`.
-- [src/evidence_rag/api/masterdb_client.py](src/evidence_rag/api/masterdb_client.py) — Added `MasterDBPersistenceError`, production loopback detection, bounded idempotent retries, `idempotency_key` deduplication, and fail-closed production persistence in `save_record()` / `record_decision()`.
-- [src/evidence_rag/api/routes/health.py](src/evidence_rag/api/routes/health.py) — Added `GET /ready` and updated `/health` `persistence_status`.
-- [src/evidence_rag/api/app.py](src/evidence_rag/api/app.py) — Added `MasterDBPersistenceError` -> HTTP `503` handler.
-- [.env.example](.env.example) — Hardened production placeholders (`https://kosha.blackholeinfiverse.com`, `CMO_AGENT`, `cap-cmo-marketing-intelligence`, EdDSA & JTI replay settings).
-- [tests/functional/test_tantra_blk001_and_masterdb_hardening.py](tests/functional/test_tantra_blk001_and_masterdb_hardening.py) — Added 6 comprehensive test suites covering BLK-001, BLK-002, GAP-23, and GAP-24.
-
----
-
-## 4. Test & Verification Results
-
-- **Baseline `pytest -q`:** `253 passed in 21.45s` (0 failed).
-- **Final `pytest -q`:** `259 passed in 40.94s` (0 failed, including 6 new test functions in `test_tantra_blk001_and_masterdb_hardening.py`).
-- **Bytecode Compilation (`python -m compileall -q src tests`):** Exit `0`.
-- **Lint (`flake8 --max-line-length=150`):** Verified clean after final edit.
-- **Git Diff Check (`git diff --check`):** Exit `0`.
-- **Live Read-Only MasterDB Probes (`https://kosha.blackholeinfiverse.com`):**
-  - `GET /health` -> `200 {"status":"ok"}`
-  - `GET /ready` -> `200 {"status":"ok","checks":{"bcaes_registry":"ok","canonical_repository":"ok","persistence":"ok","vajra_db":"ok"}}`
-  - `GET /capabilities/cap-cmo-marketing-intelligence` (unauthenticated) -> `401 DENY:MISSING_IDENTITY`
+| ID | Official Requirement (`KNOWN_GAPS_AND_BLOCKERS.md` / `defect_register.md`) | CMO Implementation (File & Line) | Test Evidence | Verification Result | Ownership Split (CMO vs Upstream) |
+|---|---|---|---|---|---|
+| **BLK-001** | TANTRA EdDSA/JWKS auth, mandatory claims (`exp`,`iat`,`nbf`,`iss`,`aud`,`sub`,`jti`), lifetime/skew, atomic JTI replay protection, evaluator/policy/verdict validation, trusted role->permission records, machine/human/BIQOS identity separation, sanitized audit logs | `src/evidence_rag/api/security.py` (`JtiReplayStore` L111, `authorize_biqos_identity` L228, `verify_bearer_token` L621, `bind_identity_to_reviewer` L724); `src/evidence_rag/api/config.py` (`validate_runtime_configuration` L189) | `tests/functional/test_tantra_blk001_and_masterdb_hardening.py` (5 BLK-001 tests) | **OFFLINE VERIFIED** (5/5 pass; SQLite WAL cross-worker atomic on single host/shared volume; multi-host replicas without shared volume require Redis/Postgres) | **CMO:** Complete. **Upstream TANTRA:** Expose HTTPS `AUTH_JWKS_URL`, add `CMO_AGENT` to `TRUSTED_SERVICE_POLICIES`, issue EdDSA test token. |
+| **BLK-002** | Eliminate production localhost self-loop; configure official remote MasterDB endpoint (`https://kosha.blackholeinfiverse.com`), `CMO_AGENT`, `cap-cmo-marketing-intelligence` | `src/evidence_rag/api/config.py` (L189); `src/evidence_rag/api/masterdb_client.py` (`_is_self_loop_url` L88); `.env.example` | `test_masterdb_prod_self_loop_fallback_rejection_retries_and_dedup` | **OFFLINE VERIFIED**. Live read-only `https://kosha.blackholeinfiverse.com/health` & `/ready` -> `200 OK`. | **CMO:** Complete. **Upstream MasterDB:** Provision `CMO_AGENT` credentials + `AUTH_ENTITLED_APPS_CMO_AGENT=CMO_AGENT`. |
+| **GAP-23** | Remote 16-field `WorkflowRecord` persistence (vs NIYANTRAN 5-field); reject silent local fallback in production | `src/evidence_rag/api/masterdb_client.py` (`save_record` L639, `MasterDBPersistenceError` L30); `src/evidence_rag/api/routes/health.py` (`readiness_probe` L59); `src/evidence_rag/api/app.py` | `test_masterdb_prod_self_loop_fallback_rejection_retries_and_dedup` | **OFFLINE VERIFIED** (CMO fails closed `503` in prod when remote sync fails). | **CMO:** Fail-closed guard & Pravah event sync complete. **Upstream MasterDB:** Lacks `/workflows` or `/records` endpoint and `cmo` is not in `/shared/contracts` (see Section 4). |
+| **GAP-24** | Verify MasterDB `/openapi.json`, auth, tenant rules, bounded retries, duplicate-write prevention, `/ready` status | `src/evidence_rag/api/masterdb_client.py` (`_request` L99, `emit_pravah_event` L517); `src/evidence_rag/api/routes/health.py` (`readiness_probe` L59) | `test_masterdb_prod_self_loop_fallback_rejection_retries_and_dedup` | **OFFLINE VERIFIED** + **OPENAPI VERIFIED** (`https://kosha.blackholeinfiverse.com/openapi.json` 228 paths, `/shared/contracts` 6 contracts). | **CMO:** Complete. **Upstream MasterDB:** `POST /pravah/events` supports `idempotency_key` (`pravah_ledger.py`); live authenticated E2E pending credentials. |
 
 ---
 
-## 5. Remaining External Dependencies & Owners
+## 3. Live MasterDB OpenAPI & `/shared/contracts` Audit (`https://kosha.blackholeinfiverse.com`)
 
-1. **Sarathi / TANTRA Security Owner:** Provide official production Sarathi Ed25519 JWKS URL (HTTPS) or pinned public key, confirmed `iss`/`aud`/`sub`/`roles` contract, and a test EdDSA JWT for live positive E2E verification.
-2. **MasterDB / DevOps (Alay / Prakash):** Confirm `CMO_AGENT` service credentials (`MASTERDB_BEARER_TOKEN` or `MASTERDB_PASSWORD` / `AUTH_ENTITLED_APPS_CMO_AGENT=CMO_AGENT`) for live capability retrieval and Pravah event persistence E2E verification.
-
----
-
-## 6. Deployment & Rollback Instructions
-
-- **Deploy:** Merge approved PR, set production environment variables per `.env.example` (`ENVIRONMENT=production`, `AUTH_TANTRA_EDDSA_ONLY=true`, `AUTH_REPLAY_PROTECTION_ENABLED=true`, `MASTERDB_URL=https://kosha.blackholeinfiverse.com`, `MASTERDB_ALLOW_LOCAL_FALLBACK=false`), and verify `GET /ready` returns `200`.
-- **Rollback:** Revert the single consolidated commit on the feature branch or redeploy `origin/main` (`b44ec70`).
+- **OpenAPI Paths (`228`):** Verified `GET /health` (`200`), `GET /ready` (`200`), `GET /capabilities/{id}` (`401 DENY:MISSING_IDENTITY`), `POST /access/request` (`CapabilityAccessRequest`), `POST /capabilities/{id}/retrieve` (`CapabilityRetrieveRequest`), `POST /pravah/events` (`PravahEvent-Input`, `additionalProperties: false`, server-side `idempotency_key` deduplication), and `/shared/{service_name}/{record_id}` (`SharedRecordUpdateRequest`).
+- **Unsupported Endpoints / Fields for 16-Field `WorkflowRecord` (`GAP-23`):**
+  - MasterDB has **no** `/workflows` or `/records` endpoint.
+  - `GET /shared/contracts` returns only 6 registered services (`authentication`, `identity`, `organizations`, `configuration`, `knowledge-references`, `notifications`); neither `cmo` nor `cmo_agent` is registered, and `/shared/{service_name}` writes require `require_admin_operator`.
+  - `organizations` explicitly keeps product-specific tenant configuration in each product's own database.
 
 ---
 
-## 7. Final Verdict
+## 4. Upstream Dependency Report (Required from MasterDB & TANTRA Owners)
 
-**CODE COMPLETE & OFFLINE VERIFIED (259/259 tests passing); LIVE POSITIVE E2E BLOCKED** on external Sarathi EdDSA signing credentials/JWKS and MasterDB `CMO_AGENT` service credentials.
+1. **TANTRA Owners (Kavy / Alay — `BLK-001`):**
+   - Expose HTTPS `/.well-known/jwks.json` on `tantra-sarathi` / `tantra-core` and confirm Ed25519 public key.
+   - Add `CMO_AGENT` and CMO audiences (`cmo-agent`, `masterdb`) to `TRUSTED_SERVICE_POLICIES`.
+   - Provide a non-prod/prod EdDSA test JWT (`exp`, `iat`, `nbf`, `iss`, `aud`, `sub`, `jti`, `roles`).
+2. **MasterDB Owners (Kavy / Alay / Prakash — `BLK-002`, `GAP-23`, `GAP-24`):**
+   - Provision `CMO_AGENT` service credentials (`MASTERDB_BEARER_TOKEN` or `MASTERDB_PASSWORD`) and set `AUTH_ENTITLED_APPS_CMO_AGENT=CMO_AGENT` in MasterDB.
+   - For full 16-field `WorkflowRecord` remote persistence (`GAP-23`), either register a `cmo` service contract in MasterDB `SERVICE_CONTRACTS` (`/shared/cmo/{record_id}` with `CMO_AGENT` write permission) or add a dedicated `/cmo/workflows` persistence endpoint.
+
+---
+
+## 5. Test & Verification Results
+
+- **`origin/main` (`17b91ee`) clean worktree:** `253 collected, 253 passed in 20.71s`.
+- **PR #4 (`feat/tantra-masterdb-integration`) clean worktree:** `259 collected, 259 passed in 41.75s` (0 failed).
+- **GitHub Actions CI (`51285993568`):** `Run isolated Python 3.11.9 pytest suite` (`pass`, `1m59s`), `Validate production deployment` (`pass`, `7s`).
+- **`flake8 --max-line-length=150`, `compileall`, `git diff --check`, secret scan:** 0 errors / 0 hits.
