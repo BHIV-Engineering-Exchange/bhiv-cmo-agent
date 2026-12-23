@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 import uuid
 import httpx
 
-from evidence_rag.api.config import api_settings
+from evidence_rag.api.config import api_settings, is_production_environment
 from evidence_rag.logging_config import setup_logger
 from evidence_rag.record_store import RecordStore
 from evidence_rag.workflow_schemas import ApprovalDecision, WorkflowRecord, WorkflowStatus
@@ -23,6 +23,11 @@ from evidence_rag.workflow_schemas import ApprovalDecision, WorkflowRecord, Work
 logger = setup_logger("evidence_rag.api.masterdb_client")
 
 _probe_guard = threading.local()
+
+
+class MasterDBPersistenceError(RuntimeError):
+    """Raised when remote MasterDB persistence fails in production without fallback."""
+
 
 # Valid MASTERDB PravahEventType values from bhiv-masterdb-ingestion-certification-service/models_pravah.py
 _WORKFLOW_TO_PRAVAH_EVENT = {
@@ -50,6 +55,8 @@ class MasterDBPersistenceAdapter(RecordStore):
         http_client: Optional[httpx.Client] = None,
         timeout_seconds: Optional[float] = None,
         bearer_token: Optional[str] = None,
+        allow_local_fallback: Optional[bool] = None,
+        max_retries: Optional[int] = None,
     ) -> None:
         target_dir = storage_dir or (record_store.storage_dir if record_store else None)
         super().__init__(storage_dir=target_dir)
@@ -61,19 +68,31 @@ class MasterDBPersistenceAdapter(RecordStore):
         self.timeout_seconds = (
             api_settings.masterdb_timeout_seconds if timeout_seconds is None else timeout_seconds
         )
+        self.max_retries = max(
+            0, api_settings.masterdb_max_retries if max_retries is None else max_retries
+        )
+        self.allow_local_fallback = (
+            api_settings.masterdb_allow_local_fallback
+            if allow_local_fallback is None
+            else allow_local_fallback
+        )
         self._configured_bearer_token = (
             api_settings.masterdb_bearer_token if bearer_token is None else bearer_token
         ).strip()
         self._cached_service_token: Optional[str] = None
         self.last_pravah_sync: Optional[Dict[str, Any]] = None
         self.pravah_sync_log: List[Dict[str, Any]] = []
+        self._idempotency_lock = threading.Lock()
+        self._committed_idempotency_keys: Dict[str, Dict[str, Any]] = {}
 
     def _is_self_loop_url(self) -> bool:
-        """Detect only genuine self-referential port probes to the running CMO API."""
+        """Detect self-referential port probes, and any loopback host in production."""
         if self._http_client is not None or not self.base_url:
             return False
         parsed = urlparse(self.base_url)
         host = (parsed.hostname or "").lower()
+        if is_production_environment() and host in ("127.0.0.1", "localhost", "0.0.0.0", "::1"):
+            return True
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
         return host in ("127.0.0.1", "localhost", "0.0.0.0") and port == api_settings.api_port
 
@@ -86,26 +105,50 @@ class MasterDBPersistenceAdapter(RecordStore):
         json_body: Optional[Dict[str, Any]] = None,
         params: Optional[Dict[str, Any]] = None,
         timeout: Optional[float] = None,
+        idempotent: Optional[bool] = None,
     ) -> httpx.Response:
         url = f"{self.base_url}{path}"
         effective_timeout = timeout if timeout is not None else self.timeout_seconds
-        if self._http_client is not None:
-            return self._http_client.request(
-                method,
-                url,
-                headers=headers,
-                json=json_body,
-                params=params,
-                timeout=effective_timeout,
-            )
-        with httpx.Client(timeout=effective_timeout) as client:
-            return client.request(
-                method,
-                url,
-                headers=headers,
-                json=json_body,
-                params=params,
-            )
+        is_idempotent = (
+            idempotent
+            if idempotent is not None
+            else (method.upper() == "GET" or (isinstance(json_body, dict) and bool(json_body.get("idempotency_key"))))
+        )
+        attempts = (self.max_retries + 1) if is_idempotent else 1
+
+        last_exc: Optional[Exception] = None
+        for attempt in range(attempts):
+            try:
+                if self._http_client is not None:
+                    resp = self._http_client.request(
+                        method,
+                        url,
+                        headers=headers,
+                        json=json_body,
+                        params=params,
+                        timeout=effective_timeout,
+                    )
+                else:
+                    with httpx.Client(timeout=effective_timeout) as client:
+                        resp = client.request(
+                            method,
+                            url,
+                            headers=headers,
+                            json=json_body,
+                            params=params,
+                        )
+                if is_idempotent and resp.status_code in (502, 503, 504) and attempt + 1 < attempts:
+                    time.sleep(0.15 * (2 ** attempt))
+                    continue
+                return resp
+            except (httpx.TimeoutException, httpx.ConnectError) as exc:
+                last_exc = exc
+                if attempt + 1 < attempts:
+                    time.sleep(0.15 * (2 ** attempt))
+                    continue
+                raise
+        assert last_exc is not None
+        raise last_exc
 
     def _build_headers(
         self,
@@ -182,12 +225,17 @@ class MasterDBPersistenceAdapter(RecordStore):
             return candidate
         return None
 
+    def _fallback_status(self) -> str:
+        if is_production_environment() and not self.allow_local_fallback:
+            return "MASTERDB_UNAVAILABLE"
+        return "LOCAL_STORE_FALLBACK"
+
     def check_connection(self) -> Dict[str, Any]:
         """Probe MASTERDB /health, optional /ready, and /runtime/identity."""
         if not self.base_url:
             return {
                 "connected": False,
-                "status": "LOCAL_STORE_FALLBACK",
+                "status": self._fallback_status(),
                 "base_url": None,
                 "reason": "MASTERDB_URL is not configured.",
             }
@@ -195,7 +243,7 @@ class MasterDBPersistenceAdapter(RecordStore):
         if getattr(_probe_guard, "active", False):
             return {
                 "connected": False,
-                "status": "LOCAL_STORE_FALLBACK",
+                "status": self._fallback_status(),
                 "base_url": self.base_url,
                 "reason": "Recursive probe suppressed.",
             }
@@ -203,9 +251,9 @@ class MasterDBPersistenceAdapter(RecordStore):
         if self._is_self_loop_url():
             return {
                 "connected": False,
-                "status": "LOCAL_STORE_FALLBACK",
+                "status": self._fallback_status(),
                 "base_url": self.base_url,
-                "reason": "MASTERDB_URL points to local API port; operating in local store fallback mode.",
+                "reason": "MASTERDB_URL points to local/loopback host; self-loop prohibited.",
             }
 
         t0 = time.perf_counter()
@@ -249,10 +297,10 @@ class MasterDBPersistenceAdapter(RecordStore):
                 "last_pravah_sync": self.last_pravah_sync,
             }
         except Exception as exc:
-            logger.debug("MASTERDB not reachable at %s: %s. Falling back to local store.", self.base_url, exc)
+            logger.debug("MASTERDB not reachable at %s: %s.", self.base_url, exc)
             return {
                 "connected": False,
-                "status": "LOCAL_STORE_FALLBACK",
+                "status": self._fallback_status(),
                 "base_url": self.base_url,
                 "reason": str(exc),
                 "last_pravah_sync": self.last_pravah_sync,
@@ -473,15 +521,22 @@ class MasterDBPersistenceAdapter(RecordStore):
         bearer_token: Optional[str] = None,
         trace_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Emit an immutable governance event to MASTERDB POST /pravah/events."""
+        """Emit an immutable governance event to MASTERDB POST /pravah/events with duplicate-write protection."""
+        idem_key = str(event_payload.get("idempotency_key") or "").strip()
+        if idem_key:
+            with self._idempotency_lock:
+                existing = self._committed_idempotency_keys.get(idem_key)
+                if existing is not None:
+                    return {**existing, "deduplicated": True}
+
         if not self.base_url or self._is_self_loop_url():
             sync_rec = {
                 "synced": False,
-                "status": "OFFLINE_FALLBACK",
+                "status": "OFFLINE_FALLBACK" if self.allow_local_fallback or not is_production_environment() else "MASTERDB_UNAVAILABLE",
                 "event_id": event_payload.get("event_id"),
                 "entity_id": event_payload.get("entity_id"),
                 "trace_id": trace_id or event_payload.get("correlation_id"),
-                "reason": "MASTERDB_URL unavailable; stored locally only.",
+                "reason": "MASTERDB_URL unavailable or self-loop detected.",
             }
             self.last_pravah_sync = sync_rec
             self.pravah_sync_log.append(sync_rec)
@@ -492,7 +547,14 @@ class MasterDBPersistenceAdapter(RecordStore):
             trace_id=trace_id or event_payload.get("correlation_id"),
         )
         try:
-            resp = self._request("POST", "/pravah/events", json_body=event_payload, headers=headers, timeout=1.5)
+            resp = self._request(
+                "POST",
+                "/pravah/events",
+                json_body=event_payload,
+                headers=headers,
+                timeout=1.5,
+                idempotent=bool(idem_key),
+            )
             if resp.status_code in (200, 201):
                 sync_rec = {
                     "synced": True,
@@ -503,6 +565,9 @@ class MasterDBPersistenceAdapter(RecordStore):
                     "trace_id": trace_id or event_payload.get("correlation_id"),
                     "pravah_response": resp.json(),
                 }
+                if idem_key:
+                    with self._idempotency_lock:
+                        self._committed_idempotency_keys[idem_key] = sync_rec
             else:
                 sync_rec = {
                     "synced": False,
@@ -572,12 +637,16 @@ class MasterDBPersistenceAdapter(RecordStore):
             }
 
     def save_record(self, record: WorkflowRecord) -> WorkflowRecord:
-        """Persist workflow record to local store and sync valid PravahEvent if online."""
+        """Persist workflow record and sync valid PravahEvent; fail closed in production when remote sync fails."""
+        sync_rec = self._sync_audit_event(record)
+        if is_production_environment() and not self.allow_local_fallback and not sync_rec.get("synced"):
+            raise MasterDBPersistenceError(
+                f"Production MasterDB persistence failed ({sync_rec.get('status')}): {sync_rec.get('reason', 'remote sync required')}"
+            )
         saved = super().save_record(record)
-        self._sync_audit_event(saved)
         return saved
 
-    def _sync_audit_event(self, record: WorkflowRecord) -> None:
+    def _sync_audit_event(self, record: WorkflowRecord) -> Dict[str, Any]:
         """Synchronize high-watermark governance events to MASTERDB Pravah event bus."""
         pravah_event_type = _WORKFLOW_TO_PRAVAH_EVENT.get(record.status, "STATUS_CHANGED")
         event_payload = self.build_pravah_event(
@@ -595,7 +664,7 @@ class MasterDBPersistenceAdapter(RecordStore):
                 "finalized": record.status in (WorkflowStatus.APPROVED, WorkflowStatus.REJECTED),
             },
         )
-        self.emit_pravah_event(event_payload, trace_id=record.trace_id)
+        return self.emit_pravah_event(event_payload, trace_id=record.trace_id)
 
     def get_record(self, request_id: str) -> Optional[WorkflowRecord]:
         return super().get_record(request_id)
@@ -611,5 +680,9 @@ class MasterDBPersistenceAdapter(RecordStore):
         """Record human manager approval or rejection and sync Pravah event to MASTERDB."""
         updated = super().record_decision(request_id, decision)
         if updated:
-            self._sync_audit_event(updated)
+            sync_rec = self._sync_audit_event(updated)
+            if is_production_environment() and not self.allow_local_fallback and not sync_rec.get("synced"):
+                raise MasterDBPersistenceError(
+                    f"Production MasterDB decision sync failed ({sync_rec.get('status')}): {sync_rec.get('reason', 'remote sync required')}"
+                )
         return updated

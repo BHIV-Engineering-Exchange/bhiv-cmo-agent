@@ -1,0 +1,378 @@
+"""Comprehensive tests for TANTRA BLK-001 (EdDSA, JTI replay, identity separation) and MasterDB BLK-002/GAP-23/GAP-24."""
+import base64
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
+import uuid
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ed25519, rsa
+from fastapi.testclient import TestClient
+import httpx
+import jwt
+import pytest
+
+from evidence_rag.api import config as api_config
+from evidence_rag.api.app import create_app
+from evidence_rag.api.config import APISettings, validate_runtime_configuration
+from evidence_rag.api.masterdb_client import MasterDBPersistenceAdapter, MasterDBPersistenceError
+from evidence_rag.api.security import (
+    JWTAuthError,
+    JWTReplayError,
+    JtiReplayStore,
+    ReplayStoreUnavailableError,
+    ReviewerIdentityMismatchError,
+    authorize_biqos_identity,
+    bind_identity_to_reviewer,
+    reset_jti_replay_store,
+    verify_bearer_token,
+)
+from evidence_rag.workflow_schemas import (
+    WorkflowRecord,
+    WorkflowRequest,
+    WorkflowStatus,
+)
+
+
+def _ed_pair():
+    priv = ed25519.Ed25519PrivateKey.generate()
+    pub = priv.public_key()
+    pub_pem = pub.public_bytes(
+        serialization.Encoding.PEM,
+        serialization.PublicFormat.SubjectPublicKeyInfo,
+    ).decode("utf-8")
+    raw = pub.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    jwk = {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "alg": "EdDSA",
+        "use": "sig",
+        "kid": "sarathi-ed-1",
+        "x": base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii"),
+    }
+    return priv, pub_pem, jwk
+
+
+def _ed_token(
+    priv: ed25519.Ed25519PrivateKey,
+    *,
+    sub: str = "tantra-sarathi-reader",
+    iss: str = "tantra-sarathi",
+    aud: str = "masterdb",
+    roles: Optional[List[str]] = None,
+    jti: Optional[str] = None,
+    iat_offset_s: int = 0,
+    nbf_offset_s: int = -5,
+    exp_offset_s: int = 600,
+    extra: Optional[Dict[str, Any]] = None,
+    kid: Optional[str] = "sarathi-ed-1",
+) -> str:
+    now = datetime.now(timezone.utc)
+    payload: Dict[str, Any] = {
+        "sub": sub,
+        "iss": iss,
+        "aud": aud,
+        "roles": roles if roles is not None else ["ecosystem-reader"],
+        "iat": now + timedelta(seconds=iat_offset_s),
+        "nbf": now + timedelta(seconds=nbf_offset_s),
+        "exp": now + timedelta(seconds=exp_offset_s),
+    }
+    if jti is not None:
+        payload["jti"] = jti
+    else:
+        payload["jti"] = f"jti-{uuid.uuid4().hex}"
+    if extra:
+        payload.update(extra)
+    headers = {"kid": kid} if kid else None
+    return jwt.encode(payload, priv, algorithm="EdDSA", headers=headers)
+
+
+def _sample_record(request_id: str = "REQ-TEST-001") -> WorkflowRecord:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    return WorkflowRecord(
+        request_id=request_id,
+        trace_id=f"TRC-{request_id}",
+        status=WorkflowStatus.AWAITING_APPROVAL,
+        created_at=now_iso,
+        updated_at=now_iso,
+        request=WorkflowRequest(
+            request_id=request_id,
+            title="Q4 Campaign",
+            proposal_text="Launch Q4 campaign with verified budget.",
+            department="Marketing",
+            requested_budget=5000.0,
+            submitted_by="analyst",
+        ),
+    )
+
+
+def test_blk001_valid_eddsa_and_alg_rejection(tmp_path):
+    priv, pub_pem, jwk = _ed_pair()
+    replay_store = JtiReplayStore(str(tmp_path / "replay.db"))
+
+    # Valid EdDSA via PEM
+    tok1 = _ed_token(priv)
+    ident1 = verify_bearer_token(
+        tok1,
+        tantra_eddsa_only=True,
+        public_key_pem=pub_pem,
+        replay_store=replay_store,
+    )
+    assert ident1.auth_method == "EdDSA"
+    assert ident1.actor_type == "machine"
+    assert "cmo:masterdb:retrieve" in ident1.permissions
+
+    # Valid EdDSA via JWKS
+    tok2 = _ed_token(priv)
+    ident2 = verify_bearer_token(
+        tok2,
+        tantra_eddsa_only=True,
+        jwks_payload={"keys": [jwk]},
+        replay_store=replay_store,
+    )
+    assert ident2.auth_method == "EdDSA"
+
+    # Reject RS256 and HS256 on TANTRA EdDSA-only paths
+    rsa_priv = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    rs_tok = jwt.encode(
+        {
+            "sub": "tantra-sarathi-reader",
+            "iss": "tantra-sarathi",
+            "aud": "masterdb",
+            "roles": ["ecosystem-reader"],
+            "jti": "j1",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        },
+        rsa_priv,
+        algorithm="RS256",
+    )
+    with pytest.raises(JWTAuthError, match="requires EdDSA"):
+        verify_bearer_token(rs_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+
+    hs_tok = jwt.encode(
+        {"sub": "tantra-sarathi-reader", "exp": datetime.now(timezone.utc) + timedelta(minutes=5)},
+        "some-secret",
+        algorithm="HS256",
+    )
+    with pytest.raises(JWTAuthError, match="requires EdDSA"):
+        verify_bearer_token(hs_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+
+
+def test_blk001_invalid_sig_unknown_kid_iss_aud_exp_lifetime_and_claims(tmp_path):
+    priv, pub_pem, jwk = _ed_pair()
+    other_priv, _, _ = _ed_pair()
+    replay_store = JtiReplayStore(str(tmp_path / "replay.db"))
+
+    # Invalid signature
+    with pytest.raises(JWTAuthError):
+        verify_bearer_token(_ed_token(other_priv), tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+
+    # Unknown kid in JWKS
+    with pytest.raises(JWTAuthError, match="kid"):
+        verify_bearer_token(_ed_token(priv, kid="unknown-kid"), tantra_eddsa_only=True, jwks_payload={"keys": [jwk]}, replay_store=replay_store)
+
+    # Wrong issuer / audience
+    with pytest.raises(JWTAuthError, match="issuer"):
+        verify_bearer_token(_ed_token(priv, iss="bad-iss"), tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+    with pytest.raises(JWTAuthError, match="audience"):
+        verify_bearer_token(_ed_token(priv, aud="bad-aud"), tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+
+    # Expired token
+    with pytest.raises(JWTAuthError, match="expired"):
+        verify_bearer_token(_ed_token(priv, exp_offset_s=-300), tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+
+    # Excessive token lifetime (> 3600s)
+    with pytest.raises(JWTAuthError, match="lifetime"):
+        verify_bearer_token(_ed_token(priv, exp_offset_s=7200), tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+
+    # Missing mandatory jti
+    now = datetime.now(timezone.utc)
+    no_jti = jwt.encode(
+        {
+            "sub": "tantra-sarathi-reader",
+            "iss": "tantra-sarathi",
+            "aud": "masterdb",
+            "roles": ["ecosystem-reader"],
+            "iat": now,
+            "nbf": now,
+            "exp": now + timedelta(minutes=5),
+        },
+        priv,
+        algorithm="EdDSA",
+    )
+    with pytest.raises(JWTAuthError, match="jti"):
+        verify_bearer_token(no_jti, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+
+
+def test_blk001_concurrent_jti_replay_and_store_failure(tmp_path):
+    priv, pub_pem, _ = _ed_pair()
+    replay_store = JtiReplayStore(str(tmp_path / "concurrent_replay.db"))
+    token = _ed_token(priv, jti="shared-concurrent-jti-001")
+
+    def attempt():
+        try:
+            verify_bearer_token(token, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+            return "OK"
+        except JWTReplayError:
+            return "REPLAY"
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        outcomes = list(pool.map(lambda _: attempt(), range(8)))
+
+    assert outcomes.count("OK") == 1
+    assert outcomes.count("REPLAY") == 7
+
+    # Replay-store failure must fail closed
+    broken_dir = tmp_path / "not_a_file"
+    broken_dir.mkdir()
+    with pytest.raises(ReplayStoreUnavailableError):
+        JtiReplayStore(str(broken_dir))
+
+
+def test_blk001_evaluator_policy_permissions_and_identity_separation(tmp_path):
+    priv, pub_pem, _ = _ed_pair()
+    replay_store = JtiReplayStore(str(tmp_path / "id_sep.db"))
+
+    # Arbitrary permissions claim in token is ignored; permissions come from trusted role records
+    tok = _ed_token(
+        priv,
+        sub="tantra-evaluator",
+        roles=["tantra-evaluator"],
+        extra={
+            "evaluator_id": "eval-01",
+            "policy_ref": "POL-CMO-01",
+            "verdict": "ALLOW",
+            "permissions": ["super:root:destroy"],
+        },
+    )
+    ident = verify_bearer_token(
+        tok,
+        tantra_eddsa_only=True,
+        public_key_pem=pub_pem,
+        replay_store=replay_store,
+        require_evaluator_claims=True,
+    )
+    assert "super:root:destroy" not in ident.permissions
+    assert ident.permissions == ["cmo:read", "tantra:evaluate"]
+    assert ident.actor_type == "machine"
+
+    # Denied verdict fails closed
+    bad_verdict_tok = _ed_token(
+        priv,
+        sub="tantra-evaluator",
+        roles=["tantra-evaluator"],
+        extra={"evaluator_id": "eval-01", "policy_ref": "POL-CMO-01", "verdict": "DENY"},
+    )
+    with pytest.raises(JWTAuthError, match="verdict"):
+        verify_bearer_token(
+            bad_verdict_tok,
+            tantra_eddsa_only=True,
+            public_key_pem=pub_pem,
+            replay_store=replay_store,
+            require_evaluator_claims=True,
+        )
+
+    # Machine JWT sub cannot be bound as human reviewer
+    with pytest.raises(ReviewerIdentityMismatchError, match="machine JWT subject"):
+        bind_identity_to_reviewer("tantra-evaluator", ident)
+
+    reviewer, meta = bind_identity_to_reviewer("Aditi Rao - Marketing VP", ident)
+    assert reviewer == "Aditi Rao - Marketing VP"
+    assert meta["identity_separation"] == "MACHINE_HUMAN_SEPARATED"
+    assert meta["machine_actor"] == "tantra-evaluator"
+
+
+def test_blk001_biqos_isolation(tmp_path, monkeypatch):
+    priv, pub_pem, _ = _ed_pair()
+    replay_store = JtiReplayStore(str(tmp_path / "biqos.db"))
+    monkeypatch.setattr(api_config.api_settings, "auth_jwt_issuers", "tantra-sarathi,biqos")
+
+    biqos_tok = _ed_token(priv, sub="biqos-service", iss="biqos", roles=["biqos-reader"])
+    biqos_ident = verify_bearer_token(biqos_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+    assert biqos_ident.actor_type == "biqos"
+    assert authorize_biqos_identity(biqos_ident).actor == "biqos-service"
+
+    with pytest.raises(ReviewerIdentityMismatchError, match="BIQOS"):
+        bind_identity_to_reviewer("Aditi Rao", biqos_ident)
+
+    human_tok = _ed_token(priv, sub="Aditi Rao", iss="tantra-sarathi", roles=["reviewer"])
+    human_ident = verify_bearer_token(human_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+    with pytest.raises(ReviewerIdentityMismatchError, match="BIQOS"):
+        authorize_biqos_identity(human_ident)
+
+
+def test_masterdb_prod_self_loop_fallback_rejection_retries_and_dedup(tmp_path, monkeypatch):
+    # 1. Production config rejects localhost self-loop and local fallback
+    bad_cfg = APISettings(
+        environment="production",
+        masterdb_url="http://127.0.0.1:8000",
+        masterdb_allow_local_fallback=True,
+        auth_jwt_public_key="",
+        auth_jwks_url="",
+    )
+    errs = validate_runtime_configuration(bad_cfg)
+    assert any("loopback" in e.lower() for e in errs)
+    assert any("MASTERDB_ALLOW_LOCAL_FALLBACK" in e for e in errs)
+
+    # 2. Bounded retries on transient 503 + duplicate-write prevention via idempotency_key
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        if request.url.path == "/pravah/events":
+            if calls["count"] == 1:
+                return httpx.Response(503, json={"detail": "transient"})
+            return httpx.Response(201, json={"accepted": True})
+        if request.url.path == "/health":
+            return httpx.Response(200, json={"status": "ok"})
+        return httpx.Response(404)
+
+    mock_client = httpx.Client(transport=httpx.MockTransport(handler))
+    adapter = MasterDBPersistenceAdapter(
+        base_url="https://kosha.blackholeinfiverse.com",
+        storage_dir=tmp_path / "mdb_records",
+        http_client=mock_client,
+        max_retries=2,
+        allow_local_fallback=False,
+    )
+    evt = adapter.build_pravah_event(
+        event_type="VALIDATION_COMPLETED",
+        entity_id="REQ-1",
+        trace_id="TRC-1",
+        idempotency_key="idem-unique-1",
+        payload={"ok": True},
+    )
+    res1 = adapter.emit_pravah_event(evt)
+    assert res1["synced"] is True
+    assert calls["count"] == 2  # 1 transient 503 + 1 retry success
+
+    # Re-emitting same idempotency_key deduplicates without another HTTP POST
+    res2 = adapter.emit_pravah_event(evt)
+    assert res2.get("deduplicated") is True
+    assert calls["count"] == 2
+
+    # 3. Production save_record fails closed when remote MasterDB is unreachable
+    monkeypatch.setattr(api_config.api_settings, "environment", "production")
+    monkeypatch.setattr(api_config.api_settings, "masterdb_allow_local_fallback", False)
+
+    def fail_handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection refused")
+
+    failing_adapter = MasterDBPersistenceAdapter(
+        base_url="https://kosha.blackholeinfiverse.com",
+        storage_dir=tmp_path / "mdb_fail",
+        http_client=httpx.Client(transport=httpx.MockTransport(fail_handler)),
+        max_retries=0,
+        allow_local_fallback=False,
+    )
+    with pytest.raises(MasterDBPersistenceError, match="Production MasterDB persistence failed"):
+        failing_adapter.save_record(_sample_record("REQ-FAIL-001"))
+
+    # 4. /ready returns 503 in production when MasterDB is unreachable
+    app = create_app()
+    client = TestClient(app)
+    monkeypatch.setattr(api_config.api_settings, "masterdb_url", "http://127.0.0.1:8000")
+    ready_resp = client.get("/ready")
+    assert ready_resp.status_code == 503
+    assert ready_resp.json()["status"] == "degraded"
+    reset_jti_replay_store()
