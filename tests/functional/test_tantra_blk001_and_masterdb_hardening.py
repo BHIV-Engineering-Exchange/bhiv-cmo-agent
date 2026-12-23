@@ -552,3 +552,37 @@ def test_cmo_client_remote_workflows_crud_and_fail_closed(tmp_path, monkeypatch)
     upd = adapter.update_remote_workflow(rec_upd)
     assert upd["synced"] is True
     assert upd["version"] == 2
+
+
+def test_sarathi_authority_rejects_masterdb_audience_and_nonprod_local_failover_reporting(tmp_path, monkeypatch):
+    priv, pub_pem, _ = _ed_pair()
+    replay_store = JtiReplayStore(str(tmp_path / "sarathi_aud.db"))
+
+    # Valid Sarathi authority token with aud='cmo' succeeds
+    ok_tok = _ed_token(priv, iss="https://sarathi.bhiv.internal/authority", aud="cmo")
+    ident = verify_bearer_token(ok_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+    assert ident.issuer == "https://sarathi.bhiv.internal/authority"
+
+    # Sarathi authority token with aud='masterdb' is rejected on CMO path
+    bad_aud_tok = _ed_token(priv, iss="https://sarathi.bhiv.internal/authority", aud="masterdb")
+    with pytest.raises(JWTAuthError, match="target audience 'cmo'"):
+        verify_bearer_token(bad_aud_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+
+    # Non-production local RecordStore failover preserves records.json without claiming remote persistence
+    monkeypatch.setattr(api_config.api_settings, "environment", "development")
+    monkeypatch.setattr(api_config.api_settings, "masterdb_allow_local_fallback", True)
+
+    def _unreachable(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("MasterDB offline", request=request)
+
+    adapter = MasterDBPersistenceAdapter(
+        base_url="https://kosha.blackholeinfiverse.com",
+        storage_dir=tmp_path / "dev_failover",
+        http_client=httpx.Client(transport=httpx.MockTransport(_unreachable)),
+        allow_local_fallback=True,
+    )
+    rec = _sample_record("REQ-FAILOVER-01")
+    saved = adapter.save_record(rec)
+    assert saved.request_id == "REQ-FAILOVER-01"
+    assert (tmp_path / "dev_failover" / "records.json").exists()
+    assert adapter.last_remote_workflow_sync["synced"] is False

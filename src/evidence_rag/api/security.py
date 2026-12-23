@@ -512,6 +512,17 @@ def _decode_verified_jwt(
         aud_list = [aud] if isinstance(aud, str) else list(aud) if isinstance(aud, list) else []
         if not aud_list or not any(a in allowed_audiences for a in aud_list):
             raise JWTAuthError(f"Untrusted JWT audience claim '{aud}'.")
+        if iss == "https://sarathi.bhiv.internal/authority" and "cmo" not in aud_list:
+            log_security_audit(
+                "DENY",
+                "DENY:SARATHI_AUDIENCE_MISMATCH",
+                actor=str(payload.get("sub", "")).strip() or None,
+                auth_method=alg,
+                issuer=iss,
+            )
+            raise JWTAuthError(
+                f"Sarathi authority tokens for CMO must target audience 'cmo'; '{aud}' is rejected."
+            )
 
         roles = payload.get("roles")
         if not isinstance(roles, list):

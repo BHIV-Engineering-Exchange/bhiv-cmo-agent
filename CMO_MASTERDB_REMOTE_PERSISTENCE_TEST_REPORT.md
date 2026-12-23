@@ -6,18 +6,22 @@
 ## 1. CMO Agent Test Suite (`bhiv-cmo-agent`)
 
 - **Command:** `python -m pytest -q` (Python 3.13.6)
-- **Result:** **262 passed, 0 failed** in 52.96s
-- **Lint / Compile / Diff:**
+- **Result:** **263 passed, 0 failed** in 48.01s
+- **Lint / Compile / Diff / Schema:**
   - `flake8 --max-line-length=150` on all changed files: **0 errors**
   - `python -m compileall -q src/ tests/`: **0 errors**
   - `git diff --check`: **0 errors**
-- **Frontend Build:** `frontend/node_modules` is not installed in the local workspace (`vite build` runs in GitHub Actions CI).
+  - `CMO_WORKFLOW_RECORD_SCHEMA.json` & `CMO_MASTERDB_PROPOSED_OPENAPI.yaml` parse validation: **PASS** (`SCHEMA_AND_OPENAPI_VALID`)
+- **Frontend Build (`frontend/`):**
+  - `npm ci`: **PASS** (115 packages, 0 vulnerabilities)
+  - `npm run build` (`vite v6.4.6`): **PASS** (35 modules transformed, built in 737ms)
 
 ## 2. MasterDB Test Suite (`masterdb-cmo-wt`)
 
 - **Full Suite (`python -m pytest -q`, Python 3.12.7):** **1234 passed, 10 skipped, 2 errors** in 808.00s.
-  - The 2 setup errors (`test_cmo_workflows_auth_tenant_entitlement_and_validation`, `test_cmo_openapi_and_ready_check`) were caused by `monkeypatch.setattr(main.app.state, "cmo_service", svc)` without `raising=False` after earlier tests mutated `app.state`.
+  - Both setup errors (`test_cmo_workflows_auth_tenant_entitlement_and_validation`, `test_cmo_openapi_and_ready_check`) were caused by `monkeypatch.setattr(main.app.state, "cmo_service", svc)` missing `raising=False`.
 - **Post-Fix Verification (`tests/test_central_data_platform_api.py tests/test_cmo_workflows_persistence.py`):** **37 passed** in 20.24s.
+- **PostgreSQL Integration:** Local `001_create_cmo_workflows.sql` / `001_rollback_cmo_workflows.sql` prepared; live PostgreSQL execution deferred pending authorized database provisioning.
 - **Lint / Compile / Diff:**
   - `flake8 --max-line-length=150 api/cmo.py services/cmo/ tests/test_cmo_workflows_persistence.py`: **0 errors**
   - `python -m compileall -q api/ services/ tests/`: **0 errors**
