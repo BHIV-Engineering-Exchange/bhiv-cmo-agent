@@ -2,6 +2,7 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+import json
 from typing import Any, Dict, List, Optional
 import uuid
 
@@ -499,3 +500,55 @@ def test_test_indep_prana_telemetry_skip_guard(tmp_path, monkeypatch):
     finally:
         app.dependency_overrides.clear()
         reset_jti_replay_store()
+
+
+def test_cmo_client_remote_workflows_crud_and_fail_closed(tmp_path, monkeypatch):
+    monkeypatch.setattr(api_config.api_settings, "environment", "production")
+    monkeypatch.setattr(api_config.api_settings, "masterdb_allow_local_fallback", False)
+    monkeypatch.setattr(api_config.api_settings, "masterdb_tenant_id", "tenant:cmo_agent")
+
+    seen_headers: List[Dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_headers.append(dict(request.headers))
+        if request.url.path == "/cmo/workflows" and request.method == "POST":
+            body = json.loads(request.content.decode("utf-8"))
+            return httpx.Response(201, json={"tenant_id": "tenant:cmo_agent", "version": 1, "record": body["record"]})
+        if request.url.path == "/cmo/workflows/REQ-REM-01" and request.method == "GET":
+            rec = _sample_record("REQ-REM-01").model_dump(mode="json")
+            return httpx.Response(200, json={"tenant_id": "tenant:cmo_agent", "version": 1, "record": rec})
+        if request.url.path == "/cmo/workflows/REQ-REM-01" and request.method == "PATCH":
+            body = json.loads(request.content.decode("utf-8"))
+            rec = _sample_record("REQ-REM-01").model_dump(mode="json")
+            rec["status"] = body["status"]
+            return httpx.Response(200, json={"tenant_id": "tenant:cmo_agent", "version": 2, "record": rec})
+        if request.url.path == "/cmo/workflows" and request.method == "GET":
+            return httpx.Response(200, json={"items": [], "count": 0, "next_cursor": None})
+        if request.url.path == "/pravah/events":
+            return httpx.Response(201, json={"accepted": True})
+        return httpx.Response(404)
+
+    adapter = MasterDBPersistenceAdapter(
+        base_url="https://kosha.blackholeinfiverse.com",
+        storage_dir=tmp_path / "rem_wf",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        allow_local_fallback=False,
+    )
+    rec = _sample_record("REQ-REM-01")
+    saved = adapter.save_record(rec)
+    assert saved.request_id == "REQ-REM-01"
+    assert adapter._remote_versions["REQ-REM-01"] == 1
+    assert any("idempotency-key" in h and h.get("x-tenant-id") == "tenant:cmo_agent" for h in seen_headers)
+
+    fetched = adapter.get_remote_workflow("REQ-REM-01")
+    assert fetched["status"] == "OK"
+    assert fetched["record"].request_id == "REQ-REM-01"
+
+    listed = adapter.list_remote_workflows(status_filter="AWAITING_APPROVAL")
+    assert listed["status"] == "OK"
+
+    rec_upd = _sample_record("REQ-REM-01")
+    rec_upd.status = WorkflowStatus.APPROVED
+    upd = adapter.update_remote_workflow(rec_upd)
+    assert upd["synced"] is True
+    assert upd["version"] == 2

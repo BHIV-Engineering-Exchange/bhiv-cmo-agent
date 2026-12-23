@@ -1,6 +1,6 @@
 """Proposal lifecycle routes: intake evaluation, approval, rejection, replay, and audit."""
 import uuid
-from typing import List
+from typing import List, Optional
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -13,7 +13,7 @@ from evidence_rag.workflow_schemas import WorkflowRequest, WorkflowRecord, Workf
 from evidence_rag.api.dependencies import (
     get_prana_client,
     get_workflow,
-    resolve_identity_from_raw_token,
+    resolve_tantra_identity,
     verify_tantra_token,
 )
 from evidence_rag.api.prana_client import should_skip_prana_telemetry
@@ -30,7 +30,8 @@ router = APIRouter(tags=["Proposal Governance"])
 def evaluate_proposal(
     req: ProposalEvaluateRequest,
     workflow: DecisionWorkflow = Depends(get_workflow),
-    token: str = Depends(verify_tantra_token)
+    identity: TantraIdentity = Depends(resolve_tantra_identity),
+    token: Optional[str] = None,
 ) -> WorkflowRecord:
     """Submit a campaign proposal for automated evidence evaluation.
 
@@ -58,9 +59,8 @@ def evaluate_proposal(
     )
 
     skip_prana = False
-    if request_id.strip().upper().startswith("TEST-INDEP-") and isinstance(token, str):
-        caller_identity = resolve_identity_from_raw_token(token)
-        skip_prana = _should_skip_prana_telemetry(request_id, caller_identity)
+    if request_id.strip().upper().startswith("TEST-INDEP-") and isinstance(identity, TantraIdentity):
+        skip_prana = _should_skip_prana_telemetry(request_id, identity)
     prana = get_prana_client()
     if not skip_prana:
         prana.emit_transition(
@@ -108,12 +108,11 @@ def _apply_bound_decision(
     reviewer_identity: str,
     decision_notes: str,
     workflow: DecisionWorkflow,
-    token: str,
+    caller_identity: TantraIdentity,
 ) -> WorkflowRecord:
     """Validate reviewer identity, bind to JWT claims (CMO-P1-14), record decision, and emit PRANA events."""
     try:
         clean_reviewer = validate_reviewer_identity(reviewer_identity)
-        caller_identity = resolve_identity_from_raw_token(token)
         clean_reviewer, binding_meta = bind_identity_to_reviewer(clean_reviewer, caller_identity)
     except ReviewerIdentityMismatchError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
@@ -166,8 +165,9 @@ def _apply_bound_decision(
 def approve_proposal(
     proposal_id: str,
     req: ProposalApprovalRequest,
+    token: Optional[str] = None,
     workflow: DecisionWorkflow = Depends(get_workflow),
-    token: str = Depends(verify_tantra_token)
+    identity: TantraIdentity = Depends(resolve_tantra_identity),
 ) -> WorkflowRecord:
     """Submit human managerial approval for a proposal in AWAITING_APPROVAL state.
 
@@ -206,7 +206,7 @@ def approve_proposal(
         reviewer_identity=req.reviewer_identity,
         decision_notes=notes,
         workflow=workflow,
-        token=token,
+        caller_identity=identity,
     )
 
 
@@ -214,8 +214,9 @@ def approve_proposal(
 def reject_proposal(
     proposal_id: str,
     req: ProposalRejectionRequest,
+    token: Optional[str] = None,
     workflow: DecisionWorkflow = Depends(get_workflow),
-    token: str = Depends(verify_tantra_token)
+    identity: TantraIdentity = Depends(resolve_tantra_identity),
 ) -> WorkflowRecord:
     """Submit human managerial rejection for a proposal with mandatory justification.
 
@@ -254,7 +255,7 @@ def reject_proposal(
         reviewer_identity=req.reviewer_identity,
         decision_notes=req.decision_notes,
         workflow=workflow,
-        token=token,
+        caller_identity=identity,
     )
 
 

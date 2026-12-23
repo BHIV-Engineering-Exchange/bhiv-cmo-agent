@@ -37,6 +37,7 @@ class APISettings(BaseModel):
     masterdb_actor: str = Field(default_factory=lambda: os.getenv("MASTERDB_ACTOR", "CMO_AGENT").strip())
     masterdb_password: str = Field(default_factory=lambda: os.getenv("MASTERDB_PASSWORD", "").strip())
     masterdb_bearer_token: str = Field(default_factory=lambda: os.getenv("MASTERDB_BEARER_TOKEN", "").strip())
+    masterdb_tenant_id: str = Field(default_factory=lambda: os.getenv("MASTERDB_TENANT_ID", "").strip())
     masterdb_timeout_seconds: float = Field(
         default_factory=lambda: float(os.getenv("MASTERDB_TIMEOUT_SECONDS", "3.0"))
     )
