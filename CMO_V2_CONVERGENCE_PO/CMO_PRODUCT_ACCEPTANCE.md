@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | **Document ID** | `CMO-PO-12` |
-| **Version** | `1.0.0` (Day 3 Verification Run) |
+| **Version** | `1.1.0` (Day 3 Convergence PO Review — `2026-12-23`) |
 | **Owner** | Pratik Bhuwad — CMO Product Owner |
-| **Branch / Baseline** | `feat/cmo-v2-convergence-po` @ `31c06c2` |
-| **Environment Exercised** | Local FastAPI `TestClient(create_app())` in isolated `.venv` (Python 3.11.9, `numpy==1.26.4`) — `VERIFIED NON-PRODUCTION` |
-| **Current PO Verdict** | **`NOT ACCEPTED`** *(Interim Day 3 11:00 IST — release-blocking defects `PO-DEF-01`, `PO-DEF-02`, `PO-DEF-06` + unverified live deployment & `BLOCKED` ecosystem integrations)* |
+| **Branch / Baseline** | `main` @ `b44ec70` (includes UI/a11y fixes at `8ee6067`) |
+| **Environment Exercised** | Local `.venv` (`253 passed in 16.61s`) + `TestClient` (`VERIFIED NON-PRODUCTION`) + live ecosystem checks (`VAJRA`, `PRANA`, `Bucket` read, `InsightFlow`, `Niyantran` dry-run `VERIFIED LIVE`) |
+| **Current PO Verdict** | **`ACCEPTED WITH CONDITIONS`** *(Rupam's convergence handover accepted; full 16-module production readiness remains gated on external conditions below)* |
 
 ---
 
@@ -52,10 +52,13 @@
 
 ---
 
-## 4. Conditions Required to Move Verdict from `NOT ACCEPTED` to `ACCEPTED WITH FIXES` / `ACCEPTED`
+## 4. Day 3 Convergence PO Verdict & Remaining Conditions (`main @ b44ec70`)
 
-1. Fix **`PO-DEF-06`** (abstention failure on zero-evidence market/competitor queries) and verify `Abstention Accuracy = 100%`.
-2. Fix **`PO-DEF-01`** (`/query` emitting `"schema_version": "v1.1.1"` + runtime schema validation).
-3. Deploy the release candidate to the declared target environment and capture health check + rollback path.
-4. Capture live request/response + trace IDs for any unblocked integrations (`TANTRA`, `MASTERDB`, `PRANA`, `Bucket`, `ARTHA`, CXO Suite) and truthfully mark remaining unavailable ones `BLOCKED`.
-5. Complete **Independent Tester** reproduction (`17:05–17:45`) and final `18:20–19:00` handover.
+- **Product Owner Verdict:** **`ACCEPTED WITH CONDITIONS`**
+  - **Accepted:** Rupam Patne's Day 3 convergence handover (`CMO_V2_FULL_SPECTRUM_COMPLETION/`), `253/253` passing pytest suite (`16.61s`), 4 `index.html` UI/a11y fixes (`8ee6067`: `TC-CMD-04`, `TC-A11Y-05`, `TC-QA-03`, `TC-PLAN-02`), 5 Business Journey traces (`J1`/`J3` `VERIFIED NON-PRODUCTION`, `J2`/`J4` safe `INSUFFICIENT_EVIDENCE` abstentions, `J5` `SIMULATED`), and `VERIFIED LIVE` checks for CMO core (`/health`, `/contracts/intelligence-output`), `VAJRA`, `PRANA`, `Bucket` (read), `InsightFlow`, and `Niyantran` (dry-run).
+  - **Not Yet Claimed:** Full 16-module production readiness remains **`BLOCKED` / `NOT ACCEPTED`** until the following external conditions close:
+    1. **Samsoorya / Rhugved:** Deployed retest of `8ee6067`, staging retests (`TC-APP-03` approve/reject persistence, `TC-UX-01` mobile `375x812` overflow), and independent `VAJRA` reproduction (`TEST-INDEP-` trace IDs).
+    2. **Rhugved / Hemanth (`BLK-001`):** TANTRA Sarathi `EdDSA` auth & `CMO_AGENT` caller registration.
+    3. **Kavy (`BLK-002`):** Authenticated `MASTERDB` on `kosha.blackholeinfiverse.com`.
+    4. **Ashmit / Rhugved:** `CMO_ENV_FILE` sync for `ARTHA_API_TOKEN` + prod `MONGODB_URI` decision.
+    5. **Nupur / GC SHAKTI:** MDU `cmo.intelligence_output.v1.1.1` promotion decision beyond `DRAFT`.
