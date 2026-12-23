@@ -416,6 +416,7 @@ def _decode_verified_jwt(
     require_jti: bool = False,
     replay_store: Optional[JtiReplayStore] = None,
     require_evaluator_claims: bool = False,
+    skip_replay_check: bool = False,
 ) -> TantraIdentity:
     """Decode and validate an EdDSA / RS256 (or dev HS256) JWT with fail-closed replay and claim checks."""
     try:
@@ -553,14 +554,20 @@ def _decode_verified_jwt(
             log_security_audit("DENY", "DENY:MISSING_JTI", actor=sub.strip(), auth_method=alg, issuer=iss)
             raise JWTAuthError("JWT token is missing required 'jti' claim.")
 
-        if jti_val and (enforce_full_claims or replay_store is not None):
+        if jti_val and not skip_replay_check and (enforce_full_claims or replay_store is not None):
             exp_val = int(exp.timestamp() if isinstance(exp, datetime) else float(exp)) if exp is not None else int(time.time() + 300)
             active_store = replay_store or get_jti_replay_store()
             active_store.consume_jti(jti_val, exp_val)
 
         actor_type = _classify_actor_type(sub.strip(), iss, payload)
         resolved_perms = resolve_permissions_from_records(valid_roles)
-        is_tantra = iss in ("tantra-sarathi", "masterdb", "masterdb-production", "masterdb-test-fixture")
+        is_tantra = iss in (
+            "https://sarathi.bhiv.internal/authority",
+            "tantra-sarathi",
+            "masterdb",
+            "masterdb-production",
+            "masterdb-test-fixture",
+        )
         log_security_audit(
             "ALLOW",
             "ALLOW:TOKEN_VERIFIED",
@@ -631,6 +638,7 @@ def verify_bearer_token(
     require_jti: bool = False,
     replay_store: Optional[JtiReplayStore] = None,
     require_evaluator_claims: bool = False,
+    skip_replay_check: bool = False,
 ) -> TantraIdentity:
     """Verify Bearer token and resolve a TantraIdentity.
 
@@ -655,13 +663,19 @@ def verify_bearer_token(
     resolved_secret = hs256_secret if hs256_secret is not None else api_settings.auth_jwt_secret
     allowed_issuers = _parse_csv_set(
         api_settings.auth_jwt_issuers,
-        {"tantra-sarathi", "masterdb", "masterdb-production", "masterdb-local"},
+        {
+            "https://sarathi.bhiv.internal/authority",
+            "tantra-sarathi",
+            "masterdb",
+            "masterdb-production",
+            "masterdb-local",
+        },
     )
     if not strict:
         allowed_issuers.add("masterdb-test-fixture")
     allowed_audiences = _parse_csv_set(
         api_settings.auth_jwt_audiences,
-        {"masterdb", "tantra-bridge", "masterdb-production", "cmo-agent"},
+        {"cmo", "masterdb", "tantra-bridge", "masterdb-production", "cmo-agent"},
     )
 
     if strict:
@@ -680,6 +694,7 @@ def verify_bearer_token(
             require_jti=require_jti or eddsa_only,
             replay_store=replay_store,
             require_evaluator_claims=require_evaluator_claims,
+            skip_replay_check=skip_replay_check,
         )
 
     # Non-strict mode: structured 3-segment JWTs must STILL pass cryptographic verification (IND-SEC-01),

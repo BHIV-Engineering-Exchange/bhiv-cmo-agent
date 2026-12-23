@@ -376,3 +376,106 @@ def test_masterdb_prod_self_loop_fallback_rejection_retries_and_dedup(tmp_path, 
     assert ready_resp.status_code == 503
     assert ready_resp.json()["status"] == "degraded"
     reset_jti_replay_store()
+
+
+def test_sarathi_official_issuer_and_cmo_audience(tmp_path):
+    priv, pub_pem, _ = _ed_pair()
+    replay_store = JtiReplayStore(str(tmp_path / "sarathi_iss_aud.db"))
+    tok = _ed_token(
+        priv,
+        iss="https://sarathi.bhiv.internal/authority",
+        aud="cmo",
+        roles=["ecosystem-reader"],
+    )
+    ident = verify_bearer_token(
+        tok,
+        tantra_eddsa_only=True,
+        public_key_pem=pub_pem,
+        replay_store=replay_store,
+    )
+    assert ident.issuer == "https://sarathi.bhiv.internal/authority"
+    assert ident.is_tantra_verified is True
+    assert ident.auth_method == "EdDSA"
+
+
+def test_test_indep_prana_telemetry_skip_guard(tmp_path, monkeypatch):
+    from evidence_rag.api import dependencies as deps
+    from evidence_rag.record_store import RecordStore
+    from evidence_rag.workflow import DecisionWorkflow
+
+    emitted: List[Dict[str, Any]] = []
+
+    class FakePrana:
+        def emit_transition(self, event_type, *, entity_id, trace_id, actor, payload=None):
+            emitted.append({"event_type": event_type, "entity_id": entity_id, "actor": actor})
+            return {"sent": True}
+
+    wf = DecisionWorkflow(record_store=RecordStore(tmp_path / "prana_guard_records"))
+    wf.ensure_index()
+    app = create_app()
+    app.dependency_overrides[deps.get_workflow] = lambda: wf
+    monkeypatch.setattr("evidence_rag.api.routes.proposals.get_prana_client", lambda: FakePrana())
+    monkeypatch.setattr(api_config.api_settings, "auth_strict_rs256", False)
+    monkeypatch.setattr(api_config.api_settings, "auth_tantra_eddsa_only", False)
+
+    client = TestClient(app)
+    dev_headers = {"Authorization": "Bearer cmo-session-dev-token"}
+
+    try:
+        # 1. Authorized non-prod TEST-INDEP-* approve & reject skip PRANA telemetry while preserving state
+        for idx, action in enumerate(("approve", "reject"), start=1):
+            pid = f"TEST-INDEP-00{idx}"
+            wf.record_store.save_record(_sample_record(pid))
+            emitted.clear()
+            resp = client.post(
+                f"/api/v1/proposals/{pid}/{action}",
+                headers=dev_headers,
+                json={"reviewer_identity": "Samsoorya QA", "decision_notes": "Independent verification"},
+            )
+            assert resp.status_code == 200
+            assert resp.json()["status"] == ("APPROVED" if action == "approve" else "REJECTED")
+            assert emitted == []
+
+        # 2. Normal proposal emits PRANA telemetry
+        normal_id = "REQ-PROD-001"
+        wf.record_store.save_record(_sample_record(normal_id))
+        emitted.clear()
+        resp_norm = client.post(
+            f"/api/v1/proposals/{normal_id}/approve",
+            headers=dev_headers,
+            json={"reviewer_identity": "Aditi Rao", "decision_notes": "Approved"},
+        )
+        assert resp_norm.status_code == 200
+        assert len(emitted) == 2
+        assert emitted[0]["event_type"] == "approval_granted"
+
+        # 3. Production non-admin user cannot bypass PRANA telemetry via TEST-INDEP-* prefix
+        priv, pub_pem, _ = _ed_pair()
+        replay_store = JtiReplayStore(str(tmp_path / "prana_prod_bypass.db"))
+        monkeypatch.setattr(api_config.api_settings, "environment", "production")
+        monkeypatch.setattr(api_config.api_settings, "auth_tantra_eddsa_only", True)
+        monkeypatch.setattr(api_config.api_settings, "auth_jwt_public_key", pub_pem)
+        monkeypatch.setattr(api_config.api_settings, "auth_replay_db_path", str(tmp_path / "prana_prod_bypass.db"))
+        reset_jti_replay_store()
+
+        op_tok = _ed_token(
+            priv,
+            sub="Aditi Rao",
+            iss="https://sarathi.bhiv.internal/authority",
+            aud="cmo",
+            roles=["operator", "reviewer"],
+        )
+        bypass_id = "TEST-INDEP-BYPASS-01"
+        wf.record_store.save_record(_sample_record(bypass_id))
+        emitted.clear()
+        resp_bypass = client.post(
+            f"/api/v1/proposals/{bypass_id}/approve",
+            headers={"Authorization": f"Bearer {op_tok}"},
+            json={"reviewer_identity": "Aditi Rao", "decision_notes": "Attempt bypass"},
+        )
+        assert resp_bypass.status_code == 200
+        assert len(emitted) == 2  # Telemetry NOT skipped for non-admin in production
+        assert replay_store is not None
+    finally:
+        app.dependency_overrides.clear()
+        reset_jti_replay_store()

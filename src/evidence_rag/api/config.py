@@ -104,13 +104,13 @@ class APISettings(BaseModel):
     auth_jwt_issuers: str = Field(
         default_factory=lambda: os.getenv(
             "AUTH_ISSUER",
-            "tantra-sarathi,masterdb,masterdb-production,masterdb-local",
+            "https://sarathi.bhiv.internal/authority,tantra-sarathi,masterdb,masterdb-production,masterdb-local",
         ).strip()
     )
     auth_jwt_audiences: str = Field(
         default_factory=lambda: os.getenv(
             "AUTH_JWT_AUDIENCE",
-            "masterdb,tantra-bridge,masterdb-production,cmo-agent",
+            "cmo,masterdb,tantra-bridge,masterdb-production,cmo-agent",
         ).strip()
     )
     cmo_execution_enabled: bool = Field(

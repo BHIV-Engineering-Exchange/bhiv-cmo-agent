@@ -1,6 +1,6 @@
 """Proposal lifecycle routes: intake evaluation, approval, rejection, replay, and audit."""
 import uuid
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -10,13 +10,14 @@ from evidence_rag.api.schemas import (
     ProposalRejectionRequest,
 )
 from evidence_rag.workflow_schemas import WorkflowRequest, WorkflowRecord, WorkflowStatus
+from evidence_rag.api.config import is_production_environment
 from evidence_rag.api.dependencies import (
     get_prana_client,
     get_workflow,
     resolve_identity_from_raw_token,
     verify_tantra_token,
 )
-from evidence_rag.api.security import ReviewerIdentityMismatchError, bind_identity_to_reviewer
+from evidence_rag.api.security import ReviewerIdentityMismatchError, TantraIdentity, bind_identity_to_reviewer
 from evidence_rag.workflow import DecisionWorkflow, validate_reviewer_identity
 from evidence_rag.logging_config import setup_logger
 
@@ -56,14 +57,19 @@ def evaluate_proposal(
         metadata=metadata
     )
 
+    skip_prana = False
+    if request_id.strip().upper().startswith("TEST-INDEP-") and isinstance(token, str):
+        caller_identity = resolve_identity_from_raw_token(token)
+        skip_prana = _should_skip_prana_telemetry(request_id, caller_identity)
     prana = get_prana_client()
-    prana.emit_transition(
-        "cmo_execution_started",
-        entity_id=request_id,
-        trace_id=request_id,
-        actor=req.submitted_by or "analyst",
-        payload={"title": req.title, "department": req.department or "Marketing"},
-    )
+    if not skip_prana:
+        prana.emit_transition(
+            "cmo_execution_started",
+            entity_id=request_id,
+            trace_id=request_id,
+            actor=req.submitted_by or "analyst",
+            payload={"title": req.title, "department": req.department or "Marketing"},
+        )
 
     record = workflow.evaluate_proposal(wf_req)
     # Verification of hard stop: Must not be auto-approved
@@ -78,15 +84,27 @@ def evaluate_proposal(
         if record.status in (WorkflowStatus.INVALID_REQUEST, WorkflowStatus.INDEX_UNAVAILABLE)
         else "state_changed"
     )
-    prana.emit_transition(
-        transition_event,
-        entity_id=record.request_id,
-        trace_id=record.trace_id,
-        actor=req.submitted_by or "analyst",
-        payload={"workflow_status": record.status.value},
-    )
+    if not skip_prana:
+        prana.emit_transition(
+            transition_event,
+            entity_id=record.request_id,
+            trace_id=record.trace_id,
+            actor=req.submitted_by or "analyst",
+            payload={"workflow_status": record.status.value},
+        )
 
     return record
+
+
+def _should_skip_prana_telemetry(proposal_id: str, identity: TantraIdentity) -> bool:
+    """Skip PRANA telemetry only for authorized TEST-INDEP-* test proposals (preventing prod bypass)."""
+    if not (proposal_id or "").strip().upper().startswith("TEST-INDEP-"):
+        return False
+    if not is_production_environment():
+        return True
+    allowed_roles = {"admin", "bhiv-admin", "tantra-evaluator"}
+    caller_roles = {r.strip().lower() for r in (identity.roles or [])}
+    return bool(caller_roles & allowed_roles)
 
 
 def _apply_bound_decision(
@@ -127,21 +145,22 @@ def _apply_bound_decision(
         else:
             updated.history.append(identity_event)
         updated = workflow.record_store.save_record(updated)
-        prana = get_prana_client()
-        prana.emit_transition(
-            "approval_granted" if decision == "APPROVED" else "approval_rejected",
-            entity_id=proposal_id,
-            trace_id=updated.trace_id,
-            actor=clean_reviewer,
-            payload={"decision": decision, **binding_meta},
-        )
-        prana.emit_transition(
-            "completed",
-            entity_id=proposal_id,
-            trace_id=updated.trace_id,
-            actor=clean_reviewer,
-            payload={"status": updated.status.value},
-        )
+        if not _should_skip_prana_telemetry(proposal_id, caller_identity):
+            prana = get_prana_client()
+            prana.emit_transition(
+                "approval_granted" if decision == "APPROVED" else "approval_rejected",
+                entity_id=proposal_id,
+                trace_id=updated.trace_id,
+                actor=clean_reviewer,
+                payload={"decision": decision, **binding_meta},
+            )
+            prana.emit_transition(
+                "completed",
+                entity_id=proposal_id,
+                trace_id=updated.trace_id,
+                actor=clean_reviewer,
+                payload={"status": updated.status.value},
+            )
         return updated
     except ValueError as e:
         if "already finalized" in str(e).lower():
