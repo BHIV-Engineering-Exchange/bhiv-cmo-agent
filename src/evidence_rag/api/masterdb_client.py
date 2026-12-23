@@ -84,6 +84,8 @@ class MasterDBPersistenceAdapter(RecordStore):
         self.pravah_sync_log: List[Dict[str, Any]] = []
         self._idempotency_lock = threading.Lock()
         self._committed_idempotency_keys: Dict[str, Dict[str, Any]] = {}
+        self._remote_versions: Dict[str, int] = {}
+        self.last_remote_workflow_sync: Optional[Dict[str, Any]] = None
 
     def _is_self_loop_url(self) -> bool:
         """Detect self-referential port probes, and any loopback host in production."""
@@ -636,13 +638,186 @@ class MasterDBPersistenceAdapter(RecordStore):
                 "local_sync_log": list(self.pravah_sync_log[-limit:]),
             }
 
-    def save_record(self, record: WorkflowRecord) -> WorkflowRecord:
-        """Persist workflow record and sync valid PravahEvent; fail closed in production when remote sync fails."""
-        sync_rec = self._sync_audit_event(record)
-        if is_production_environment() and not self.allow_local_fallback and not sync_rec.get("synced"):
-            raise MasterDBPersistenceError(
-                f"Production MasterDB persistence failed ({sync_rec.get('status')}): {sync_rec.get('reason', 'remote sync required')}"
+    def _workflow_headers(
+        self,
+        *,
+        bearer_token: Optional[str] = None,
+        trace_id: Optional[str] = None,
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[int] = None,
+        tenant_id: Optional[str] = None,
+    ) -> Dict[str, str]:
+        headers = self._build_headers(bearer_token=bearer_token, trace_id=trace_id)
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
+        if if_match is not None:
+            headers["If-Match"] = f'"{if_match}"'
+        eff_tenant = (tenant_id if tenant_id is not None else api_settings.masterdb_tenant_id).strip()
+        if eff_tenant:
+            headers["X-Tenant-Id"] = eff_tenant
+        return headers
+
+    def create_remote_workflow(
+        self,
+        record: WorkflowRecord,
+        *,
+        bearer_token: Optional[str] = None,
+        idempotency_key: Optional[str] = None,
+        tenant_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Persist a new WorkflowRecord remotely via POST /cmo/workflows."""
+        if not self.base_url or self._is_self_loop_url():
+            return {"synced": False, "status": self._fallback_status(), "reason": "MASTERDB_URL unavailable or self-loop."}
+        idem = idempotency_key or f"create:{record.request_id}:{record.created_at}"
+        headers = self._workflow_headers(
+            bearer_token=bearer_token,
+            trace_id=record.trace_id,
+            idempotency_key=idem,
+            tenant_id=tenant_id,
+        )
+        try:
+            resp = self._request(
+                "POST",
+                "/cmo/workflows",
+                json_body={"record": record.model_dump(mode="json")},
+                headers=headers,
+                idempotent=True,
             )
+            if resp.status_code in (200, 201):
+                body = resp.json()
+                ver = int(body.get("version", 1))
+                self._remote_versions[record.request_id] = ver
+                res = {"synced": True, "status": "COMMITTED", "http_status": resp.status_code, "version": ver, "envelope": body}
+                self.last_remote_workflow_sync = res
+                return res
+            res = {"synced": False, "status": f"HTTP_{resp.status_code}", "http_status": resp.status_code, "reason": resp.text}
+            self.last_remote_workflow_sync = res
+            return res
+        except Exception as exc:
+            res = {"synced": False, "status": "UNREACHABLE", "reason": str(exc)}
+            self.last_remote_workflow_sync = res
+            return res
+
+    def get_remote_workflow(
+        self,
+        request_id: str,
+        *,
+        bearer_token: Optional[str] = None,
+        tenant_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Retrieve a WorkflowRecord remotely via GET /cmo/workflows/{request_id}."""
+        if not self.base_url or self._is_self_loop_url():
+            return {"connected": False, "status": self._fallback_status(), "record": None}
+        headers = self._workflow_headers(bearer_token=bearer_token, tenant_id=tenant_id)
+        try:
+            resp = self._request("GET", f"/cmo/workflows/{request_id}", headers=headers)
+            if resp.status_code == 200:
+                body = resp.json()
+                ver = int(body.get("version", 1))
+                self._remote_versions[request_id] = ver
+                return {"connected": True, "status": "OK", "version": ver, "envelope": body, "record": WorkflowRecord(**body["record"])}
+            return {"connected": True, "status": f"HTTP_{resp.status_code}", "http_status": resp.status_code, "record": None, "reason": resp.text}
+        except Exception as exc:
+            return {"connected": False, "status": "UNREACHABLE", "record": None, "reason": str(exc)}
+
+    def list_remote_workflows(
+        self,
+        *,
+        status_filter: Optional[str] = None,
+        department: Optional[str] = None,
+        limit: int = 50,
+        cursor: Optional[str] = None,
+        bearer_token: Optional[str] = None,
+        tenant_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """List tenant-scoped WorkflowRecords via GET /cmo/workflows."""
+        if not self.base_url or self._is_self_loop_url():
+            return {"connected": False, "status": self._fallback_status(), "items": [], "count": 0}
+        params: Dict[str, Any] = {"limit": limit}
+        if status_filter:
+            params["status"] = status_filter
+        if department:
+            params["department"] = department
+        if cursor:
+            params["cursor"] = cursor
+        headers = self._workflow_headers(bearer_token=bearer_token, tenant_id=tenant_id)
+        try:
+            resp = self._request("GET", "/cmo/workflows", params=params, headers=headers)
+            if resp.status_code == 200:
+                body = resp.json()
+                return {"connected": True, "status": "OK", **body}
+            return {"connected": True, "status": f"HTTP_{resp.status_code}", "items": [], "count": 0, "reason": resp.text}
+        except Exception as exc:
+            return {"connected": False, "status": "UNREACHABLE", "items": [], "count": 0, "reason": str(exc)}
+
+    def update_remote_workflow(
+        self,
+        record: WorkflowRecord,
+        *,
+        expected_version: Optional[int] = None,
+        bearer_token: Optional[str] = None,
+        idempotency_key: Optional[str] = None,
+        tenant_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Update a remote WorkflowRecord via PATCH /cmo/workflows/{request_id} with If-Match."""
+        if not self.base_url or self._is_self_loop_url():
+            return {"synced": False, "status": self._fallback_status(), "reason": "MASTERDB_URL unavailable or self-loop."}
+        ver = expected_version if expected_version is not None else self._remote_versions.get(record.request_id, 1)
+        idem = idempotency_key or f"update:{record.request_id}:{record.status.value}:{len(record.history)}"
+        headers = self._workflow_headers(
+            bearer_token=bearer_token,
+            trace_id=record.trace_id,
+            idempotency_key=idem,
+            if_match=ver,
+            tenant_id=tenant_id,
+        )
+        patch_body: Dict[str, Any] = {
+            "status": record.status.value,
+            "approval": record.approval.model_dump(mode="json") if record.approval else None,
+            "history": record.history,
+            "updated_at": record.updated_at,
+        }
+        try:
+            resp = self._request(
+                "PATCH",
+                f"/cmo/workflows/{record.request_id}",
+                json_body=patch_body,
+                headers=headers,
+                idempotent=True,
+            )
+            if resp.status_code == 200:
+                body = resp.json()
+                new_ver = int(body.get("version", ver + 1))
+                self._remote_versions[record.request_id] = new_ver
+                res = {"synced": True, "status": "COMMITTED", "http_status": 200, "version": new_ver, "envelope": body}
+                self.last_remote_workflow_sync = res
+                return res
+            res = {"synced": False, "status": f"HTTP_{resp.status_code}", "http_status": resp.status_code, "reason": resp.text}
+            self.last_remote_workflow_sync = res
+            return res
+        except Exception as exc:
+            res = {"synced": False, "status": "UNREACHABLE", "reason": str(exc)}
+            self.last_remote_workflow_sync = res
+            return res
+
+    def save_record(self, record: WorkflowRecord) -> WorkflowRecord:
+        """Persist workflow record remotely (/cmo/workflows + /pravah/events); fail closed in prod."""
+        wf_sync = (
+            self.update_remote_workflow(record)
+            if record.request_id in self._remote_versions
+            else self.create_remote_workflow(record)
+        )
+        sync_rec = self._sync_audit_event(record)
+        if is_production_environment() and not self.allow_local_fallback:
+            if not wf_sync.get("synced"):
+                raise MasterDBPersistenceError(
+                    f"Production MasterDB persistence failed (WorkflowRecord {wf_sync.get('status')}): "
+                    f"{wf_sync.get('reason', 'remote /cmo/workflows sync required')}"
+                )
+            if not sync_rec.get("synced"):
+                raise MasterDBPersistenceError(
+                    f"Production MasterDB persistence failed ({sync_rec.get('status')}): {sync_rec.get('reason', 'remote sync required')}"
+                )
         saved = super().save_record(record)
         return saved
 
@@ -677,12 +852,23 @@ class MasterDBPersistenceAdapter(RecordStore):
         request_id: str,
         decision: ApprovalDecision,
     ) -> Optional[WorkflowRecord]:
-        """Record human manager approval or rejection and sync Pravah event to MASTERDB."""
+        """Record human manager approval or rejection and sync /cmo/workflows + Pravah event."""
         updated = super().record_decision(request_id, decision)
         if updated:
+            wf_sync = (
+                self.update_remote_workflow(updated)
+                if updated.request_id in self._remote_versions
+                else self.create_remote_workflow(updated)
+            )
             sync_rec = self._sync_audit_event(updated)
-            if is_production_environment() and not self.allow_local_fallback and not sync_rec.get("synced"):
-                raise MasterDBPersistenceError(
-                    f"Production MasterDB decision sync failed ({sync_rec.get('status')}): {sync_rec.get('reason', 'remote sync required')}"
-                )
+            if is_production_environment() and not self.allow_local_fallback:
+                if not wf_sync.get("synced"):
+                    raise MasterDBPersistenceError(
+                        f"Production MasterDB decision workflow sync failed ({wf_sync.get('status')}): "
+                        f"{wf_sync.get('reason', 'remote /cmo/workflows sync required')}"
+                    )
+                if not sync_rec.get("synced"):
+                    raise MasterDBPersistenceError(
+                        f"Production MasterDB decision sync failed ({sync_rec.get('status')}): {sync_rec.get('reason', 'remote sync required')}"
+                    )
         return updated

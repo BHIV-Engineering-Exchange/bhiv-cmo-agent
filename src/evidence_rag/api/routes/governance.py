@@ -19,11 +19,11 @@ from evidence_rag.api.cmo_schemas import (
 from evidence_rag.api.cmo_store import CMOStore, get_cmo_store
 from evidence_rag.api.dependencies import (
     get_prana_client,
-    resolve_identity_from_raw_token,
+    resolve_tantra_identity,
     verify_tantra_token,
 )
 from evidence_rag.api.prana_client import should_skip_prana_telemetry
-from evidence_rag.api.security import ReviewerIdentityMismatchError, bind_identity_to_reviewer
+from evidence_rag.api.security import ReviewerIdentityMismatchError, TantraIdentity, bind_identity_to_reviewer
 from evidence_rag.logging_config import setup_logger
 
 logger = setup_logger("evidence_rag.api.routes.governance")
@@ -67,7 +67,7 @@ def sign_off_gate_decision(
     decision_id: str,
     req: GateSignOffRequest,
     store: CMOStore = Depends(get_cmo_store),
-    token: str = Depends(verify_tantra_token),
+    caller_identity: TantraIdentity = Depends(resolve_tantra_identity),
 ) -> GateSignOffResponse:
     """Sign off on a pending decision in the 5-Gate Authority Queue.
 
@@ -78,7 +78,6 @@ def sign_off_gate_decision(
     - Appends immutable audit entry to decision history
     """
     try:
-        caller_identity = resolve_identity_from_raw_token(token)
         bound_signer, binding_meta = bind_identity_to_reviewer(req.signer_identity, caller_identity)
         req_bound = req.model_copy(update={"signer_identity": bound_signer})
         sign_off = store.sign_off_decision(decision_id, req_bound)
