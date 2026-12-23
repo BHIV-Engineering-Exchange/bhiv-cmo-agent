@@ -13,10 +13,25 @@ from typing import Any, Dict, List, Optional
 import uuid
 import httpx
 
-from evidence_rag.api.config import api_settings
+from evidence_rag.api.config import api_settings, is_production_environment
 from evidence_rag.logging_config import setup_logger
 
 logger = setup_logger("evidence_rag.api.prana_client")
+
+_AUTHORIZED_TEST_INDEP_ROLES = frozenset({"admin", "bhiv-admin", "tantra-evaluator"})
+
+
+def should_skip_prana_telemetry(entity_id: str, identity: Optional[Any] = None) -> bool:
+    """Centralized guard: skip PRANA telemetry only for authorized TEST-INDEP-* test items."""
+    if not (entity_id or "").strip().upper().startswith("TEST-INDEP-"):
+        return False
+    if not is_production_environment():
+        return True
+    if identity is None:
+        return False
+    caller_roles = {str(r).strip().lower() for r in (getattr(identity, "roles", None) or [])}
+    return bool(caller_roles & _AUTHORIZED_TEST_INDEP_ROLES)
+
 
 PRANA_TRANSITION_EVENTS = frozenset({
     "cmo_execution_started",

@@ -476,6 +476,26 @@ def test_test_indep_prana_telemetry_skip_guard(tmp_path, monkeypatch):
         assert resp_bypass.status_code == 200
         assert len(emitted) == 2  # Telemetry NOT skipped for non-admin in production
         assert replay_store is not None
+
+        # 4. Authorized tantra-evaluator in production CAN skip TEST-INDEP-* telemetry
+        eval_tok = _ed_token(
+            priv,
+            sub="tantra-evaluator",
+            iss="https://sarathi.bhiv.internal/authority",
+            aud="cmo",
+            roles=["tantra-evaluator"],
+        )
+        auth_test_id = "TEST-INDEP-AUTH-01"
+        wf.record_store.save_record(_sample_record(auth_test_id))
+        emitted.clear()
+        resp_auth_skip = client.post(
+            f"/api/v1/proposals/{auth_test_id}/reject",
+            headers={"Authorization": f"Bearer {eval_tok}"},
+            json={"reviewer_identity": "Samsoorya QA", "decision_notes": "Authorized independent test"},
+        )
+        assert resp_auth_skip.status_code == 200
+        assert resp_auth_skip.json()["status"] == "REJECTED"
+        assert emitted == []
     finally:
         app.dependency_overrides.clear()
         reset_jti_replay_store()

@@ -10,13 +10,13 @@ from evidence_rag.api.schemas import (
     ProposalRejectionRequest,
 )
 from evidence_rag.workflow_schemas import WorkflowRequest, WorkflowRecord, WorkflowStatus
-from evidence_rag.api.config import is_production_environment
 from evidence_rag.api.dependencies import (
     get_prana_client,
     get_workflow,
     resolve_identity_from_raw_token,
     verify_tantra_token,
 )
+from evidence_rag.api.prana_client import should_skip_prana_telemetry
 from evidence_rag.api.security import ReviewerIdentityMismatchError, TantraIdentity, bind_identity_to_reviewer
 from evidence_rag.workflow import DecisionWorkflow, validate_reviewer_identity
 from evidence_rag.logging_config import setup_logger
@@ -97,14 +97,8 @@ def evaluate_proposal(
 
 
 def _should_skip_prana_telemetry(proposal_id: str, identity: TantraIdentity) -> bool:
-    """Skip PRANA telemetry only for authorized TEST-INDEP-* test proposals (preventing prod bypass)."""
-    if not (proposal_id or "").strip().upper().startswith("TEST-INDEP-"):
-        return False
-    if not is_production_environment():
-        return True
-    allowed_roles = {"admin", "bhiv-admin", "tantra-evaluator"}
-    caller_roles = {r.strip().lower() for r in (identity.roles or [])}
-    return bool(caller_roles & allowed_roles)
+    """Delegate TEST-INDEP-* telemetry skip guard to centralized prana_client helper."""
+    return should_skip_prana_telemetry(proposal_id, identity)
 
 
 def _apply_bound_decision(
