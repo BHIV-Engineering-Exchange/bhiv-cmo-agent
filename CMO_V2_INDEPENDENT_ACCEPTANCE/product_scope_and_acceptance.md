@@ -7,7 +7,7 @@
 | **Coordinators / Verifiers** | **Nupur** (MDU / Coordination), **Samsoorya** (Independent Deployment & Runtime Verification) |
 | **Subject** | CMO V2 — VAJRA Immutability Integration and Independent Full-Spectrum Product Acceptance Testing |
 | **Execution Phases** | `Learn → Build → Integrate → Test → Document → Handover` (tracked in **SETU PMC**) |
-| **Document Status** | **DRAFT FOR PO REVIEW & INDEPENDENT TEST PACKAGE** |
+| **Document Status** | **FINAL / FROZEN (v1.0)** |
 
 ---
 
