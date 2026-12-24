@@ -29,6 +29,8 @@ def should_skip_prana_telemetry(entity_id: str, identity: Optional[Any] = None) 
         return True
     if identity is None:
         return False
+    if getattr(identity, "evaluator_id", None) == "bhiv.cmo.e2e_client.test.v1":
+        return True
     caller_roles = {str(r).strip().lower() for r in (getattr(identity, "roles", None) or [])}
     return bool(caller_roles & _AUTHORIZED_TEST_INDEP_ROLES)
 

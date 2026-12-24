@@ -133,10 +133,7 @@ class APISettings(BaseModel):
         default_factory=lambda: int(os.getenv("SARATHI_CLOCK_SKEW_SECONDS", "5"))
     )
     sarathi_caller_entitlements_json: str = Field(
-        default_factory=lambda: os.getenv(
-            "SARATHI_CALLER_ENTITLEMENTS_JSON",
-            '{"bhiv.cmo.e2e_client.test.v1":["cmo.intelligence.read@v1","cmo.artha.read@v1","cmo.ops.plan@v1","cmo.proposal.evaluate@v1","cmo.gate.approve@v1"],"bhiv.biqos.bff.prod.v1":["cmo.intelligence.read@v1","cmo.artha.read@v1","cmo.ops.plan@v1","cmo.proposal.evaluate@v1","cmo.gate.approve@v1"],"bhiv.tantra.execution.prod.v1":["cmo.execution.handoff@v1"]}',
-        ).strip()
+        default_factory=lambda: os.getenv("SARATHI_CALLER_ENTITLEMENTS_JSON", "{}").strip()
     )
     cmo_execution_enabled: bool = Field(
         default_factory=lambda: os.getenv("CMO_EXECUTION_ENABLED", "false").lower() in ("true", "1", "yes")

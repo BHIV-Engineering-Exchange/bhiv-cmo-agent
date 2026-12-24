@@ -55,8 +55,14 @@ def get_verified_identity(identity: TantraIdentity = Depends(resolve_tantra_iden
 def negotiate_masterdb_token(
     req: MasterDBTokenRequest,
     adapter: MasterDBPersistenceAdapter = Depends(get_persistence_adapter),
+    identity: TantraIdentity = Depends(resolve_tantra_identity),
 ):
-    """Exchange caller credentials against MASTERDB POST /auth/token without storing passwords."""
+    """Exchange caller-supplied credentials against MASTERDB POST /auth/token (authenticated callers only)."""
+    if not req.password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Explicit password is required; CMO service credentials are not issued to callers.",
+        )
     result = adapter.request_service_token(actor=req.actor, password=req.password)
     status_code = result.get("status_code")
     if not result.get("ok"):

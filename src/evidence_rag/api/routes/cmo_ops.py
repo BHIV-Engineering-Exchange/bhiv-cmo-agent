@@ -35,9 +35,10 @@ from evidence_rag.api.dependencies import (
     get_ops_store,
     get_prana_client,
     get_workflow,
-    resolve_identity_from_raw_token,
+    require_tantra_identity,
     verify_tantra_token,
 )
+from evidence_rag.api.security import TantraIdentity
 from evidence_rag.api.ecosystem_clients import CXOReceiverClient
 from evidence_rag.schemas import ResponseStatus
 from evidence_rag.workflow import DecisionWorkflow
@@ -90,7 +91,7 @@ def create_campaign_plan(
     response: Response,
     workflow: DecisionWorkflow = Depends(get_workflow),
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1")),
 ) -> CampaignPlanRecord:
     """Create a structured campaign plan grounded in approved policy/channel evidence."""
     if req.end_date < req.start_date:
@@ -99,7 +100,6 @@ def create_campaign_plan(
             detail="Campaign end_date cannot precede start_date.",
         )
 
-    caller = resolve_identity_from_raw_token(token)
     plan_id = _new_trace("PLN-CMO")
     trace_id = _new_trace("TRC-PLN")
 
@@ -204,7 +204,7 @@ def create_content_brief(
     response: Response,
     workflow: DecisionWorkflow = Depends(get_workflow),
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1")),
 ) -> ContentBriefRecord:
     """Create a grounded content brief/draft held at DRAFT_AWAITING_APPROVAL (no external publishing)."""
     if req.campaign_plan_id:
@@ -215,7 +215,6 @@ def create_content_brief(
                 detail=f"Referenced campaign_plan_id '{req.campaign_plan_id}' not found.",
             )
 
-    caller = resolve_identity_from_raw_token(token)
     brief_id = _new_trace("BRF-CMO")
     trace_id = _new_trace("TRC-BRF")
 
@@ -290,7 +289,7 @@ def create_calendar_entry(
     req: ChannelCalendarEntryRequest,
     response: Response,
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1")),
 ) -> ChannelCalendarEntry:
     """Schedule a planned channel calendar slot held at PLANNED_AWAITING_APPROVAL."""
     if req.campaign_plan_id and not ops_store.get_item("campaign_plans", "plan_id", req.campaign_plan_id):
@@ -298,7 +297,6 @@ def create_calendar_entry(
     if req.brief_id and not ops_store.get_item("content_briefs", "brief_id", req.brief_id):
         raise HTTPException(status_code=404, detail=f"Content brief '{req.brief_id}' not found.")
 
-    caller = resolve_identity_from_raw_token(token)
     entry_id = _new_trace("CAL-CMO")
     trace_id = _new_trace("TRC-CAL")
 
@@ -350,13 +348,12 @@ def create_internal_task(
     req: InternalTaskRequest,
     response: Response,
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1")),
 ) -> InternalTaskRecord:
     """Create a traceable internal marketing/GTM task with owner and dependencies."""
     if req.related_plan_id and not ops_store.get_item("campaign_plans", "plan_id", req.related_plan_id):
         raise HTTPException(status_code=404, detail=f"Related campaign plan '{req.related_plan_id}' not found.")
 
-    caller = resolve_identity_from_raw_token(token)
     task_id = _new_trace("TSK-CMO")
     trace_id = _new_trace("TRC-TSK")
     now_iso = utc_now_iso()
@@ -430,14 +427,13 @@ def update_internal_task_status(
     req: InternalTaskStatusUpdateRequest,
     response: Response,
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1")),
 ) -> InternalTaskRecord:
     """Transition an internal task status cleanly and append an audit history entry."""
     found = ops_store.get_item("internal_tasks", "task_id", task_id)
     if not found:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Task '{task_id}' not found.")
 
-    caller = resolve_identity_from_raw_token(token)
     now_iso = utc_now_iso()
     record = InternalTaskRecord(**found)
     prior_status = record.status.value
@@ -476,7 +472,7 @@ def execute_cxo_exchange(
     artha: ArthaClient = Depends(get_artha_client),
     cxo_client: CXOReceiverClient = Depends(get_cxo_client),
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1")),
 ) -> CXOExchangeRecord:
     """Create an auditable cross-CXO exchange envelope without simulating unverified services.
 
@@ -493,7 +489,6 @@ def execute_cxo_exchange(
             response.headers["X-Idempotent-Replay"] = "true"
             return rec
 
-    caller = resolve_identity_from_raw_token(token)
     request_id = _new_trace("CXO-REQ")
     trace_id = _new_trace("TRC-CXO")
     corr_id = req.correlation_id or trace_id
@@ -512,7 +507,7 @@ def execute_cxo_exchange(
     err_obj: Optional[Dict[str, Any]] = None
 
     if req.destination == CXOCounterpart.CFO_ARTHA:
-        econ = artha.get_economics_summary(bearer_token=token, trace_id=trace_id)
+        econ = artha.get_economics_summary(trace_id=trace_id)
         resp_payload = {
             "contract": econ.contract_name,
             "connection_status": econ.connection_status.value,
@@ -555,7 +550,6 @@ def execute_cxo_exchange(
             trace_id=trace_id,
             correlation_id=corr_id,
             idempotency_key=req.idempotency_key,
-            bearer_token=token,
         )
         if dispatch_res.get("ok"):
             exch_status = "ROUTED"

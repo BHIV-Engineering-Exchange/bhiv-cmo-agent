@@ -19,7 +19,7 @@ from evidence_rag.api.cmo_schemas import (
 from evidence_rag.api.cmo_store import CMOStore, get_cmo_store
 from evidence_rag.api.dependencies import (
     get_prana_client,
-    resolve_tantra_identity,
+    require_tantra_identity,
     verify_tantra_token,
 )
 from evidence_rag.api.prana_client import should_skip_prana_telemetry
@@ -67,7 +67,7 @@ def sign_off_gate_decision(
     decision_id: str,
     req: GateSignOffRequest,
     store: CMOStore = Depends(get_cmo_store),
-    caller_identity: TantraIdentity = Depends(resolve_tantra_identity),
+    caller_identity: TantraIdentity = Depends(require_tantra_identity("cmo.gate.approve@v1")),
 ) -> GateSignOffResponse:
     """Sign off on a pending decision in the 5-Gate Authority Queue.
 

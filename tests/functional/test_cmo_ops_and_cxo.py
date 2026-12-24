@@ -1,7 +1,9 @@
 """Functional and governance tests for CMO planning, content, calendar, tasks, and CXO exchanges."""
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
+from evidence_rag.api import config as api_config
 from evidence_rag.api import dependencies
 from evidence_rag.api.app import create_app
 from evidence_rag.api.artha_client import ArthaClient
@@ -11,6 +13,12 @@ from evidence_rag.record_store import RecordStore
 from evidence_rag.workflow import DecisionWorkflow
 
 AUTH_HEADERS = {"Authorization": "Bearer mock-rs256-test-token"}
+
+
+@pytest.fixture(autouse=True)
+def _enable_legacy_mock_auth(monkeypatch):
+    monkeypatch.setattr(api_config.api_settings, "auth_strict_rs256", False)
+    monkeypatch.setattr(api_config.api_settings, "auth_tantra_eddsa_only", False)
 
 
 def _build_isolated_ops_client(tmp_path, *, artha_live: bool = False):

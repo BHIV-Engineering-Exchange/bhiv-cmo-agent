@@ -88,19 +88,33 @@ def _sanitize_sarathi_text(value: Any, max_len: int = 128) -> Optional[str]:
     return cleaned[:max_len] if cleaned else None
 
 
-def _load_sarathi_pinned_keys(override: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+def _load_sarathi_pinned_keys(
+    override: Optional[Dict[str, str]] = None,
+    *,
+    raise_on_invalid: bool = False,
+) -> Dict[str, str]:
     """Return pinned Sarathi kid -> base64url Ed25519 public key `x` mapping."""
     if override is not None:
         return {str(k).strip(): str(v).strip() for k, v in override.items() if str(k).strip() and str(v).strip()}
     raw = (api_settings.sarathi_pinned_keys_json or "").strip()
     if not raw:
+        if raise_on_invalid:
+            raise JWTAuthError("SARATHI_PINNED_KEYS_JSON cannot be empty.")
         return {}
     try:
         parsed = json.loads(raw)
-        if isinstance(parsed, dict):
-            return {str(k).strip(): str(v).strip() for k, v in parsed.items() if str(k).strip() and str(v).strip()}
+        if not isinstance(parsed, dict) or not parsed:
+            raise ValueError("SARATHI_PINNED_KEYS_JSON must be a non-empty JSON object.")
+        cleaned = {str(k).strip(): str(v).strip() for k, v in parsed.items() if str(k).strip() and str(v).strip()}
+        if not cleaned:
+            raise ValueError("SARATHI_PINNED_KEYS_JSON contains no valid kid -> x entries.")
+        for kid_key, x_val in cleaned.items():
+            validate_ed25519_public_key(x_val)
+        return cleaned
     except Exception as exc:
         logger.warning("Failed to parse SARATHI_PINNED_KEYS_JSON: %s", exc)
+        if raise_on_invalid:
+            raise JWTAuthError(f"Invalid SARATHI_PINNED_KEYS_JSON: {exc}") from exc
     return {}
 
 
@@ -502,45 +516,51 @@ def _decode_verified_jwt(
         raise JWTAuthError(f"TANTRA authentication requires EdDSA; algorithm '{alg}' is rejected.")
 
     if alg in ("RS256", "EdDSA"):
-        active_pinned_keys = _load_sarathi_pinned_keys(pinned_keys)
-        asymmetric_key: Union[rsa.RSAPublicKey, ed25519.Ed25519PublicKey]
-        if alg == "EdDSA" and not public_key_pem and jwks_payload is None and kid and kid in active_pinned_keys:
-            asymmetric_key = _resolve_pinned_ed25519_key(kid, active_pinned_keys)
-        elif public_key_pem:
-            asymmetric_key = (
-                validate_ed25519_public_key(public_key_pem)
-                if alg == "EdDSA"
-                else validate_rsa_public_key(public_key_pem)
-            )
-        elif jwks_url or jwks_payload is not None:
-            asymmetric_key = resolve_key_from_jwks(
-                jwks_url or "",
-                alg=alg,
-                kid=kid,
-                jwks_payload=jwks_payload,
-            )
-        elif alg == "EdDSA" and active_pinned_keys:
-            asymmetric_key = _resolve_pinned_ed25519_key(kid, active_pinned_keys)
-        else:
-            log_security_audit("DENY", "DENY:MISSING_VERIFICATION_KEY", auth_method=alg)
-            raise JWTAuthError(
-                f"{alg} token supplied but neither AUTH_JWT_PUBLIC_KEY nor AUTH_JWKS_URL is configured."
-            )
-
-        leeway = api_settings.auth_clock_skew_seconds if tantra_eddsa_only else 300
         try:
             unverified_iss = jwt.decode(token, options={"verify_signature": False}).get("iss")
         except Exception:
             unverified_iss = None
         is_sarathi_authority = unverified_iss == api_settings.sarathi_issuer
+
+        active_pinned_keys = _load_sarathi_pinned_keys(
+            pinned_keys,
+            raise_on_invalid=is_sarathi_authority and pinned_keys is None,
+        )
+        asymmetric_key: Union[rsa.RSAPublicKey, ed25519.Ed25519PublicKey]
         if is_sarathi_authority:
             if alg != "EdDSA":
                 log_security_audit("DENY", "DENY:SARATHI_REQUIRES_EDDSA", auth_method=str(alg), issuer=str(unverified_iss))
                 raise JWTAuthError(f"Sarathi authority tokens require EdDSA; '{alg}' is rejected.")
+            if not active_pinned_keys:
+                log_security_audit("DENY", "DENY:MISSING_VERIFICATION_KEY", auth_method=alg, issuer=str(unverified_iss))
+                raise JWTAuthError("Sarathi pinned Ed25519 keys are not configured.")
+            # Sarathi v1.5 contract (N1): always verify Sarathi-issuer tokens strictly against pinned keys
+            asymmetric_key = _resolve_pinned_ed25519_key(kid, active_pinned_keys)
             leeway = min(api_settings.sarathi_clock_skew_seconds, 5)
-            # Sarathi v1.5 contract: never trust JWKS URL as source of truth when pinned keys are configured
-            if not public_key_pem and jwks_payload is None and active_pinned_keys:
+        else:
+            if alg == "EdDSA" and not public_key_pem and jwks_payload is None and kid and kid in active_pinned_keys:
                 asymmetric_key = _resolve_pinned_ed25519_key(kid, active_pinned_keys)
+            elif public_key_pem:
+                asymmetric_key = (
+                    validate_ed25519_public_key(public_key_pem)
+                    if alg == "EdDSA"
+                    else validate_rsa_public_key(public_key_pem)
+                )
+            elif jwks_url or jwks_payload is not None:
+                asymmetric_key = resolve_key_from_jwks(
+                    jwks_url or "",
+                    alg=alg,
+                    kid=kid,
+                    jwks_payload=jwks_payload,
+                )
+            elif alg == "EdDSA" and active_pinned_keys:
+                asymmetric_key = _resolve_pinned_ed25519_key(kid, active_pinned_keys)
+            else:
+                log_security_audit("DENY", "DENY:MISSING_VERIFICATION_KEY", auth_method=alg)
+                raise JWTAuthError(
+                    f"{alg} token supplied but neither AUTH_JWT_PUBLIC_KEY nor AUTH_JWKS_URL is configured."
+                )
+            leeway = api_settings.auth_clock_skew_seconds if tantra_eddsa_only else 300
         try:
             payload = jwt.decode(
                 token,
@@ -582,7 +602,7 @@ def _decode_verified_jwt(
             if exp is not None:
                 exp_ts = exp.timestamp() if isinstance(exp, datetime) else float(exp)
                 max_life = (
-                    api_settings.sarathi_max_token_lifetime_seconds
+                    min(api_settings.sarathi_max_token_lifetime_seconds, 60)
                     if is_sarathi_authority
                     else api_settings.auth_max_token_lifetime_seconds
                 )
@@ -611,7 +631,7 @@ def _decode_verified_jwt(
         aud_list = [aud] if isinstance(aud, str) else list(aud) if isinstance(aud, list) else []
         if not aud_list or not any(a in allowed_audiences for a in aud_list):
             raise JWTAuthError(f"Untrusted JWT audience claim '{aud}'.")
-        if iss == "https://sarathi.bhiv.internal/authority" and set(aud_list) != {"cmo"}:
+        if is_sarathi_authority and set(aud_list) != {"cmo"}:
             log_security_audit(
                 "DENY",
                 "DENY:SARATHI_AUDIENCE_MISMATCH",
@@ -624,8 +644,7 @@ def _decode_verified_jwt(
             )
 
         if is_sarathi_authority:
-            roles = payload.get("roles")
-            valid_roles = [r.strip() for r in roles if isinstance(r, str) and r.strip()] if isinstance(roles, list) else []
+            valid_roles = []
         else:
             roles = payload.get("roles")
             if not isinstance(roles, list):

@@ -116,8 +116,12 @@ def get_workflow() -> DecisionWorkflow:
     return _workflow_instance
 
 
-def resolve_tantra_identity(authorization: Optional[str] = Header(None)) -> TantraIdentity:
-    """Resolve and cryptographically validate a TANTRA/MASTERDB Bearer identity."""
+def _resolve_identity_with_policy(
+    authorization: Optional[str],
+    *,
+    required_policy: Optional[str] = None,
+) -> TantraIdentity:
+    """Resolve and cryptographically validate a TANTRA/MASTERDB Bearer identity, optionally enforcing policy."""
     if not api_settings.auth_enabled:
         return TantraIdentity(
             actor="auth-disabled",
@@ -145,13 +149,37 @@ def resolve_tantra_identity(authorization: Optional[str] = Header(None)) -> Tant
 
     token = parts[1].strip()
     try:
-        return verify_bearer_token(token)
+        return verify_bearer_token(token, required_policy=required_policy)
     except JWTAuthError as exc:
+        msg = str(exc)
+        is_policy_forbidden = (
+            "not entitled to policy_reference" in msg
+            or "Route requires policy_reference" in msg
+        )
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=str(exc),
-            headers={"WWW-Authenticate": "Bearer"},
+            status_code=status.HTTP_403_FORBIDDEN if is_policy_forbidden else status.HTTP_401_UNAUTHORIZED,
+            detail=msg,
+            headers=None if is_policy_forbidden else {"WWW-Authenticate": "Bearer"},
         ) from exc
+
+
+def resolve_tantra_identity(authorization: Optional[str] = Header(None)) -> TantraIdentity:
+    """Resolve and cryptographically validate a TANTRA/MASTERDB Bearer identity."""
+    return _resolve_identity_with_policy(authorization, required_policy=None)
+
+
+def require_tantra_identity(required_policy: Optional[str] = None):
+    """Dependency factory enforcing Sarathi route-level policy_reference when applicable."""
+    def _dep(authorization: Optional[str] = Header(None)) -> TantraIdentity:
+        return _resolve_identity_with_policy(authorization, required_policy=required_policy)
+    return _dep
+
+
+def require_tantra_token(required_policy: Optional[str] = None):
+    """Dependency factory enforcing Sarathi route-level policy_reference and returning raw token."""
+    def _dep(authorization: Optional[str] = Header(None)) -> str:
+        return _resolve_identity_with_policy(authorization, required_policy=required_policy).raw_token
+    return _dep
 
 
 def verify_tantra_token(authorization: Optional[str] = Header(None)) -> str:

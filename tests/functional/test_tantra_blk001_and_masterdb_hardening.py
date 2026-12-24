@@ -380,10 +380,13 @@ def test_masterdb_prod_self_loop_fallback_rejection_retries_and_dedup(tmp_path, 
 
 
 def test_sarathi_official_issuer_and_cmo_audience(tmp_path):
-    priv, pub_pem, _ = _ed_pair()
+    priv, _, jwk = _ed_pair()
+    pinned = {jwk["kid"]: jwk["x"]}
+    entitlements = {"bhiv.cmo.e2e_client.test.v1": {"cmo.intelligence.read@v1"}}
     replay_store = JtiReplayStore(str(tmp_path / "sarathi_iss_aud.db"))
     tok = _ed_token(
         priv,
+        kid=jwk["kid"],
         iss="https://sarathi.bhiv.internal/authority",
         aud="cmo",
         nbf_offset_s=0,
@@ -396,10 +399,14 @@ def test_sarathi_official_issuer_and_cmo_audience(tmp_path):
             "sarathi:execution_id": "exec-sarathi-1",
         },
     )
+    # N1: even if public_key_pem is set to a different key, Sarathi tokens verify strictly against pinned_keys
+    _, other_pub_pem, _ = _ed_pair()
     ident = verify_bearer_token(
         tok,
         tantra_eddsa_only=True,
-        public_key_pem=pub_pem,
+        public_key_pem=other_pub_pem,
+        pinned_keys=pinned,
+        caller_entitlements=entitlements,
         replay_store=replay_store,
     )
     assert ident.issuer == "https://sarathi.bhiv.internal/authority"
@@ -426,6 +433,7 @@ def test_test_indep_prana_telemetry_skip_guard(tmp_path, monkeypatch):
     app = create_app()
     app.dependency_overrides[deps.get_workflow] = lambda: wf
     monkeypatch.setattr("evidence_rag.api.routes.proposals.get_prana_client", lambda: FakePrana())
+    monkeypatch.setattr(api_config.api_settings, "environment", "development")
     monkeypatch.setattr(api_config.api_settings, "auth_strict_rs256", False)
     monkeypatch.setattr(api_config.api_settings, "auth_tantra_eddsa_only", False)
 
@@ -461,11 +469,13 @@ def test_test_indep_prana_telemetry_skip_guard(tmp_path, monkeypatch):
         assert emitted[0]["event_type"] == "approval_granted"
 
         # 3. Production non-admin user cannot bypass PRANA telemetry via TEST-INDEP-* prefix
-        priv, pub_pem, _ = _ed_pair()
+        priv, pub_pem, jwk = _ed_pair()
         replay_store = JtiReplayStore(str(tmp_path / "prana_prod_bypass.db"))
         monkeypatch.setattr(api_config.api_settings, "environment", "production")
         monkeypatch.setattr(api_config.api_settings, "auth_tantra_eddsa_only", True)
         monkeypatch.setattr(api_config.api_settings, "auth_jwt_public_key", pub_pem)
+        monkeypatch.setattr(api_config.api_settings, "sarathi_pinned_keys_json", json.dumps({jwk["kid"]: jwk["x"]}))
+        monkeypatch.setattr(api_config.api_settings, "sarathi_caller_entitlements_json", json.dumps({"bhiv.cmo.e2e_client.test.v1": ["cmo.gate.approve@v1"]}))
         monkeypatch.setattr(api_config.api_settings, "auth_replay_db_path", str(tmp_path / "prana_prod_bypass.db"))
         reset_jti_replay_store()
 
@@ -488,13 +498,13 @@ def test_test_indep_prana_telemetry_skip_guard(tmp_path, monkeypatch):
         assert len(emitted) == 2  # Telemetry NOT skipped for non-admin in production
         assert replay_store is not None
 
-        # 4. Authorized tantra-evaluator in production CAN skip TEST-INDEP-* telemetry
+        # 4. Authorized Sarathi test evaluator in production CAN skip TEST-INDEP-* telemetry (without roles)
         eval_tok = _ed_token(
             priv,
+            kid=jwk["kid"],
             sub="tantra-evaluator",
             iss="https://sarathi.bhiv.internal/authority",
             aud="cmo",
-            roles=["tantra-evaluator"],
             nbf_offset_s=0,
             exp_offset_s=60,
             extra={
@@ -574,7 +584,9 @@ def test_cmo_client_remote_workflows_crud_and_fail_closed(tmp_path, monkeypatch)
 
 
 def test_sarathi_authority_rejects_masterdb_audience_and_nonprod_local_failover_reporting(tmp_path, monkeypatch):
-    priv, pub_pem, _ = _ed_pair()
+    priv, _, jwk = _ed_pair()
+    pinned = {jwk["kid"]: jwk["x"]}
+    entitlements = {"bhiv.cmo.e2e_client.test.v1": {"cmo.intelligence.read@v1"}}
     replay_store = JtiReplayStore(str(tmp_path / "sarathi_aud.db"))
 
     # Valid Sarathi authority token with aud='cmo' succeeds
@@ -587,18 +599,20 @@ def test_sarathi_authority_rejects_masterdb_audience_and_nonprod_local_failover_
     }
     ok_tok = _ed_token(
         priv,
+        kid=jwk["kid"],
         iss="https://sarathi.bhiv.internal/authority",
         aud="cmo",
         nbf_offset_s=0,
         exp_offset_s=60,
         extra=v15_claims,
     )
-    ident = verify_bearer_token(ok_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+    ident = verify_bearer_token(ok_tok, tantra_eddsa_only=True, pinned_keys=pinned, caller_entitlements=entitlements, replay_store=replay_store)
     assert ident.issuer == "https://sarathi.bhiv.internal/authority"
 
     # Sarathi authority token with aud='masterdb' or mixed ['cmo', 'masterdb'] is rejected on CMO path
     bad_aud_tok = _ed_token(
         priv,
+        kid=jwk["kid"],
         iss="https://sarathi.bhiv.internal/authority",
         aud="masterdb",
         nbf_offset_s=0,
@@ -606,10 +620,11 @@ def test_sarathi_authority_rejects_masterdb_audience_and_nonprod_local_failover_
         extra=v15_claims,
     )
     with pytest.raises(JWTAuthError, match="target audience 'cmo'"):
-        verify_bearer_token(bad_aud_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+        verify_bearer_token(bad_aud_tok, tantra_eddsa_only=True, pinned_keys=pinned, caller_entitlements=entitlements, replay_store=replay_store)
 
     mixed_aud_tok = _ed_token(
         priv,
+        kid=jwk["kid"],
         iss="https://sarathi.bhiv.internal/authority",
         aud=["cmo", "masterdb"],
         nbf_offset_s=0,
@@ -617,11 +632,12 @@ def test_sarathi_authority_rejects_masterdb_audience_and_nonprod_local_failover_
         extra=v15_claims,
     )
     with pytest.raises(JWTAuthError, match="target audience 'cmo'"):
-        verify_bearer_token(mixed_aud_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+        verify_bearer_token(mixed_aud_tok, tantra_eddsa_only=True, pinned_keys=pinned, caller_entitlements=entitlements, replay_store=replay_store)
 
     # Atomic JTI replay protection remains active throughout the 5s Sarathi clock-skew acceptance window
     skew_tok = _ed_token(
         priv,
+        kid=jwk["kid"],
         iss="https://sarathi.bhiv.internal/authority",
         aud="cmo",
         iat_offset_s=-62,
@@ -630,9 +646,9 @@ def test_sarathi_authority_rejects_masterdb_audience_and_nonprod_local_failover_
         jti="jti-clock-skew-window-1",
         extra=v15_claims,
     )
-    verify_bearer_token(skew_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+    verify_bearer_token(skew_tok, tantra_eddsa_only=True, pinned_keys=pinned, caller_entitlements=entitlements, replay_store=replay_store)
     with pytest.raises(JWTReplayError, match="replay"):
-        verify_bearer_token(skew_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
+        verify_bearer_token(skew_tok, tantra_eddsa_only=True, pinned_keys=pinned, caller_entitlements=entitlements, replay_store=replay_store)
 
     # Non-production local RecordStore failover preserves records.json without claiming remote persistence
     monkeypatch.setattr(api_config.api_settings, "environment", "development")
@@ -657,6 +673,7 @@ def test_sarathi_authority_rejects_masterdb_audience_and_nonprod_local_failover_
 def test_sarathi_v15_contract_pinned_keys_no_roles_and_entitlements(tmp_path):
     priv, _, jwk = _ed_pair()
     pinned = {jwk["kid"]: jwk["x"]}
+    entitlements = {"bhiv.cmo.e2e_client.test.v1": {"cmo.gate.approve@v1"}}
     replay_store = JtiReplayStore(str(tmp_path / "sarathi_v15.db"))
     now = datetime.now(timezone.utc)
 
@@ -685,6 +702,7 @@ def test_sarathi_v15_contract_pinned_keys_no_roles_and_entitlements(tmp_path):
         tok,
         tantra_eddsa_only=True,
         pinned_keys=pinned,
+        caller_entitlements=entitlements,
         replay_store=replay_store,
         required_policy="cmo.gate.approve@v1",
     )
@@ -697,20 +715,90 @@ def test_sarathi_v15_contract_pinned_keys_no_roles_and_entitlements(tmp_path):
 
     # 2. Unpinned kid is rejected
     with pytest.raises(JWTAuthError, match="pinned Sarathi key"):
-        verify_bearer_token(_sarathi_v15_tok(_kid="unknown-kid"), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)
+        verify_bearer_token(_sarathi_v15_tok(_kid="unknown-kid"), tantra_eddsa_only=True, pinned_keys=pinned, caller_entitlements=entitlements, replay_store=replay_store)
 
     # 3. Lowercase 'allow' verdict is rejected (must be exact 'ALLOW')
     with pytest.raises(JWTAuthError, match="exact 'ALLOW'"):
-        verify_bearer_token(_sarathi_v15_tok(**{"sarathi:verdict": "allow"}), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)
+        verify_bearer_token(_sarathi_v15_tok(**{"sarathi:verdict": "allow"}), tantra_eddsa_only=True, pinned_keys=pinned, caller_entitlements=entitlements, replay_store=replay_store)
 
     # 4. Unknown evaluator_id or unentitled policy_reference is rejected
     with pytest.raises(JWTAuthError, match="entitled caller"):
-        verify_bearer_token(_sarathi_v15_tok(**{"sarathi:evaluator_id": "unknown.caller"}), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)
+        verify_bearer_token(_sarathi_v15_tok(**{"sarathi:evaluator_id": "unknown.caller"}), tantra_eddsa_only=True, pinned_keys=pinned, caller_entitlements=entitlements, replay_store=replay_store)
     with pytest.raises(JWTAuthError, match="not entitled to policy_reference"):
-        verify_bearer_token(_sarathi_v15_tok(**{"sarathi:policy_reference": "cmo.execution.handoff@v1"}), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)
+        verify_bearer_token(_sarathi_v15_tok(**{"sarathi:policy_reference": "cmo.execution.handoff@v1"}), tantra_eddsa_only=True, pinned_keys=pinned, caller_entitlements=entitlements, replay_store=replay_store)
 
     # 5. Excessive lifetime (>60s) and nbf != iat are rejected
     with pytest.raises(JWTAuthError, match="lifetime exceeds"):
         verify_bearer_token(_sarathi_v15_tok(exp=now + timedelta(seconds=61)), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)
     with pytest.raises(JWTAuthError, match="nbf' must equal 'iat'"):
         verify_bearer_token(_sarathi_v15_tok(nbf=now - timedelta(seconds=5)), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)
+
+
+def test_sarathi_http_routes_single_verify_policy_and_auth_token_guard(tmp_path, monkeypatch):
+    from evidence_rag.api import dependencies as deps
+    from evidence_rag.api.cmo_ops_store import CMOOpsStore
+
+    priv, _, jwk = _ed_pair()
+    pinned_json = json.dumps({jwk["kid"]: jwk["x"]})
+    entitlements_json = json.dumps({
+        "bhiv.cmo.e2e_client.test.v1": ["cmo.ops.plan@v1", "cmo.intelligence.read@v1"],
+    })
+    replay_db = str(tmp_path / "http_sarathi_replay.db")
+    monkeypatch.setattr(api_config.api_settings, "auth_tantra_eddsa_only", True)
+    monkeypatch.setattr(api_config.api_settings, "auth_strict_rs256", True)
+    monkeypatch.setattr(api_config.api_settings, "sarathi_pinned_keys_json", pinned_json)
+    monkeypatch.setattr(api_config.api_settings, "sarathi_caller_entitlements_json", entitlements_json)
+    monkeypatch.setattr(api_config.api_settings, "auth_replay_db_path", replay_db)
+    reset_jti_replay_store()
+
+    app = create_app()
+    app.dependency_overrides[deps.get_ops_store] = lambda: CMOOpsStore(data_dir=tmp_path / "ops")
+    client = TestClient(app)
+
+    now = datetime.now(timezone.utc)
+
+    def _make_http_tok(policy: str) -> str:
+        return jwt.encode(
+            {
+                "iss": "https://sarathi.bhiv.internal/authority",
+                "aud": "cmo",
+                "sub": "bhiv.cmo.e2e_client.test.v1",
+                "iat": now,
+                "nbf": now,
+                "exp": now + timedelta(seconds=60),
+                "jti": f"jti-http-{uuid.uuid4().hex}",
+                "sarathi:verdict": "ALLOW",
+                "sarathi:evaluator_id": "bhiv.cmo.e2e_client.test.v1",
+                "sarathi:policy_reference": policy,
+            },
+            priv,
+            algorithm="EdDSA",
+            headers={"kid": jwk["kid"]},
+        )
+
+    try:
+        # B2: cmo_ops write route verifies token ONCE (201) and rejects replay (401)
+        ops_tok = _make_http_tok("cmo.ops.plan@v1")
+        task_payload = {
+            "title": "Sarathi B2 Test Task",
+            "description": "Verify single-use JTI succeeds on cmo_ops write route.",
+            "owner": "CMO Ops",
+            "department": "Marketing",
+            "due_date": "2026-12-31",
+        }
+        ok_resp = client.post("/api/v1/tasks", headers={"Authorization": f"Bearer {ops_tok}"}, json=task_payload)
+        assert ok_resp.status_code == 201, ok_resp.text
+        replay_resp = client.post("/api/v1/tasks", headers={"Authorization": f"Bearer {ops_tok}"}, json=task_payload)
+        assert replay_resp.status_code == 401
+
+        # M2: token with wrong policy_reference is refused with 403
+        read_tok = _make_http_tok("cmo.intelligence.read@v1")
+        forbidden_resp = client.post("/api/v1/tasks", headers={"Authorization": f"Bearer {read_tok}"}, json=task_payload)
+        assert forbidden_resp.status_code == 403
+
+        # M5: POST /auth/token requires authentication
+        unauth_token_resp = client.post("/api/v1/auth/token", json={"actor": "CMO_AGENT"})
+        assert unauth_token_resp.status_code == 401
+    finally:
+        app.dependency_overrides.clear()
+        reset_jti_replay_store()

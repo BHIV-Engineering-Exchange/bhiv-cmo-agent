@@ -13,6 +13,7 @@ from evidence_rag.api.dependencies import (
     get_niyantran_client,
     get_prana_client,
     get_workflow,
+    require_tantra_token,
     verify_tantra_token,
 )
 from evidence_rag.api.ecosystem_clients import NiyantranClient
@@ -99,7 +100,7 @@ def attempt_campaign_execution(
     req: ExecutionAttemptRequest,
     workflow: DecisionWorkflow = Depends(get_workflow),
     niyantran: NiyantranClient = Depends(get_niyantran_client),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.execution.handoff@v1")),
 ) -> Dict[str, Any]:
     """Fail-closed execution gate.
 
@@ -161,7 +162,6 @@ def attempt_campaign_execution(
             parameters=req.parameters,
             execution_id=req.execution_id,
             issued_at=req.issued_at,
-            auth_token=token,
         )
         if not exec_res.get("ok"):
             get_prana_client().emit_transition(

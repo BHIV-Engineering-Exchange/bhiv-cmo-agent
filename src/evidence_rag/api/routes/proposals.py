@@ -13,7 +13,7 @@ from evidence_rag.workflow_schemas import WorkflowRequest, WorkflowRecord, Workf
 from evidence_rag.api.dependencies import (
     get_prana_client,
     get_workflow,
-    resolve_tantra_identity,
+    require_tantra_identity,
     verify_tantra_token,
 )
 from evidence_rag.api.prana_client import should_skip_prana_telemetry
@@ -30,7 +30,7 @@ router = APIRouter(tags=["Proposal Governance"])
 def evaluate_proposal(
     req: ProposalEvaluateRequest,
     workflow: DecisionWorkflow = Depends(get_workflow),
-    identity: TantraIdentity = Depends(resolve_tantra_identity),
+    identity: TantraIdentity = Depends(require_tantra_identity("cmo.proposal.evaluate@v1")),
     token: Optional[str] = None,
 ) -> WorkflowRecord:
     """Submit a campaign proposal for automated evidence evaluation.
@@ -167,7 +167,7 @@ def approve_proposal(
     req: ProposalApprovalRequest,
     token: Optional[str] = None,
     workflow: DecisionWorkflow = Depends(get_workflow),
-    identity: TantraIdentity = Depends(resolve_tantra_identity),
+    identity: TantraIdentity = Depends(require_tantra_identity("cmo.gate.approve@v1")),
 ) -> WorkflowRecord:
     """Submit human managerial approval for a proposal in AWAITING_APPROVAL state.
 
@@ -216,7 +216,7 @@ def reject_proposal(
     req: ProposalRejectionRequest,
     token: Optional[str] = None,
     workflow: DecisionWorkflow = Depends(get_workflow),
-    identity: TantraIdentity = Depends(resolve_tantra_identity),
+    identity: TantraIdentity = Depends(require_tantra_identity("cmo.gate.approve@v1")),
 ) -> WorkflowRecord:
     """Submit human managerial rejection for a proposal with mandatory justification.
 
