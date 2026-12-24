@@ -7,7 +7,7 @@
 
 1. **CMO Baseline (Merged):** `BHIV-Engineering-Exchange/bhiv-cmo-agent` — PR #4 (`8a20a12`) & PR #5 (`8c87f45`) merged on `main`.
 2. **MasterDB (Merge 1st, Open):** `BHIV-Engineering-Exchange/bhiv-masterdb-ingestion-certification-service` — branch `feat/cmo-workflows-persistence` — **PR #31** (updated with `CMO_AGENT`-only entitlement, `with_for_update()` row locking, `AWAITING_APPROVAL` human decision guard, `CMO_AUTO_MIGRATE` production guard, and `app.state.cmo_service` fixture fix).
-3. **CMO Security Follow-Up (Merge 2nd, New PR):** `BHIV-Engineering-Exchange/bhiv-cmo-agent` — branch `feat/sarathi-security-followup` from `origin/main` (`8c87f45`) (enforces exclusive `aud=cmo` rejecting `aud=masterdb` and mixed `["cmo", "masterdb"]`, extends JTI replay retention across clock-skew `leeway`, and adds regression coverage).
+3. **CMO Security Follow-Up (Merge 2nd, PR #6 — Merge-Only Authorized by Partik):** `BHIV-Engineering-Exchange/bhiv-cmo-agent` — branch `feat/sarathi-security-followup` from `origin/main` (`8c87f45`) (enforces exclusive `aud=cmo` rejecting `aud=masterdb` and mixed `["cmo", "masterdb"]`, extends JTI replay retention across clock-skew `leeway`, adds regression coverage, and gates production `build`/`deploy`/`rollback` in `.github/workflows/cicd.yml` behind `workflow_dispatch` on `main` + protected `environment: production`).
 
 ## 2. Verification Results (Fresh Post-Edit Runs)
 
