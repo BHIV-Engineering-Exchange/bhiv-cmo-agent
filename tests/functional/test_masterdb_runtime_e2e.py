@@ -359,12 +359,15 @@ def test_masterdb_end_to_end_runtime_and_pravah_trace_preservation(tmp_path) -> 
         assert cap_resp.status_code == 200
         assert cap_resp.json()["capability"]["capability_id"] == "cap-cmo-marketing-intelligence"
 
-        # 2. MASTERDB /auth/token negotiation
-        tok_ok = client.post("/api/v1/auth/token", json={"actor": "CMO_AGENT", "password": "valid-secret"})
+        # 2. MASTERDB /auth/token negotiation (requires authenticated caller per M5)
+        tok_unauth = client.post("/api/v1/auth/token", json={"actor": "CMO_AGENT", "password": "valid-secret"})
+        assert tok_unauth.status_code == 401
+
+        tok_ok = client.post("/api/v1/auth/token", headers=AUTH_HEADERS, json={"actor": "CMO_AGENT", "password": "valid-secret"})
         assert tok_ok.status_code == 200
         assert tok_ok.json()["access_token"] == "masterdb-issued-jwt"
 
-        tok_bad = client.post("/api/v1/auth/token", json={"actor": "CMO_AGENT", "password": "wrong"})
+        tok_bad = client.post("/api/v1/auth/token", headers=AUTH_HEADERS, json={"actor": "CMO_AGENT", "password": "wrong"})
         assert tok_bad.status_code == 401
 
         # 3. Governed retrieval + digest verification + 5-pillar validation
