@@ -114,6 +114,30 @@ class APISettings(BaseModel):
             "cmo,masterdb,tantra-bridge,masterdb-production,cmo-agent",
         ).strip()
     )
+    sarathi_issuer: str = Field(
+        default_factory=lambda: os.getenv(
+            "SARATHI_ISSUER",
+            "https://sarathi.bhiv.internal/authority",
+        ).strip()
+    )
+    sarathi_pinned_keys_json: str = Field(
+        default_factory=lambda: os.getenv(
+            "SARATHI_PINNED_KEYS_JSON",
+            '{"34c9360e7c217c451550d82a78a2321fbe219e4e8ca7abedbabd64428ec4b164": "-n20blueFa_FLURCtxozlATby0PqafpgQy7b4cR-V8I"}',
+        ).strip()
+    )
+    sarathi_max_token_lifetime_seconds: int = Field(
+        default_factory=lambda: int(os.getenv("SARATHI_MAX_TOKEN_LIFETIME_SECONDS", "60"))
+    )
+    sarathi_clock_skew_seconds: int = Field(
+        default_factory=lambda: int(os.getenv("SARATHI_CLOCK_SKEW_SECONDS", "5"))
+    )
+    sarathi_caller_entitlements_json: str = Field(
+        default_factory=lambda: os.getenv(
+            "SARATHI_CALLER_ENTITLEMENTS_JSON",
+            '{"bhiv.cmo.e2e_client.test.v1":["cmo.intelligence.read@v1","cmo.artha.read@v1","cmo.ops.plan@v1","cmo.proposal.evaluate@v1","cmo.gate.approve@v1"],"bhiv.biqos.bff.prod.v1":["cmo.intelligence.read@v1","cmo.artha.read@v1","cmo.ops.plan@v1","cmo.proposal.evaluate@v1","cmo.gate.approve@v1"],"bhiv.tantra.execution.prod.v1":["cmo.execution.handoff@v1"]}',
+        ).strip()
+    )
     cmo_execution_enabled: bool = Field(
         default_factory=lambda: os.getenv("CMO_EXECUTION_ENABLED", "false").lower() in ("true", "1", "yes")
     )
@@ -202,8 +226,8 @@ def validate_runtime_configuration(settings: Optional["APISettings"] = None) -> 
         errors.append("AUTH_STRICT_RS256 or AUTH_TANTRA_EDDSA_ONLY must be true in production.")
     if not cfg.auth_replay_protection_enabled:
         errors.append("AUTH_REPLAY_PROTECTION_ENABLED must be true in production.")
-    if not (cfg.auth_jwt_public_key or cfg.auth_jwt_public_key_path or cfg.auth_jwks_url):
-        errors.append("One of AUTH_JWT_PUBLIC_KEY, AUTH_JWT_PUBLIC_KEY_PATH, or AUTH_JWKS_URL is required in production.")
+    if not (cfg.auth_jwt_public_key or cfg.auth_jwt_public_key_path or cfg.auth_jwks_url or cfg.sarathi_pinned_keys_json):
+        errors.append("One of AUTH_JWT_PUBLIC_KEY, AUTH_JWT_PUBLIC_KEY_PATH, AUTH_JWKS_URL, or SARATHI_PINNED_KEYS_JSON is required in production.")
     if cfg.auth_jwks_url and not cfg.auth_jwks_url.lower().startswith("https://"):
         errors.append("AUTH_JWKS_URL must use https:// in production.")
 

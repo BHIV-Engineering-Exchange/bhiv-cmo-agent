@@ -386,7 +386,15 @@ def test_sarathi_official_issuer_and_cmo_audience(tmp_path):
         priv,
         iss="https://sarathi.bhiv.internal/authority",
         aud="cmo",
-        roles=["ecosystem-reader"],
+        nbf_offset_s=0,
+        exp_offset_s=60,
+        extra={
+            "sarathi:verdict": "ALLOW",
+            "sarathi:evaluator_id": "bhiv.cmo.e2e_client.test.v1",
+            "sarathi:policy_reference": "cmo.intelligence.read@v1",
+            "sarathi:trace_id": "trc-sarathi-1",
+            "sarathi:execution_id": "exec-sarathi-1",
+        },
     )
     ident = verify_bearer_token(
         tok,
@@ -397,6 +405,8 @@ def test_sarathi_official_issuer_and_cmo_audience(tmp_path):
     assert ident.issuer == "https://sarathi.bhiv.internal/authority"
     assert ident.is_tantra_verified is True
     assert ident.auth_method == "EdDSA"
+    assert ident.evaluator_id == "bhiv.cmo.e2e_client.test.v1"
+    assert ident.policy_reference == "cmo.intelligence.read@v1"
 
 
 def test_test_indep_prana_telemetry_skip_guard(tmp_path, monkeypatch):
@@ -462,8 +472,8 @@ def test_test_indep_prana_telemetry_skip_guard(tmp_path, monkeypatch):
         op_tok = _ed_token(
             priv,
             sub="Aditi Rao",
-            iss="https://sarathi.bhiv.internal/authority",
-            aud="cmo",
+            iss="masterdb-production",
+            aud="cmo-agent",
             roles=["operator", "reviewer"],
         )
         bypass_id = "TEST-INDEP-BYPASS-01"
@@ -485,6 +495,15 @@ def test_test_indep_prana_telemetry_skip_guard(tmp_path, monkeypatch):
             iss="https://sarathi.bhiv.internal/authority",
             aud="cmo",
             roles=["tantra-evaluator"],
+            nbf_offset_s=0,
+            exp_offset_s=60,
+            extra={
+                "sarathi:verdict": "ALLOW",
+                "sarathi:evaluator_id": "bhiv.cmo.e2e_client.test.v1",
+                "sarathi:policy_reference": "cmo.gate.approve@v1",
+                "sarathi:trace_id": "trc-indep-1",
+                "sarathi:execution_id": "exec-indep-1",
+            },
         )
         auth_test_id = "TEST-INDEP-AUTH-01"
         wf.record_store.save_record(_sample_record(auth_test_id))
@@ -559,26 +578,57 @@ def test_sarathi_authority_rejects_masterdb_audience_and_nonprod_local_failover_
     replay_store = JtiReplayStore(str(tmp_path / "sarathi_aud.db"))
 
     # Valid Sarathi authority token with aud='cmo' succeeds
-    ok_tok = _ed_token(priv, iss="https://sarathi.bhiv.internal/authority", aud="cmo")
+    v15_claims = {
+        "sarathi:verdict": "ALLOW",
+        "sarathi:evaluator_id": "bhiv.cmo.e2e_client.test.v1",
+        "sarathi:policy_reference": "cmo.intelligence.read@v1",
+        "sarathi:trace_id": "trc-aud-1",
+        "sarathi:execution_id": "exec-aud-1",
+    }
+    ok_tok = _ed_token(
+        priv,
+        iss="https://sarathi.bhiv.internal/authority",
+        aud="cmo",
+        nbf_offset_s=0,
+        exp_offset_s=60,
+        extra=v15_claims,
+    )
     ident = verify_bearer_token(ok_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
     assert ident.issuer == "https://sarathi.bhiv.internal/authority"
 
     # Sarathi authority token with aud='masterdb' or mixed ['cmo', 'masterdb'] is rejected on CMO path
-    bad_aud_tok = _ed_token(priv, iss="https://sarathi.bhiv.internal/authority", aud="masterdb")
+    bad_aud_tok = _ed_token(
+        priv,
+        iss="https://sarathi.bhiv.internal/authority",
+        aud="masterdb",
+        nbf_offset_s=0,
+        exp_offset_s=60,
+        extra=v15_claims,
+    )
     with pytest.raises(JWTAuthError, match="target audience 'cmo'"):
         verify_bearer_token(bad_aud_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
 
-    mixed_aud_tok = _ed_token(priv, iss="https://sarathi.bhiv.internal/authority", aud=["cmo", "masterdb"])
+    mixed_aud_tok = _ed_token(
+        priv,
+        iss="https://sarathi.bhiv.internal/authority",
+        aud=["cmo", "masterdb"],
+        nbf_offset_s=0,
+        exp_offset_s=60,
+        extra=v15_claims,
+    )
     with pytest.raises(JWTAuthError, match="target audience 'cmo'"):
         verify_bearer_token(mixed_aud_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
 
-    # Atomic JTI replay protection remains active throughout the clock-skew acceptance window
+    # Atomic JTI replay protection remains active throughout the 5s Sarathi clock-skew acceptance window
     skew_tok = _ed_token(
         priv,
         iss="https://sarathi.bhiv.internal/authority",
         aud="cmo",
-        exp_offset_s=-20,
+        iat_offset_s=-62,
+        nbf_offset_s=-62,
+        exp_offset_s=-2,
         jti="jti-clock-skew-window-1",
+        extra=v15_claims,
     )
     verify_bearer_token(skew_tok, tantra_eddsa_only=True, public_key_pem=pub_pem, replay_store=replay_store)
     with pytest.raises(JWTReplayError, match="replay"):
@@ -602,3 +652,65 @@ def test_sarathi_authority_rejects_masterdb_audience_and_nonprod_local_failover_
     assert saved.request_id == "REQ-FAILOVER-01"
     assert (tmp_path / "dev_failover" / "records.json").exists()
     assert adapter.last_remote_workflow_sync["synced"] is False
+
+
+def test_sarathi_v15_contract_pinned_keys_no_roles_and_entitlements(tmp_path):
+    priv, _, jwk = _ed_pair()
+    pinned = {jwk["kid"]: jwk["x"]}
+    replay_store = JtiReplayStore(str(tmp_path / "sarathi_v15.db"))
+    now = datetime.now(timezone.utc)
+
+    def _sarathi_v15_tok(**overrides):
+        claims: Dict[str, Any] = {
+            "iss": "https://sarathi.bhiv.internal/authority",
+            "aud": "cmo",
+            "sub": "f1bcc56c-8c43-1545-6fbd-09a5c1aea680",
+            "iat": now,
+            "nbf": now,
+            "exp": now + timedelta(seconds=60),
+            "jti": f"jti-{uuid.uuid4().hex}",
+            "sarathi:verdict": "ALLOW",
+            "sarathi:evaluator_id": "bhiv.cmo.e2e_client.test.v1",
+            "sarathi:policy_reference": "cmo.gate.approve@v1",
+            "sarathi:trace_id": "trc-v15-01",
+            "sarathi:execution_id": "exec-v15-01",
+        }
+        claims.update(overrides)
+        kid = claims.pop("_kid", jwk["kid"])
+        return jwt.encode(claims, priv, algorithm="EdDSA", headers={"kid": kid} if kid else None)
+
+    # 1. Valid Sarathi v1.5 token without `roles`, verified strictly via pinned kid -> x
+    tok = _sarathi_v15_tok()
+    ident = verify_bearer_token(
+        tok,
+        tantra_eddsa_only=True,
+        pinned_keys=pinned,
+        replay_store=replay_store,
+        required_policy="cmo.gate.approve@v1",
+    )
+    assert ident.actor_type == "machine"
+    assert ident.roles == []
+    assert ident.evaluator_id == "bhiv.cmo.e2e_client.test.v1"
+    assert ident.policy_reference == "cmo.gate.approve@v1"
+    assert ident.trace_id == "trc-v15-01"
+    assert ident.execution_id == "exec-v15-01"
+
+    # 2. Unpinned kid is rejected
+    with pytest.raises(JWTAuthError, match="pinned Sarathi key"):
+        verify_bearer_token(_sarathi_v15_tok(_kid="unknown-kid"), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)
+
+    # 3. Lowercase 'allow' verdict is rejected (must be exact 'ALLOW')
+    with pytest.raises(JWTAuthError, match="exact 'ALLOW'"):
+        verify_bearer_token(_sarathi_v15_tok(**{"sarathi:verdict": "allow"}), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)
+
+    # 4. Unknown evaluator_id or unentitled policy_reference is rejected
+    with pytest.raises(JWTAuthError, match="entitled caller"):
+        verify_bearer_token(_sarathi_v15_tok(**{"sarathi:evaluator_id": "unknown.caller"}), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)
+    with pytest.raises(JWTAuthError, match="not entitled to policy_reference"):
+        verify_bearer_token(_sarathi_v15_tok(**{"sarathi:policy_reference": "cmo.execution.handoff@v1"}), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)
+
+    # 5. Excessive lifetime (>60s) and nbf != iat are rejected
+    with pytest.raises(JWTAuthError, match="lifetime exceeds"):
+        verify_bearer_token(_sarathi_v15_tok(exp=now + timedelta(seconds=61)), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)
+    with pytest.raises(JWTAuthError, match="nbf' must equal 'iat'"):
+        verify_bearer_token(_sarathi_v15_tok(nbf=now - timedelta(seconds=5)), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)

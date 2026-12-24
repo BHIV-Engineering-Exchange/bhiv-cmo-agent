@@ -71,10 +71,72 @@ class TantraIdentity(BaseModel):
     issuer: Optional[str] = None
     actor_type: str = "human"
     jti: Optional[str] = None
+    evaluator_id: Optional[str] = None
     policy_reference: Optional[str] = None
     verdict: Optional[str] = None
+    trace_id: Optional[str] = None
+    execution_id: Optional[str] = None
     is_tantra_verified: bool = False
     raw_token: str = Field(default="", exclude=True)
+
+
+def _sanitize_sarathi_text(value: Any, max_len: int = 128) -> Optional[str]:
+    """Bound and sanitize untrusted Sarathi header/claim text before logging."""
+    if not isinstance(value, str):
+        return None
+    cleaned = re.sub(r"[^A-Za-z0-9._:/\-]", "_", value.strip())
+    return cleaned[:max_len] if cleaned else None
+
+
+def _load_sarathi_pinned_keys(override: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """Return pinned Sarathi kid -> base64url Ed25519 public key `x` mapping."""
+    if override is not None:
+        return {str(k).strip(): str(v).strip() for k, v in override.items() if str(k).strip() and str(v).strip()}
+    raw = (api_settings.sarathi_pinned_keys_json or "").strip()
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, dict):
+            return {str(k).strip(): str(v).strip() for k, v in parsed.items() if str(k).strip() and str(v).strip()}
+    except Exception as exc:
+        logger.warning("Failed to parse SARATHI_PINNED_KEYS_JSON: %s", exc)
+    return {}
+
+
+def _load_sarathi_caller_entitlements(
+    override: Optional[Dict[str, Set[str]]] = None,
+) -> Dict[str, Set[str]]:
+    """Return Sarathi evaluator_id -> allowed policy_reference set."""
+    if override is not None:
+        return {str(k).strip(): {str(p).strip() for p in v if str(p).strip()} for k, v in override.items()}
+    raw = (api_settings.sarathi_caller_entitlements_json or "").strip()
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, dict):
+            return {
+                str(k).strip(): {str(p).strip() for p in v if str(p).strip()}
+                for k, v in parsed.items()
+                if str(k).strip() and isinstance(v, (list, set, tuple))
+            }
+    except Exception as exc:
+        logger.warning("Failed to parse SARATHI_CALLER_ENTITLEMENTS_JSON: %s", exc)
+    return {}
+
+
+def _resolve_pinned_ed25519_key(
+    kid: Optional[str],
+    pinned_keys: Dict[str, str],
+) -> ed25519.Ed25519PublicKey:
+    """Resolve an Ed25519 public key strictly from pinned kid -> base64url x."""
+    if not kid or not isinstance(kid, str) or not kid.strip():
+        raise JWTAuthError("Sarathi EdDSA token is missing required 'kid' header.")
+    x_val = pinned_keys.get(kid.strip())
+    if not x_val:
+        raise JWTAuthError(f"Signing key kid '{kid}' is not in CMO's pinned Sarathi key list.")
+    return validate_ed25519_public_key(x_val)
 
 
 def log_security_audit(
@@ -87,6 +149,9 @@ def log_security_audit(
     issuer: Optional[str] = None,
     jti: Optional[str] = None,
     policy_ref: Optional[str] = None,
+    trace_id: Optional[str] = None,
+    execution_id: Optional[str] = None,
+    evaluator_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Emit sanitized structured security audit log without secrets or raw tokens."""
     record = {
@@ -99,6 +164,9 @@ def log_security_audit(
         "issuer": issuer or "unknown",
         "jti_sha256": hashlib.sha256(jti.encode("utf-8")).hexdigest()[:16] if jti else None,
         "policy_ref": policy_ref,
+        "trace_id": _sanitize_sarathi_text(trace_id),
+        "execution_id": _sanitize_sarathi_text(execution_id),
+        "evaluator_id": _sanitize_sarathi_text(evaluator_id),
     }
     msg = json.dumps(record, sort_keys=True)
     if outcome == "DENY":
@@ -416,6 +484,9 @@ def _decode_verified_jwt(
     require_jti: bool = False,
     replay_store: Optional[JtiReplayStore] = None,
     require_evaluator_claims: bool = False,
+    pinned_keys: Optional[Dict[str, str]] = None,
+    caller_entitlements: Optional[Dict[str, Set[str]]] = None,
+    required_policy: Optional[str] = None,
 ) -> TantraIdentity:
     """Decode and validate an EdDSA / RS256 (or dev HS256) JWT with fail-closed replay and claim checks."""
     try:
@@ -431,8 +502,11 @@ def _decode_verified_jwt(
         raise JWTAuthError(f"TANTRA authentication requires EdDSA; algorithm '{alg}' is rejected.")
 
     if alg in ("RS256", "EdDSA"):
+        active_pinned_keys = _load_sarathi_pinned_keys(pinned_keys)
         asymmetric_key: Union[rsa.RSAPublicKey, ed25519.Ed25519PublicKey]
-        if public_key_pem:
+        if alg == "EdDSA" and not public_key_pem and jwks_payload is None and kid and kid in active_pinned_keys:
+            asymmetric_key = _resolve_pinned_ed25519_key(kid, active_pinned_keys)
+        elif public_key_pem:
             asymmetric_key = (
                 validate_ed25519_public_key(public_key_pem)
                 if alg == "EdDSA"
@@ -445,6 +519,8 @@ def _decode_verified_jwt(
                 kid=kid,
                 jwks_payload=jwks_payload,
             )
+        elif alg == "EdDSA" and active_pinned_keys:
+            asymmetric_key = _resolve_pinned_ed25519_key(kid, active_pinned_keys)
         else:
             log_security_audit("DENY", "DENY:MISSING_VERIFICATION_KEY", auth_method=alg)
             raise JWTAuthError(
@@ -452,6 +528,19 @@ def _decode_verified_jwt(
             )
 
         leeway = api_settings.auth_clock_skew_seconds if tantra_eddsa_only else 300
+        try:
+            unverified_iss = jwt.decode(token, options={"verify_signature": False}).get("iss")
+        except Exception:
+            unverified_iss = None
+        is_sarathi_authority = unverified_iss == api_settings.sarathi_issuer
+        if is_sarathi_authority:
+            if alg != "EdDSA":
+                log_security_audit("DENY", "DENY:SARATHI_REQUIRES_EDDSA", auth_method=str(alg), issuer=str(unverified_iss))
+                raise JWTAuthError(f"Sarathi authority tokens require EdDSA; '{alg}' is rejected.")
+            leeway = min(api_settings.sarathi_clock_skew_seconds, 5)
+            # Sarathi v1.5 contract: never trust JWKS URL as source of truth when pinned keys are configured
+            if not public_key_pem and jwks_payload is None and active_pinned_keys:
+                asymmetric_key = _resolve_pinned_ed25519_key(kid, active_pinned_keys)
         try:
             payload = jwt.decode(
                 token,
@@ -471,7 +560,7 @@ def _decode_verified_jwt(
             raise JWTAuthError(f"JWT {alg} signature or claims invalid: {exc}") from exc
 
         now_ts = time.time()
-        enforce_full_claims = tantra_eddsa_only or require_jti
+        enforce_full_claims = tantra_eddsa_only or require_jti or is_sarathi_authority
 
         iat = payload.get("iat")
         nbf = payload.get("nbf")
@@ -485,9 +574,19 @@ def _decode_verified_jwt(
             if iat_ts > now_ts + leeway:
                 log_security_audit("DENY", "DENY:IAT_FUTURE_SKEW", auth_method=alg)
                 raise JWTAuthError("JWT iat timestamp is too far in the future.")
+            if is_sarathi_authority and nbf is not None:
+                nbf_ts = nbf.timestamp() if isinstance(nbf, datetime) else float(nbf)
+                if int(nbf_ts) != int(iat_ts):
+                    log_security_audit("DENY", "DENY:SARATHI_NBF_IAT_MISMATCH", auth_method=alg)
+                    raise JWTAuthError("Sarathi JWT 'nbf' must equal 'iat'.")
             if exp is not None:
                 exp_ts = exp.timestamp() if isinstance(exp, datetime) else float(exp)
-                if (exp_ts - iat_ts) > api_settings.auth_max_token_lifetime_seconds:
+                max_life = (
+                    api_settings.sarathi_max_token_lifetime_seconds
+                    if is_sarathi_authority
+                    else api_settings.auth_max_token_lifetime_seconds
+                )
+                if (exp_ts - iat_ts) > max_life:
                     log_security_audit("DENY", "DENY:EXCESSIVE_TOKEN_LIFETIME", auth_method=alg)
                     raise JWTAuthError("JWT token lifetime exceeds maximum allowed duration.")
 
@@ -524,38 +623,108 @@ def _decode_verified_jwt(
                 f"Sarathi authority tokens for CMO must target audience 'cmo'; '{aud}' is rejected."
             )
 
-        roles = payload.get("roles")
-        if not isinstance(roles, list):
-            raise JWTAuthError("JWT token is missing required 'roles' list claim.")
-        valid_roles = [r.strip() for r in roles if isinstance(r, str) and r.strip()]
-        if not valid_roles:
-            raise JWTAuthError("JWT token contains no valid roles.")
+        if is_sarathi_authority:
+            roles = payload.get("roles")
+            valid_roles = [r.strip() for r in roles if isinstance(r, str) and r.strip()] if isinstance(roles, list) else []
+        else:
+            roles = payload.get("roles")
+            if not isinstance(roles, list):
+                raise JWTAuthError("JWT token is missing required 'roles' list claim.")
+            valid_roles = [r.strip() for r in roles if isinstance(r, str) and r.strip()]
+            if not valid_roles:
+                raise JWTAuthError("JWT token contains no valid roles.")
 
-        # Validate evaluator, policy_ref, and verdict authorization claims when present or required
-        policy_ref = payload.get("policy_ref") or payload.get("policy_reference")
-        verdict = payload.get("verdict")
-        evaluator_id = payload.get("evaluator_id")
-        if require_evaluator_claims and (not evaluator_id or not policy_ref or not verdict):
-            log_security_audit(
-                "DENY",
-                "DENY:MISSING_EVALUATOR_CLAIMS",
-                actor=sub.strip(),
-                auth_method=alg,
-                issuer=iss,
-            )
-            raise JWTAuthError("JWT token is missing required evaluator_id, policy_ref, or verdict claim.")
-        if verdict is not None:
-            v_upper = str(verdict).strip().upper()
-            if v_upper in _DENIED_VERDICTS or v_upper not in _ALLOWED_VERDICTS:
+        # Validate sarathi:-prefixed claims (v1.5) or legacy evaluator claims
+        sarathi_trace_id = _sanitize_sarathi_text(payload.get("sarathi:trace_id"))
+        sarathi_execution_id = _sanitize_sarathi_text(payload.get("sarathi:execution_id"))
+        if is_sarathi_authority:
+            policy_ref = payload.get("sarathi:policy_reference")
+            verdict = payload.get("sarathi:verdict")
+            evaluator_id = payload.get("sarathi:evaluator_id")
+            if verdict != "ALLOW":
                 log_security_audit(
                     "DENY",
-                    "DENY:EVALUATOR_VERDICT_REJECTED",
+                    "DENY:SARATHI_VERDICT_NOT_ALLOW",
                     actor=sub.strip(),
                     auth_method=alg,
                     issuer=iss,
                     policy_ref=str(policy_ref) if policy_ref else None,
+                    trace_id=sarathi_trace_id,
+                    execution_id=sarathi_execution_id,
+                    evaluator_id=str(evaluator_id) if evaluator_id else None,
                 )
-                raise JWTAuthError(f"JWT evaluator verdict '{verdict}' is not authorized.")
+                raise JWTAuthError(f"Sarathi token verdict must be exact 'ALLOW'; got '{verdict}'.")
+            entitlements = _load_sarathi_caller_entitlements(caller_entitlements)
+            eval_str = str(evaluator_id).strip() if isinstance(evaluator_id, str) else ""
+            policy_str = str(policy_ref).strip() if isinstance(policy_ref, str) else ""
+            if not eval_str or eval_str not in entitlements:
+                log_security_audit(
+                    "DENY",
+                    "DENY:SARATHI_CALLER_NOT_ENTITLED",
+                    actor=sub.strip(),
+                    auth_method=alg,
+                    issuer=iss,
+                    policy_ref=policy_str or None,
+                    trace_id=sarathi_trace_id,
+                    execution_id=sarathi_execution_id,
+                    evaluator_id=eval_str or None,
+                )
+                raise JWTAuthError(f"Sarathi caller '{eval_str}' is not in CMO's entitled caller table.")
+            if not policy_str or policy_str not in entitlements[eval_str]:
+                log_security_audit(
+                    "DENY",
+                    "DENY:SARATHI_POLICY_NOT_ENTITLED",
+                    actor=sub.strip(),
+                    auth_method=alg,
+                    issuer=iss,
+                    policy_ref=policy_str or None,
+                    trace_id=sarathi_trace_id,
+                    execution_id=sarathi_execution_id,
+                    evaluator_id=eval_str,
+                )
+                raise JWTAuthError(
+                    f"Sarathi caller '{eval_str}' is not entitled to policy_reference '{policy_str}'."
+                )
+            if required_policy and policy_str != required_policy:
+                log_security_audit(
+                    "DENY",
+                    "DENY:SARATHI_ROUTE_POLICY_MISMATCH",
+                    actor=sub.strip(),
+                    auth_method=alg,
+                    issuer=iss,
+                    policy_ref=policy_str,
+                    trace_id=sarathi_trace_id,
+                    execution_id=sarathi_execution_id,
+                    evaluator_id=eval_str,
+                )
+                raise JWTAuthError(
+                    f"Route requires policy_reference '{required_policy}', got '{policy_str}'."
+                )
+        else:
+            policy_ref = payload.get("sarathi:policy_reference") or payload.get("policy_ref") or payload.get("policy_reference")
+            verdict = payload.get("sarathi:verdict") or payload.get("verdict")
+            evaluator_id = payload.get("sarathi:evaluator_id") or payload.get("evaluator_id")
+            if require_evaluator_claims and (not evaluator_id or not policy_ref or not verdict):
+                log_security_audit(
+                    "DENY",
+                    "DENY:MISSING_EVALUATOR_CLAIMS",
+                    actor=sub.strip(),
+                    auth_method=alg,
+                    issuer=iss,
+                )
+                raise JWTAuthError("JWT token is missing required evaluator_id, policy_ref, or verdict claim.")
+            if verdict is not None:
+                v_upper = str(verdict).strip().upper()
+                if v_upper in _DENIED_VERDICTS or v_upper not in _ALLOWED_VERDICTS:
+                    log_security_audit(
+                        "DENY",
+                        "DENY:EVALUATOR_VERDICT_REJECTED",
+                        actor=sub.strip(),
+                        auth_method=alg,
+                        issuer=iss,
+                        policy_ref=str(policy_ref) if policy_ref else None,
+                    )
+                    raise JWTAuthError(f"JWT evaluator verdict '{verdict}' is not authorized.")
 
         # Atomic JTI replay protection (mandatory under tantra_eddsa_only / require_jti)
         jti_raw = payload.get("jti")
@@ -570,7 +739,7 @@ def _decode_verified_jwt(
             active_store = replay_store or get_jti_replay_store()
             active_store.consume_jti(jti_val, exp_val)
 
-        actor_type = _classify_actor_type(sub.strip(), iss, payload)
+        actor_type = "machine" if is_sarathi_authority else _classify_actor_type(sub.strip(), iss, payload)
         resolved_perms = resolve_permissions_from_records(valid_roles)
         is_tantra = iss in (
             "https://sarathi.bhiv.internal/authority",
@@ -588,6 +757,9 @@ def _decode_verified_jwt(
             issuer=iss,
             jti=jti_val,
             policy_ref=str(policy_ref) if policy_ref else None,
+            trace_id=sarathi_trace_id,
+            execution_id=sarathi_execution_id,
+            evaluator_id=str(evaluator_id) if evaluator_id else None,
         )
         return TantraIdentity(
             actor=sub.strip(),
@@ -597,8 +769,11 @@ def _decode_verified_jwt(
             issuer=iss,
             actor_type=actor_type,
             jti=jti_val,
+            evaluator_id=str(evaluator_id) if evaluator_id else None,
             policy_reference=str(policy_ref) if policy_ref else None,
             verdict=str(verdict) if verdict else None,
+            trace_id=sarathi_trace_id,
+            execution_id=sarathi_execution_id,
             is_tantra_verified=is_tantra,
             raw_token=token,
         )
@@ -649,6 +824,9 @@ def verify_bearer_token(
     require_jti: bool = False,
     replay_store: Optional[JtiReplayStore] = None,
     require_evaluator_claims: bool = False,
+    pinned_keys: Optional[Dict[str, str]] = None,
+    caller_entitlements: Optional[Dict[str, Set[str]]] = None,
+    required_policy: Optional[str] = None,
 ) -> TantraIdentity:
     """Verify Bearer token and resolve a TantraIdentity.
 
@@ -704,6 +882,9 @@ def verify_bearer_token(
             require_jti=require_jti or eddsa_only,
             replay_store=replay_store,
             require_evaluator_claims=require_evaluator_claims,
+            pinned_keys=pinned_keys,
+            caller_entitlements=caller_entitlements,
+            required_policy=required_policy,
         )
 
     # Non-strict mode: structured 3-segment JWTs must STILL pass cryptographic verification (IND-SEC-01),
@@ -725,6 +906,11 @@ def verify_bearer_token(
             allowed_issuers=allowed_issuers,
             allowed_audiences=allowed_audiences,
             jwks_payload=jwks_payload,
+            replay_store=replay_store,
+            require_evaluator_claims=require_evaluator_claims,
+            pinned_keys=pinned_keys,
+            caller_entitlements=caller_entitlements,
+            required_policy=required_policy,
         )
 
     if clean_token not in MOCK_PLACEHOLDER_TOKENS:
