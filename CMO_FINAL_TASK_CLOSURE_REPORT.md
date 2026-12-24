@@ -1,38 +1,29 @@
 # CMO–MasterDB Final Task Closure Report
 
-- **Date:** 2026-12-23
-- **Final Verdict:** `IMPLEMENTATION COMPLETE — AWAITING SECURITY / DEPLOYMENT / LIVE E2E`
+- **Date:** 2026-12-24
+- **Final Verdict:** `BLOCKED — SPECIFIC EXTERNAL DEPENDENCIES`
 
-## 1. Repositories, Branches & Dependency Order
+## 1. Repositories, Pull Requests & Merge Order
 
-1. **MasterDB (Merge First):** `BHIV-Engineering-Exchange/bhiv-masterdb-ingestion-certification-service` — branch `feat/cmo-workflows-persistence` (base `f173ccd`)
-2. **CMO Agent (Merge Second):** `BHIV-Engineering-Exchange/bhiv-cmo-agent` — branch `feat/cmo-workflows-client` (base `b15febf`)
+1. **CMO Baseline (Merged):** `BHIV-Engineering-Exchange/bhiv-cmo-agent` — PR #4 (`8a20a12`) & PR #5 (`8c87f45`) merged on `main`.
+2. **MasterDB (Merge 1st, Open):** `BHIV-Engineering-Exchange/bhiv-masterdb-ingestion-certification-service` — branch `feat/cmo-workflows-persistence` — **PR #31** (updated with `CMO_AGENT`-only entitlement, `with_for_update()` row locking, `AWAITING_APPROVAL` human decision guard, `CMO_AUTO_MIGRATE` production guard, and `app.state.cmo_service` fixture fix).
+3. **CMO Security Follow-Up (Merge 2nd, PR #6 — Merge-Only Authorized by Partik):** `BHIV-Engineering-Exchange/bhiv-cmo-agent` — branch `feat/sarathi-security-followup` from `origin/main` (`8c87f45`) (enforces exclusive `aud=cmo` rejecting `aud=masterdb` and mixed `["cmo", "masterdb"]`, extends JTI replay retention across clock-skew `leeway`, adds regression coverage, and gates production `build`/`deploy`/`rollback` in `.github/workflows/cicd.yml` behind `workflow_dispatch` on `main` + protected `environment: production`).
 
-## 2. Requirement Closure Matrix
+## 2. Verification Results (Fresh Post-Edit Runs)
 
-| ID | Scope | Implementation Evidence | Verification Status |
-|---|---|---|---|
-| **BLK-001** | TANTRA EdDSA-only auth, JTI replay, identity separation, `skip_replay_check` removal | `src/evidence_rag/api/security.py`, `dependencies.py`, `routes/proposals.py`, `routes/governance.py` | **OFFLINE VERIFIED** (`262/262` CMO tests pass; live Sarathi token pending) |
-| **BLK-002** | MasterDB service auth, `CMO_AGENT` entitlement, capability & tenant isolation, fail-closed prod config | `api/cmo.py`, `services/cmo/service.py`, `src/evidence_rag/api/config.py`, `masterdb_client.py` | **OFFLINE + LOCAL E2E VERIFIED** (live prod secrets/env pending) |
-| **GAP-23** | Remote `WorkflowRecord` durable persistence (`POST/GET/PATCH /cmo/workflows`), PostgreSQL DDL, idempotency | `services/cmo/*`, `migrations/cmo_workflows/001_*.sql`, `masterdb_client.py` | **OFFLINE + LOCAL E2E VERIFIED** (prod DB migration pending) |
-| **GAP-24** | Audit history, provenance, optimistic versioning, fail-closed production fallback | `cmo_workflow_audit_logs`, `save_record` fail-closed check | **OFFLINE + LOCAL E2E VERIFIED** (prod live E2E pending) |
+- **CMO Backend (`bhiv-cmo-agent`, Python 3.13.6):** `pytest -q` -> **263 passed, 0 failed** in 56.30s; `flake8` (changed files), `compileall`, `git diff --check` -> **0 errors**.
+- **CMO React Frontend (`bhiv-cmo-agent/frontend`):** `npm run build` (`vite v6.4.6`) -> **PASS** (35 modules, built in 2.12s).
+- **MasterDB Targeted Suite (`masterdb-cmo-wt`, Python 3.12.7):** `pytest -q tests/test_cmo_workflows_persistence.py tests/test_vajra_masterdb.py tests/test_auth_service.py tests/test_startup_config.py` -> **49 passed, 0 failed** in 35.66s.
+- **Isolated Local E2E (`run_local_e2e.py`):** **PASS** (`ISOLATED_LOCAL_E2E_PASS REQ-E2E-aa042687`) — Ed25519 `EdDSA` JWT -> `/ready` (`200`) -> `/pravah/events` `INGESTION_REQUESTED` (`201`) -> `POST /cmo/workflows` (`201`) -> `GET` (`200`) -> `PATCH` (`200`, v2, `APPROVED` with `ApprovalDecision`) -> cross-tenant `403` -> `Idempotency-Key` replay (`201` then `200`).
 
-## 3. Deliverables Produced
+## 3. Local Failover Policy Reconciliation
 
-- `CMO_MASTERDB_IMPLEMENTATION_REPORT.md`
-- `CMO_MASTERDB_REMOTE_PERSISTENCE_TEST_REPORT.md`
-- `CMO_MASTERDB_SECURITY_REVIEW.md`
-- `CMO_MASTERDB_DEPLOYMENT_CHECKLIST.md`
-- `CMO_FINAL_TASK_CLOSURE_REPORT.md`
+- Non-production / authorized `allow_local_fallback=True` preserves local `RecordStore` (`records.json`) failover and explicitly reports `last_remote_workflow_sync["synced"] == False` (never claiming local writes as remotely persisted).
+- Production (`ENVIRONMENT=production`, `MASTERDB_ALLOW_LOCAL_FALLBACK=false`) fails closed with `MasterDBPersistenceError` and does not bypass auth, tenant isolation, or `AWAITING_APPROVAL` human approval hard-stops.
 
-## 4. Verification Summary
+## 4. Remaining External Dependencies & Owner Actions
 
-- **CMO Agent:** `262 passed` (`pytest -q`, Python 3.13.6); `flake8`, `compileall`, `git diff --check` clean.
-- **MasterDB:** Full `pytest -q` (`task-736`) ran `1234 passed, 10 skipped, 2 errors`; fixed `raising=False` in `tests/test_cmo_workflows_persistence.py` and re-verified `37 passed` (`tests/test_central_data_platform_api.py tests/test_cmo_workflows_persistence.py`); `flake8`, `compileall`, `git diff --check` clean.
-- **Isolated Local E2E:** `ISOLATED_LOCAL_E2E_PASS REQ-E2E-971516f5`.
-
-## 5. Remaining External Dependencies & Owners
-
-1. **Formal Platform/Security Sign-Off** (Designated Security Reviewer) — multi-replica JTI replay store & Sarathi key distribution.
-2. **Production Secrets & Env Configuration** (Alay / Prakash) — `MASTERDB_DATABASE_URL`, `MASTERDB_TENANT_ID`, `CMO_AGENT` credentials, Sarathi Ed25519 keys.
-3. **Production DB Migration & Deployment** (Kavy Changela + Alay / Prakash) — execute `001_create_cmo_workflows.sql`, deploy MasterDB then CMO, then run authorized live E2E.
+1. **Kavy Changela (MasterDB Owner):** Review/merge MasterDB PR #31 and authorize PostgreSQL migration `001_create_cmo_workflows.sql` on internal PostgreSQL.
+2. **Partik (CMO Product Owner):** Review/merge the CMO Sarathi security follow-up PR and confirm production failover policy.
+3. **Platform / Security Reviewer:** Formal sign-off on multi-replica JTI replay store topology and official Sarathi Ed25519 key distribution.
+4. **Alay / Prakash (Infrastructure):** Provision production env vars/secrets (`MASTERDB_DATABASE_URL`, `MASTERDB_TENANT_ID`, `CMO_AGENT` credentials, Sarathi Ed25519 keys), deploy MasterDB then CMO, and run authorized live production E2E verification.
