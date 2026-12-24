@@ -12,3 +12,4 @@
 | `BLK-002` / `GAP-24` | P1 | MASTERDB live auth, tenant rules, `/openapi.json` | Kavy | `BLOCKED` | `masterdb/retrieval_samples/README.md` |
 | `ARTHA-DB-01` | P1 | New `ARTHA_API_TOKEN` pending `CMO_ENV_FILE` sync; prod ARTHA DB empty | Ashmit / Rhugved | `BLOCKED` | `88f2b69` (`/api/health` fixed) |
 | `PO-DEF-02` | P1 | No live online search path for 5 zero-doc gap domains | Rhugved | `BLOCKED` | `CMO_INTELLIGENCE_EVALUATION.md` |
+| `MDU-REG-01` | Info | MDU `cmo.intelligence_output.v1.1.1` (`BHIV-ART-CONTRACT-CMO-INTELLIGENCE-OUTPUT-001`) | Nupur / GC SHAKTI | `CLOSED` (Not a blocker) | Registered as `DRAFT` (`2026-12-17`), approvals on record (PO + Sir), no promotion requested |
