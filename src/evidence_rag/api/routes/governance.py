@@ -67,7 +67,7 @@ def sign_off_gate_decision(
     decision_id: str,
     req: GateSignOffRequest,
     store: CMOStore = Depends(get_cmo_store),
-    caller_identity: TantraIdentity = Depends(require_tantra_identity("cmo.gate.approve@v1")),
+    caller_identity: TantraIdentity = Depends(require_tantra_identity("cmo.gate.approve@v1", "cmo:approve")),
 ) -> GateSignOffResponse:
     """Sign off on a pending decision in the 5-Gate Authority Queue.
 

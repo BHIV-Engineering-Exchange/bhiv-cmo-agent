@@ -438,7 +438,7 @@ def test_test_indep_prana_telemetry_skip_guard(tmp_path, monkeypatch):
     monkeypatch.setattr(api_config.api_settings, "auth_tantra_eddsa_only", False)
 
     client = TestClient(app)
-    dev_headers = {"Authorization": "Bearer cmo-session-dev-token"}
+    dev_headers = {"Authorization": "Bearer mock-rs256-test-token"}
 
     try:
         # 1. Authorized non-prod TEST-INDEP-* approve & reject skip PRANA telemetry while preserving state
@@ -799,6 +799,70 @@ def test_sarathi_http_routes_single_verify_policy_and_auth_token_guard(tmp_path,
         # M5: POST /auth/token requires authentication
         unauth_token_resp = client.post("/api/v1/auth/token", json={"actor": "CMO_AGENT"})
         assert unauth_token_resp.status_code == 401
+    finally:
+        app.dependency_overrides.clear()
+        reset_jti_replay_store()
+
+
+def test_p0_dev_token_revoked_and_role_permissions_enforced(tmp_path, monkeypatch):
+    from evidence_rag.api import dependencies as deps
+    from evidence_rag.record_store import RecordStore
+    from evidence_rag.workflow import DecisionWorkflow
+
+    priv, pub_pem, _ = _ed_pair()
+    replay_db = str(tmp_path / "role_perms_replay.db")
+    monkeypatch.setattr(api_config.api_settings, "auth_strict_rs256", False)
+    monkeypatch.setattr(api_config.api_settings, "auth_tantra_eddsa_only", False)
+    monkeypatch.setattr(api_config.api_settings, "auth_jwt_public_key", pub_pem)
+    monkeypatch.setattr(api_config.api_settings, "auth_replay_db_path", replay_db)
+    reset_jti_replay_store()
+
+    wf = DecisionWorkflow(record_store=RecordStore(tmp_path / "role_perms_records"))
+    wf.ensure_index()
+    wf.record_store.save_record(_sample_record("REQ-ROLE-01"))
+
+    app = create_app()
+    app.dependency_overrides[deps.get_workflow] = lambda: wf
+    client = TestClient(app)
+
+    try:
+        # 1. Public /auth/session never issues development token
+        sess = client.get("/api/v1/auth/session")
+        assert sess.status_code == 200
+        assert sess.json()["token"] is None
+        assert sess.json()["mode"] == "tantra_auth_required"
+
+        # 2. cmo-session-dev-token is revoked even in non-strict mode
+        revoked = client.get("/api/v1/dashboard/kpis", headers={"Authorization": "Bearer cmo-session-dev-token"})
+        assert revoked.status_code == 401
+
+        # 3. viewer role is denied cmo:propose and cmo:approve (403)
+        viewer_tok = _ed_token(priv, sub="Viewer User", iss="masterdb-production", roles=["viewer"])
+        prop_payload = {
+            "proposal_id": "REQ-ROLE-NEW-01",
+            "title": "LinkedIn Q4",
+            "proposal_text": "Run LinkedIn Ads within approved budget.",
+            "requested_budget": 10000.0,
+        }
+        v_prop = client.post("/api/v1/proposals/evaluate", headers={"Authorization": f"Bearer {viewer_tok}"}, json=prop_payload)
+        assert v_prop.status_code == 403
+        v_app = client.post(
+            "/api/v1/proposals/REQ-ROLE-01/approve",
+            headers={"Authorization": f"Bearer {viewer_tok}"},
+            json={"reviewer_identity": "Viewer User", "decision_notes": "Attempt"},
+        )
+        assert v_app.status_code == 403
+
+        # 4. operator role can propose (200) but is denied cmo:approve (403)
+        op_tok = _ed_token(priv, sub="Operator User", iss="masterdb-production", roles=["operator"])
+        o_prop = client.post("/api/v1/proposals/evaluate", headers={"Authorization": f"Bearer {op_tok}"}, json=prop_payload)
+        assert o_prop.status_code == 200
+        o_app = client.post(
+            "/api/v1/proposals/REQ-ROLE-01/approve",
+            headers={"Authorization": f"Bearer {op_tok}"},
+            json={"reviewer_identity": "Operator User", "decision_notes": "Attempt"},
+        )
+        assert o_app.status_code == 403
     finally:
         app.dependency_overrides.clear()
         reset_jti_replay_store()

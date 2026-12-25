@@ -100,7 +100,7 @@ def attempt_campaign_execution(
     req: ExecutionAttemptRequest,
     workflow: DecisionWorkflow = Depends(get_workflow),
     niyantran: NiyantranClient = Depends(get_niyantran_client),
-    token: str = Depends(require_tantra_token("cmo.execution.handoff@v1")),
+    token: str = Depends(require_tantra_token("cmo.execution.handoff@v1", "cmo:approve")),
 ) -> Dict[str, Any]:
     """Fail-closed execution gate.
 

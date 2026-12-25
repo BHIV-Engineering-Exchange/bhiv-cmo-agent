@@ -22,12 +22,13 @@ import httpx
 import jwt
 from pydantic import BaseModel, Field
 
-from evidence_rag.api.config import api_settings
+from evidence_rag.api.config import api_settings, is_production_environment
 from evidence_rag.logging_config import setup_logger
 
 logger = setup_logger("evidence_rag.api.security")
 
-MOCK_PLACEHOLDER_TOKENS = frozenset({"mock-rs256-test-token", "test-token", "cmo-session-dev-token"})
+REVOKED_DEV_TOKENS = frozenset({"cmo-session-dev-token"})
+MOCK_PLACEHOLDER_TOKENS = frozenset({"mock-rs256-test-token", "test-token"})
 _JWKS_CACHE: Dict[str, Dict[str, Any]] = {}
 
 TRUSTED_ROLE_PERMISSIONS: Dict[str, Tuple[str, ...]] = {
@@ -859,6 +860,12 @@ def verify_bearer_token(
     clean_token = (token or "").strip()
     if not clean_token:
         raise JWTAuthError("Bearer token cannot be empty.")
+    if clean_token in REVOKED_DEV_TOKENS:
+        log_security_audit("DENY", "DENY:REVOKED_DEV_TOKEN")
+        raise JWTAuthError("Development session token has been revoked.")
+    if is_production_environment() and clean_token in MOCK_PLACEHOLDER_TOKENS:
+        log_security_audit("DENY", "DENY:MOCK_TOKEN_IN_PRODUCTION")
+        raise JWTAuthError("Mock tokens are rejected in production environment.")
 
     eddsa_only = api_settings.auth_tantra_eddsa_only if tantra_eddsa_only is None else tantra_eddsa_only
     strict = (api_settings.auth_strict_rs256 if strict_rs256 is None else strict_rs256) or eddsa_only

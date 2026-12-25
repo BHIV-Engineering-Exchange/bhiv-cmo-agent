@@ -91,7 +91,7 @@ def create_campaign_plan(
     response: Response,
     workflow: DecisionWorkflow = Depends(get_workflow),
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1")),
+    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1", "cmo:propose")),
 ) -> CampaignPlanRecord:
     """Create a structured campaign plan grounded in approved policy/channel evidence."""
     if req.end_date < req.start_date:
@@ -204,7 +204,7 @@ def create_content_brief(
     response: Response,
     workflow: DecisionWorkflow = Depends(get_workflow),
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1")),
+    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1", "cmo:propose")),
 ) -> ContentBriefRecord:
     """Create a grounded content brief/draft held at DRAFT_AWAITING_APPROVAL (no external publishing)."""
     if req.campaign_plan_id:
@@ -289,7 +289,7 @@ def create_calendar_entry(
     req: ChannelCalendarEntryRequest,
     response: Response,
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1")),
+    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1", "cmo:propose")),
 ) -> ChannelCalendarEntry:
     """Schedule a planned channel calendar slot held at PLANNED_AWAITING_APPROVAL."""
     if req.campaign_plan_id and not ops_store.get_item("campaign_plans", "plan_id", req.campaign_plan_id):
@@ -348,7 +348,7 @@ def create_internal_task(
     req: InternalTaskRequest,
     response: Response,
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1")),
+    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1", "cmo:propose")),
 ) -> InternalTaskRecord:
     """Create a traceable internal marketing/GTM task with owner and dependencies."""
     if req.related_plan_id and not ops_store.get_item("campaign_plans", "plan_id", req.related_plan_id):
@@ -427,7 +427,7 @@ def update_internal_task_status(
     req: InternalTaskStatusUpdateRequest,
     response: Response,
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1")),
+    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1", "cmo:propose")),
 ) -> InternalTaskRecord:
     """Transition an internal task status cleanly and append an audit history entry."""
     found = ops_store.get_item("internal_tasks", "task_id", task_id)
@@ -472,7 +472,7 @@ def execute_cxo_exchange(
     artha: ArthaClient = Depends(get_artha_client),
     cxo_client: CXOReceiverClient = Depends(get_cxo_client),
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1")),
+    caller: TantraIdentity = Depends(require_tantra_identity("cmo.ops.plan@v1", "cmo:propose")),
 ) -> CXOExchangeRecord:
     """Create an auditable cross-CXO exchange envelope without simulating unverified services.
 

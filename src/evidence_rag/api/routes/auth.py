@@ -20,7 +20,7 @@ class MasterDBTokenRequest(BaseModel):
 
 @router.get("/auth/session")
 def get_auth_session():
-    """Return session authentication status and ephemeral development token when non-strict."""
+    """Return session authentication status (public development token issuance is disabled)."""
     if not api_settings.auth_enabled:
         return {
             "auth_enabled": False,
@@ -29,19 +29,11 @@ def get_auth_session():
             "message": "Authentication is disabled in API settings.",
         }
 
-    if api_settings.auth_strict_rs256:
-        return {
-            "auth_enabled": True,
-            "token": None,
-            "mode": "strict_rs256_required",
-            "message": "Strict TANTRA RS256 token verification is active. Token must be supplied manually.",
-        }
-
     return {
         "auth_enabled": True,
-        "token": "cmo-session-dev-token",
-        "mode": "development_session",
-        "message": "Ephemeral local development token provisioned.",
+        "token": None,
+        "mode": "tantra_auth_required",
+        "message": "TANTRA authentication is required. Public development token issuance is disabled.",
     }
 
 

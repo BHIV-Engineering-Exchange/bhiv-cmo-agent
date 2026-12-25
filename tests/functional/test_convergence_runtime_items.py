@@ -79,7 +79,7 @@ def test_tantra_jwks_verification_and_cmo_p1_14_identity_binding(tmp_path, monke
     token_pratik = jwt.encode(
         {
             "sub": "Pratik Bhuwad",
-            "roles": ["ecosystem-reader", "operator"],
+            "roles": ["ecosystem-reader", "operator", "reviewer"],
             "iss": "tantra-sarathi",
             "aud": "masterdb",
             "iat": now,
@@ -309,7 +309,7 @@ def test_po_dep_01_dockerfiles_copy_frozen_contracts_and_missing_schema_fails_cl
     client = TestClient(app)
 
     # Normal behavior: both endpoints return 200
-    assert client.get("/api/v1/contracts/intelligence-output", headers={"Authorization": "Bearer cmo-session-dev-token"}).status_code == 200
+    assert client.get("/api/v1/contracts/intelligence-output", headers={"Authorization": "Bearer mock-rs256-test-token"}).status_code == 200
 
     # If schema were missing in a mispackaged runtime, degrade cleanly instead of HTTP 500
     import evidence_rag.api.routes.contracts as contracts_route
@@ -323,14 +323,14 @@ def test_po_dep_01_dockerfiles_copy_frozen_contracts_and_missing_schema_fails_cl
 
     c_resp = client.get(
         "/api/v1/contracts/intelligence-output",
-        headers={"Authorization": "Bearer cmo-session-dev-token"},
+        headers={"Authorization": "Bearer mock-rs256-test-token"},
     )
     assert c_resp.status_code == 503
     assert c_resp.json()["detail"]["error_code"] == "CONTRACT_SCHEMA_UNAVAILABLE"
 
     q_resp = client.post(
         "/api/v1/query",
-        headers={"Authorization": "Bearer cmo-session-dev-token"},
+        headers={"Authorization": "Bearer mock-rs256-test-token"},
         json={"query": "What is our Q4 marketing budget cap?"},
     )
     assert q_resp.status_code == 200
@@ -360,8 +360,12 @@ def test_ind_sec_01_rejects_arbitrary_and_forged_bearer_tokens_in_non_strict_mod
     none_resp = client.get("/api/v1/auth/whoami", headers={"Authorization": f"Bearer {none_jwt}"})
     assert none_resp.status_code == 401
 
-    # Issued development session token still works only when AUTH_STRICT_RS256=false
-    dev_ok = client.get("/api/v1/auth/whoami", headers={"Authorization": "Bearer cmo-session-dev-token"})
+    # Revoked public development session token is always rejected with 401
+    revoked = client.get("/api/v1/auth/whoami", headers={"Authorization": "Bearer cmo-session-dev-token"})
+    assert revoked.status_code == 401
+
+    # Non-strict dev mock token works only when AUTH_STRICT_RS256=false & non-production
+    dev_ok = client.get("/api/v1/auth/whoami", headers={"Authorization": "Bearer mock-rs256-test-token"})
     assert dev_ok.status_code == 200
     assert dev_ok.json()["auth_method"] == "DEV_BEARER"
 

@@ -327,10 +327,10 @@ def test_masterdb_persistence_adapter_is_record_store():
 # 9. UI Session Auth Negotiation Tests
 # -----------------------------------------------------------------------------
 def test_auth_session_negotiation_endpoint(api_client):
-    """Verify /api/v1/auth/session provides session token in non-strict mode without 401."""
+    """Verify /api/v1/auth/session never issues a public development token."""
     resp = api_client.get("/api/v1/auth/session")
     assert resp.status_code == 200
     data = resp.json()
     assert data["auth_enabled"] is True
-    assert data["token"] == "cmo-session-dev-token"
-    assert data["mode"] == "development_session"
+    assert data["token"] is None
+    assert data["mode"] == "tantra_auth_required"
