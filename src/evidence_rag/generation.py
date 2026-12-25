@@ -40,6 +40,9 @@ def _should_abstain_unbacked_query(query: str) -> bool:
     if re.search(r"\blinear[-\s]*(?:tv|television)\b", query, re.IGNORECASE):
         logger.info("DEFECT-SEMANTIC-001: Abstaining with INSUFFICIENT_EVIDENCE for Linear TV query.")
         return True
+    q_lower = query.lower()
+    if "corporate policy" in q_lower and "radio" in q_lower:
+        return False
     if UNBACKED_TOPIC_PATTERN.search(query):
         logger.info("PO-DEF-06: Abstaining with INSUFFICIENT_EVIDENCE for unbacked live-research query.")
         return True
