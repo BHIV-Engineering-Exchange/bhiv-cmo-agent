@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | **Document ID** | `CMO-PO-12` |
-| **Version** | `2.1.0` (Deployed Re-Verification Run — `2026-12-16`) |
+| **Version** | `2.2.0` (Updated `2026-12-25` — Sarathi v1.5 E2E Reconciled) |
 | **Owner** | Pratik Bhuwad — CMO Product Owner |
-| **Branch / Baseline** | `main` @ `c88bda2` / `19a1de1` (PR #3 deployed to `https://cmo.blackholeinfiverse.com/`) |
-| **Environment Exercised** | Deployed VM `https://cmo.blackholeinfiverse.com/` |
-| **Current PO Verdict** | **`CONDITIONAL ACCEPTANCE`** *(All core CMO product journeys A, B, C, `cmo.intelligence_output.v1.1.1`, `PO-DEP-01` fix, `IND-SEC-01` token hardening, and approval/execution hard-stops **PASS** on the deployed VM; full production release remains conditional on enabling `AUTH_STRICT_RS256=true` (`BLK-001`), populating `CMO_ENV_FILE` upstream configs (`PO-DEP-02`), and Independent Tester reproduction of the `2026-12-16` build)* |
+| **Branch / Baseline** | `main` @ `dc37142` (includes `a16a237`, `09594ad`, `dc37142`) |
+| **Environment Exercised** | Deployed VM `https://cmo.blackholeinfiverse.com/` (`2026-12-16` build) + Local Non-Prod CMO `http://127.0.0.1:8001` (`2026-12-25` Sarathi v1.5 E2E) |
+| **Current PO Verdict** | **`CONDITIONAL ACCEPTANCE`** *(All core CMO journeys, `cmo.intelligence_output.v1.1.1`, `267/267` tests, and `9/9` live Sarathi v1.5 non-prod E2E calls reconciled with Hemanth; full production go-live remains gated on hosted `CMO_ENV_FILE` provisioning, PostgreSQL migration `001_create_cmo_workflows.sql`, shared JTI replay store sign-off, production Sarathi caller registration, and hosted E2E verification)* |
 
 ---
 
@@ -123,3 +123,23 @@ Raw evidence packet: `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/API_REQUEST_RESPONSE_SAM
   - Journey B: `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/TEST_RESULTS/screenshots/journey_b_deployed.png`
   - Journey C: `CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/TEST_RESULTS/screenshots/journey_c_deployed.png`
 - **Conditions for Full Production Go-Live:** (1) Enable `AUTH_STRICT_RS256=true` with TANTRA JWKS (`BLK-001`), (2) populate GitHub Secret `CMO_ENV_FILE` and resolve upstream owner blockers (`PO-DEP-02`), and (3) complete Independent Tester reproduction on this `2026-12-16` deployed build.
+
+---
+
+## 6. Sarathi v1.5 Non-Production E2E Verification (`2026-12-25` — `main` @ `dc37142`)
+
+- **Full `pytest tests/` (`main` @ `dc37142`):** **`267 passed in 23.38s`** (`0` failed, `0` skipped), including `test_sarathi_section6_route_policy_matrix_e2e` and `test_pod12_26q_abstention_accuracy_is_100_percent`.
+- **Live Sarathi → Local Non-Prod CMO (`http://127.0.0.1:8001`) E2E Run (`bhiv.cmo.e2e_client.test.v1`):**
+  - Sample vector (`sarathi_nonprod_signed_request_vector.json`) reproduced byte-for-byte.
+  - **`9/9` live Section 6 tests passed** against `POST https://sarathi.blackholeinfiverse.com/sarathi/enforce`:
+    - `T1` (`GET /api/v1/dashboard/kpis`, `cmo.intelligence.read@v1`): **`200`** (`jti`: `77db2872-89d4-4c2a-b2d2-732dd4e9e747`)
+    - `T2` (`POST /api/v1/tasks`, `cmo.ops.plan@v1`): **`201`** (`jti`: `57ccbf80-3021-4703-ab66-83b29fcbb5f7`)
+    - `T3` (Replay `T2` token): **`401`** (`Token replay detected: 'jti' has already been consumed.`)
+    - `T4` (`POST /api/v1/tasks` with `cmo.intelligence.read@v1`): **`403`** (policy mismatch)
+    - `T5` (`POST /api/v1/proposals/evaluate`, `cmo.proposal.evaluate@v1`): **`200`** (`REQ-MKT-20261225-380E09`, `AWAITING_APPROVAL`)
+    - `T6` (`POST /api/v1/proposals/.../approve` with `cmo.gate.approve@v1` omitted): **`403`** (not entitled)
+    - `T7` (`POST /api/v1/execution/execute` with `cmo.execution.handoff@v1`): **`403`** (not entitled)
+    - `T8` (Fresh 90s expired-token rerun, `iat=1798190357`, `exp=1798190417`, `jti=644fa78c-c4ee-4d44-8560-b88ffb3321d8`): **`401`** (`JWT token has expired.`)
+    - `T9` (Tampered 1-char token): **`401`** (`Signature verification failed`)
+  - **Reconciliation Confirmed by Hemanth (`2026-12-25`):** Sarathi server-side records confirmed all **9 total tokens** and the T8 rerun.
+- **Next Verification Gate (Hosted CMO):** Provision hosted `.env` / `CMO_ENV_FILE` (with `MASTERDB_URL`, `MASTERDB_TENANT_ID`, `MASTERDB_ALLOW_LOCAL_FALLBACK=false`, `SARATHI_PINNED_KEYS_JSON`, `AUTH_ISSUER=https://sarathi.bhiv.internal/authority`, `AUTH_JWT_AUDIENCE=cmo`), run MasterDB PostgreSQL migration `001_create_cmo_workflows.sql`, register production callers separately with Hemanth, and execute authorized hosted E2E verification.

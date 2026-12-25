@@ -3,10 +3,10 @@
 | Field | Value |
 |---|---|
 | **Document ID** | `CMO-EXEC-ACCEPT-01` |
-| **Target Decision Gate** | 19:00 IST, 9 December 2026 |
-| **Branch / Baseline** | `feat/cmo-v2-convergence-po` (`49d8fa1`, includes `be9678a`) |
+| **Target Decision Gate** | Updated `2026-12-25` (Post-Sarathi v1.5 Non-Prod E2E Reconciliation) |
+| **Branch / Baseline** | `main` @ `dc37142` (includes `a16a237`, `09594ad`, `dc37142`) |
 | **Owners** | Pratik Bhuwad (Product) \| Rupam Patne (Intelligence) \| Rhugved (Runtime / Integration) |
-| **Final Verdict** | **`NOT ACCEPTED`** |
+| **Final Verdict** | **`CONDITIONAL ACCEPTANCE (NON-PROD VERIFIED; HOSTED/PROD GATED)`** |
 
 ---
 
@@ -16,10 +16,9 @@ Per Section 11 of the **3-Day Full Ecosystem Convergence Execution, Deployment &
 1. A **deployed, operational, independently tested** CMO vertical slice, and
 2. Truthful ecosystem integration status with no material blockers preventing end-to-end operation.
 
-At the Day 3 gate, the verdict is **`NOT ACCEPTED`** because:
-- **Zero integrations are `VERIFIED LIVE`** (`CMO_V2_FULL_ECOSYSTEM_CONVERGENCE/BIQOS_SYSTEM_INTEGRATION_MATRIX.csv` truthfully records all 13 systems as `BLOCKED`, `PROPOSED`, or `UNKNOWN`).
-- **No deployed release candidate of `feat/cmo-v2-convergence-po` exists on `main` / `https://cmo.blackholeinfiverse.com/`** (`cicd.yml` deploys from `main` only; merge & live health/rollback proof pending).
-- **Live web search path remains missing (`PO-DEF-02`)** and **Independent Tester** reproduction against `HANDOVER.md` is still pending *(note: all local `VERIFIED NON-PRODUCTION` gates—`243/243` tests, `13/13` `POD-12` abstention, `POD-06`, `CMO-P1-14`, `GAP-22`, `cmo_ops.py`, and fail-closed adapters—now pass on `49d8fa1`)*.
+At the `2026-12-25` checkpoint, local/non-production verification is complete (`267/267` pytest, `13/13` `POD-12` abstention, and **`9/9` live Sarathi v1.5 non-prod E2E calls** reconciled on both sides with Hemanth), and `cmo.intelligence_output.v1.1.1` is registered as `DRAFT` in MDU (`edb0ae2`). Full production rollout remains **gated** because:
+- **Hosted CMO (`https://cmo.blackholeinfiverse.com/`)** has not yet been updated/re-verified with the `main` @ `dc37142` Sarathi v1.5 + MasterDB `WorkflowRecord` build (`workflow_dispatch` CI deploy gated).
+- **Production config & upstream dependencies remain pending:** `CMO_ENV_FILE` (`MASTERDB_URL`, `MASTERDB_TENANT_ID`, `MASTERDB_ALLOW_LOCAL_FALLBACK=false`), MasterDB PostgreSQL migration `001_create_cmo_workflows.sql`, multi-replica JTI replay store topology sign-off, production Sarathi caller registration, and live web search (`PO-DEF-02`).
 
 ---
 
@@ -29,7 +28,8 @@ Despite the external and runtime blockers, the **local vertical slice and intell
 
 | Area | Verified Evidence | Status |
 |---|---|---|
-| **Full Pytest Suite (Verified on `49d8fa1`)** | `243/243 passed in 13.16s` (`0` failed, `0` skipped) in Python 3.11.9 + `numpy==1.26.4` (`NO_PROXY=127.0.0.1,localhost`) | `VERIFIED NON-PRODUCTION` |
+| **Full Pytest Suite (Verified on `dc37142`)** | `267/267 passed in 23.38s` (`0` failed, `0` skipped) in Python 3.11.9 + `numpy==1.26.4` (`NO_PROXY=127.0.0.1,localhost`) | `VERIFIED NON-PRODUCTION` |
+| **Live Sarathi v1.5 Non-Prod E2E (`2026-12-25`)** | `9/9` Section 6 live calls (`200`, `201`, `401` replay, `403` policy mismatch, `200` evaluate, `403` unentitled approve/execute, `401` 90s expired rerun, `401` tampered) reconciled with Hemanth (9 total tokens) | `VERIFIED NON-PRODUCTION` (Live Sarathi) |
 | **14Q & 26Q Benchmarks (`49d8fa1` / `be9678a`)** | 14Q: `recall@4=1.0`, `abstention=1.0`; 26Q: `recall@4=0.9231`, `status_accuracy=0.9615`, `domain_isolation=1.0`, `citation_validity=1.0`, **`abstention=1.0` (`13/13` `POD-12` PASS)** | `VERIFIED NON-PRODUCTION` |
 | **Canonical Contract (`cmo.intelligence_output.v1.1.1`)** | Frozen in `CMO_CONTRACT_FREEZE_DECISION.md`; `3/3` examples & `3/3` `/query` samples pass schema validation (`validation_output_v1_1_1.txt`, `validation_output_phase4_v1_1_1.txt`) | `PROPOSED` (MDU `BLOCKED`) |
 | **Governance Hard-Stops & Replay Protection** | Journey C verified `AWAITING_APPROVAL` (`approval: null`), `422` placeholder rejection, valid named approval, and `409 Conflict` replay protection | `VERIFIED NON-PRODUCTION` |
