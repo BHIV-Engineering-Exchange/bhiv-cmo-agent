@@ -16,6 +16,7 @@ from evidence_rag.api.dependencies import (
     get_persistence_adapter,
     get_prana_client,
     get_vajra_client,
+    require_tantra_token,
     verify_tantra_token,
 )
 from evidence_rag.api.ecosystem_clients import (
@@ -100,7 +101,7 @@ def push_bucket_artifact(
     body: BucketArtifactBody,
     response: Response,
     bucket: BucketClient = Depends(get_bucket_client),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.ops.plan@v1", "cmo:propose")),
 ) -> Dict[str, Any]:
     """Store an immutable Artifact Envelope v1.0.0 packet in Bucket (fail-closed if unconfigured)."""
     trace_id = body.trace_id or f"TRC-BKT-{uuid.uuid4().hex[:8].upper()}"
@@ -121,7 +122,7 @@ def push_insightflow_telemetry(
     body: InsightFlowTelemetryBody,
     response: Response,
     insightflow: InsightFlowClient = Depends(get_insightflow_client),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.ops.plan@v1", "cmo:propose")),
 ) -> Dict[str, Any]:
     """Forward operational decision telemetry to InsightFlow (X-Insight-Token)."""
     res = insightflow.ingest_decision_telemetry(
@@ -140,7 +141,7 @@ def check_vajra_permission(
     body: VajraPermissionCheckBody,
     response: Response,
     vajra: VajraClient = Depends(get_vajra_client),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1", "cmo:read")),
 ) -> Dict[str, Any]:
     """Verify actor permission against VAJRA without bypassing authority checks."""
     trace_id = body.trace_id or f"TRC-VJR-{uuid.uuid4().hex[:8].upper()}"
@@ -159,7 +160,7 @@ def compute_vajra_canonical_digest(
     body: VajraCanonicalDigestBody,
     response: Response,
     vajra: VajraClient = Depends(get_vajra_client),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1", "cmo:read")),
 ) -> Dict[str, Any]:
     """Compute canonical SHA-256 governance digest via VAJRA."""
     trace_id = body.trace_id or f"TRC-VJR-{uuid.uuid4().hex[:8].upper()}"

@@ -16,6 +16,7 @@ from evidence_rag.api.dependencies import (
     require_tantra_token,
 )
 from evidence_rag.api.ecosystem_clients import NiyantranClient
+from evidence_rag.api.security import DecisionReplayError, DecisionReplayStore
 from evidence_rag.workflow import DecisionWorkflow
 from evidence_rag.workflow_schemas import WorkflowStatus
 
@@ -59,7 +60,7 @@ def get_intelligence_output_contract(token: str = Depends(require_tantra_token("
 @router.post("/contracts/intelligence-output/validate")
 def validate_intelligence_output_payload(
     payload: Dict[str, Any],
-    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1", "cmo:query")),
 ) -> Dict[str, Any]:
     """Validate a payload against Rupam's cmo.intelligence_output.v1.1.1 JSON Schema & semantic rules."""
     try:
@@ -152,6 +153,21 @@ def attempt_campaign_execution(
             if record.approval and record.approval.reviewer
             else "HUMAN_APPROVER"
         )
+        replay_store = DecisionReplayStore(str(workflow.record_store.storage_dir / "decision_replay.db"))
+        try:
+            replay_store.consume_decision("execution_handoff", req.proposal_id, req.action, approved_by)
+            if req.execution_id:
+                replay_store.consume_decision("execution_id", req.execution_id, req.action, approved_by)
+        except DecisionReplayError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "error_code": "DECISION_REPLAY_DETECTED",
+                    "proposal_id": req.proposal_id,
+                    "execution_id": req.execution_id,
+                    "message": str(exc),
+                },
+            ) from exc
         exec_res = niyantran.participate(
             proposal_id=req.proposal_id,
             action=req.action,
@@ -163,6 +179,10 @@ def attempt_campaign_execution(
             issued_at=req.issued_at,
         )
         if not exec_res.get("ok"):
+            if exec_res.get("status") == "BLOCKED_NOT_CONFIGURED":
+                replay_store.release_decision("execution_handoff", req.proposal_id)
+                if req.execution_id:
+                    replay_store.release_decision("execution_id", req.execution_id)
             get_prana_client().emit_transition(
                 "execution_failed",
                 entity_id=req.proposal_id,

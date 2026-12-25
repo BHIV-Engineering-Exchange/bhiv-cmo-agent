@@ -1,11 +1,13 @@
 """Audit record store for persisting decision-support workflow transactions."""
 import json
 import re
+import threading
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 from datetime import datetime, timezone
 
 from evidence_rag.workflow_schemas import WorkflowRecord, ApprovalDecision, WorkflowStatus
+from evidence_rag.decision_replay import DecisionReplayError, DecisionReplayStore
 from evidence_rag.config import REPO_ROOT
 from evidence_rag.logging_config import setup_logger
 
@@ -26,6 +28,8 @@ class RecordStore:
         self.storage_dir = Path(storage_dir) if storage_dir else (REPO_ROOT / "data" / "workflow_records")
         self.storage_dir.mkdir(parents=True, exist_ok=True)
         self.store_file = self.storage_dir / "records.json"
+        self._lock = threading.RLock()
+        self.decision_replay_store = DecisionReplayStore(str(self.storage_dir / "decision_replay.db"))
         if not self.store_file.exists():
             self._write_store({})
 
@@ -101,47 +105,61 @@ class RecordStore:
         if not decision.reviewer or not decision.reviewer.strip():
             raise ValueError("Reviewer name cannot be empty when recording an approval decision.")
 
-        record = self.get_record(request_id)
-        if record is None:
-            logger.error(f"Cannot record approval decision: Request ID {request_id} not found.")
-            return None
+        with self._lock:
+            record = self.get_record(request_id)
+            if record is None:
+                logger.error(f"Cannot record approval decision: Request ID {request_id} not found.")
+                return None
 
-        # Task 3 DEFECT-003 & AC-6: Prevent duplicate finalization
-        FINAL_STATUSES = (WorkflowStatus.APPROVED, WorkflowStatus.REJECTED)
-        if record.status in FINAL_STATUSES:
-            raise ValueError(
-                f"Request already finalized: Request '{request_id}' has already been decided with status "
-                f"'{record.status.value}'. Duplicate decisions are prohibited."
+            # Task 3 DEFECT-003 & AC-6: Prevent duplicate finalization
+            FINAL_STATUSES = (WorkflowStatus.APPROVED, WorkflowStatus.REJECTED)
+            if record.status in FINAL_STATUSES:
+                raise ValueError(
+                    f"Request already finalized: Request '{request_id}' has already been decided with status "
+                    f"'{record.status.value}'. Duplicate decisions are prohibited."
+                )
+
+            # Verify that record was in a valid state for the requested decision (QA-002 fix)
+            dec_upper = decision.decision.upper()
+            approvable = (WorkflowStatus.AWAITING_APPROVAL, WorkflowStatus.RECOMMENDATION_READY)
+            rejectable = (
+                WorkflowStatus.AWAITING_APPROVAL,
+                WorkflowStatus.RECOMMENDATION_READY,
+                WorkflowStatus.CONFLICT_DETECTED,
+            )
+            allowed_statuses = approvable if dec_upper == "APPROVED" else rejectable
+            if record.status not in allowed_statuses:
+                raise ValueError(
+                    f"Cannot record decision on request '{request_id}' with status '{record.status.value}'. "
+                    "Request must be in AWAITING_APPROVAL or RECOMMENDATION_READY."
+                )
+
+            # NF4: Atomic durable decision-level replay prevention (separate from JWT jti)
+            try:
+                self.decision_replay_store.consume_decision(
+                    "proposal_decision",
+                    request_id,
+                    dec_upper,
+                    decision.reviewer.strip(),
+                )
+            except DecisionReplayError as exc:
+                raise ValueError(
+                    f"Request already finalized: Request '{request_id}' decision replay rejected."
+                ) from exc
+
+            new_status = (
+                WorkflowStatus.APPROVED
+                if dec_upper == "APPROVED"
+                else WorkflowStatus.REJECTED
             )
 
-        # Verify that record was in a valid state for the requested decision (QA-002 fix)
-        dec_upper = decision.decision.upper()
-        approvable = (WorkflowStatus.AWAITING_APPROVAL, WorkflowStatus.RECOMMENDATION_READY)
-        rejectable = (
-            WorkflowStatus.AWAITING_APPROVAL,
-            WorkflowStatus.RECOMMENDATION_READY,
-            WorkflowStatus.CONFLICT_DETECTED,
-        )
-        allowed_statuses = approvable if dec_upper == "APPROVED" else rejectable
-        if record.status not in allowed_statuses:
-            raise ValueError(
-                f"Cannot record decision on request '{request_id}' with status '{record.status.value}'. "
-                "Request must be in AWAITING_APPROVAL or RECOMMENDATION_READY."
-            )
-
-        new_status = (
-            WorkflowStatus.APPROVED
-            if decision.decision.upper() == "APPROVED"
-            else WorkflowStatus.REJECTED
-        )
-
-        record.approval = decision
-        record.status = new_status
-        record.history.append({
-            "action": f"HUMAN_{new_status.value}",
-            "trace_id": getattr(record, "trace_id", None),
-            "reviewer": decision.reviewer,
-            "decision_notes": decision.decision_notes,
-            "timestamp": decision.decided_at
-        })
-        return self.save_record(record)
+            record.approval = decision
+            record.status = new_status
+            record.history.append({
+                "action": f"HUMAN_{new_status.value}",
+                "trace_id": getattr(record, "trace_id", None),
+                "reviewer": decision.reviewer,
+                "decision_notes": decision.decision_notes,
+                "timestamp": decision.decided_at
+            })
+            return self.save_record(record)

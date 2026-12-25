@@ -130,7 +130,7 @@ def cmo_executive_chat(
     response: Response,
     workflow: DecisionWorkflow = Depends(get_workflow),
     store: CMOStore = Depends(get_cmo_store),
-    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1", "cmo:query")),
 ) -> CMOChatResponse:
     """Omni-search and executive conversational query.
 
