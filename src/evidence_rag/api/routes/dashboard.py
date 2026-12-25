@@ -18,7 +18,7 @@ from evidence_rag.api.cmo_schemas import (
     ForecastAndRisksResponse,
 )
 from evidence_rag.api.cmo_store import CMOStore, get_cmo_store
-from evidence_rag.api.dependencies import verify_tantra_token
+from evidence_rag.api.dependencies import require_tantra_token
 from evidence_rag.logging_config import setup_logger
 
 logger = setup_logger("evidence_rag.api.routes.dashboard")
@@ -31,7 +31,7 @@ def get_dashboard_kpis(
     response: Response,
     period: Optional[str] = Query(default="Q4-FY26", description="Reporting period (e.g. Q4-FY26, FY26, MTD)"),
     store: CMOStore = Depends(get_cmo_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> KPISummaryResponse:
     """Return executive KPI summary cards (SIMULATED fixture data until live ERP wiring)."""
     response.headers["X-CMO-Data-Status"] = "SIMULATED"
@@ -43,7 +43,7 @@ def get_dashboard_kpis(
 def get_strategy_progress(
     response: Response,
     store: CMOStore = Depends(get_cmo_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> StrategyProgressResponse:
     """Return Strategy and OKR progress across strategic initiatives (SIMULATED fixture data)."""
     response.headers["X-CMO-Data-Status"] = "SIMULATED"
@@ -55,7 +55,7 @@ def get_strategy_progress(
 def get_campaign_portfolio(
     response: Response,
     store: CMOStore = Depends(get_cmo_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> CampaignPortfolioResponse:
     """Return active campaign portfolio distribution across categories (SIMULATED fixture data)."""
     response.headers["X-CMO-Data-Status"] = "SIMULATED"
@@ -67,7 +67,7 @@ def get_campaign_portfolio(
 def get_budget_summary(
     response: Response,
     store: CMOStore = Depends(get_cmo_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.artha.read@v1")),
 ) -> BudgetSummaryResponse:
     """Return total marketing budget, commitments, spend, and forecast ROI (SIMULATED fixture data)."""
     response.headers["X-CMO-Data-Status"] = "SIMULATED"
@@ -79,7 +79,7 @@ def get_budget_summary(
 def get_forecast_and_risks(
     response: Response,
     store: CMOStore = Depends(get_cmo_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> ForecastAndRisksResponse:
     """Return monthly pipeline forecast, operational risk watchlist, and team capacity (SIMULATED fixture data)."""
     response.headers["X-CMO-Data-Status"] = "SIMULATED"

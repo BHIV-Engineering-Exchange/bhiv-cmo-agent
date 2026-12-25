@@ -14,7 +14,7 @@ from evidence_rag.api.dependencies import (
     get_prana_client,
     get_workflow,
     require_tantra_identity,
-    verify_tantra_token,
+    require_tantra_token,
 )
 from evidence_rag.api.prana_client import should_skip_prana_telemetry
 from evidence_rag.api.security import ReviewerIdentityMismatchError, TantraIdentity, bind_identity_to_reviewer
@@ -263,7 +263,7 @@ def reject_proposal(
 def replay_proposal(
     proposal_id: str,
     workflow: DecisionWorkflow = Depends(get_workflow),
-    token: str = Depends(verify_tantra_token)
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1"))
 ) -> WorkflowRecord:
     """Replay an existing proposal evaluation deterministically against the knowledge base."""
     record = workflow.get_record(proposal_id)
@@ -303,7 +303,7 @@ def replay_proposal(
 def get_proposal(
     proposal_id: str,
     workflow: DecisionWorkflow = Depends(get_workflow),
-    token: str = Depends(verify_tantra_token)
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1"))
 ) -> WorkflowRecord:
     """Retrieve an audit record by proposal ID."""
     record = workflow.get_record(proposal_id)
@@ -318,7 +318,7 @@ def get_proposal(
 @router.get("/proposals", response_model=List[WorkflowRecord])
 def list_proposals(
     workflow: DecisionWorkflow = Depends(get_workflow),
-    token: str = Depends(verify_tantra_token)
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1"))
 ) -> List[WorkflowRecord]:
     """List all stored proposal audit records."""
     return workflow.list_records()

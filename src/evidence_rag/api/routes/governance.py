@@ -20,7 +20,7 @@ from evidence_rag.api.cmo_store import CMOStore, get_cmo_store
 from evidence_rag.api.dependencies import (
     get_prana_client,
     require_tantra_identity,
-    verify_tantra_token,
+    require_tantra_token,
 )
 from evidence_rag.api.prana_client import should_skip_prana_telemetry
 from evidence_rag.api.security import ReviewerIdentityMismatchError, TantraIdentity, bind_identity_to_reviewer
@@ -36,7 +36,7 @@ router = APIRouter(tags=["Governance & Decision Queue"])
 def get_ai_recommendations(
     response: Response,
     store: CMOStore = Depends(get_cmo_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> AIRecommendationsResponse:
     """Return prioritized AI recommendations with impact projections and confidence scores (SIMULATED)."""
     response.headers["X-CMO-Data-Status"] = "SIMULATED"
@@ -48,7 +48,7 @@ def get_decision_queue(
     response: Response,
     status_filter: Optional[str] = Query(default=None, alias="status", description="Filter by status (AWAITING_APPROVAL, APPROVED, REJECTED)"),
     store: CMOStore = Depends(get_cmo_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> DecisionQueueResponse:
     """Return pending decisions across the 5 Human Authority Gates:
 
@@ -127,7 +127,7 @@ def sign_off_gate_decision(
 def get_risks_watchlist(
     response: Response,
     store: CMOStore = Depends(get_cmo_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> List[RiskItem]:
     """Return executive risks and watchlist monitoring items (SIMULATED fixture data)."""
     response.headers["X-CMO-Data-Status"] = "SIMULATED"

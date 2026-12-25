@@ -18,7 +18,7 @@ from evidence_rag.api.cmo_schemas import (
     GroundedSource,
 )
 from evidence_rag.api.cmo_store import CMOStore, get_cmo_store
-from evidence_rag.api.dependencies import get_workflow, verify_tantra_token
+from evidence_rag.api.dependencies import get_workflow, require_tantra_token
 from evidence_rag.workflow import DecisionWorkflow
 from evidence_rag.logging_config import setup_logger
 
@@ -130,7 +130,7 @@ def cmo_executive_chat(
     response: Response,
     workflow: DecisionWorkflow = Depends(get_workflow),
     store: CMOStore = Depends(get_cmo_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> CMOChatResponse:
     """Omni-search and executive conversational query.
 

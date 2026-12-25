@@ -36,7 +36,7 @@ from evidence_rag.api.dependencies import (
     get_prana_client,
     get_workflow,
     require_tantra_identity,
-    verify_tantra_token,
+    require_tantra_token,
 )
 from evidence_rag.api.security import TantraIdentity
 from evidence_rag.api.ecosystem_clients import CXOReceiverClient
@@ -175,7 +175,7 @@ def create_campaign_plan(
 @router.get("/planning/campaigns", response_model=List[CampaignPlanRecord])
 def list_campaign_plans(
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.ops.plan@v1")),
 ) -> List[CampaignPlanRecord]:
     """List persisted CMO campaign plans."""
     return [CampaignPlanRecord(**item) for item in ops_store.list_items("campaign_plans")]
@@ -185,7 +185,7 @@ def list_campaign_plans(
 def get_campaign_plan(
     plan_id: str,
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.ops.plan@v1")),
 ) -> CampaignPlanRecord:
     """Retrieve a single persisted campaign plan by ID."""
     found = ops_store.get_item("campaign_plans", "plan_id", plan_id)
@@ -261,7 +261,7 @@ def create_content_brief(
 @router.get("/content/briefs", response_model=List[ContentBriefRecord])
 def list_content_briefs(
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.ops.plan@v1")),
 ) -> List[ContentBriefRecord]:
     """List persisted content briefs/drafts."""
     return [ContentBriefRecord(**item) for item in ops_store.list_items("content_briefs")]
@@ -271,7 +271,7 @@ def list_content_briefs(
 def get_content_brief(
     brief_id: str,
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.ops.plan@v1")),
 ) -> ContentBriefRecord:
     """Retrieve a single content brief by ID."""
     found = ops_store.get_item("content_briefs", "brief_id", brief_id)
@@ -329,7 +329,7 @@ def create_calendar_entry(
 def list_calendar_entries(
     channel: Optional[str] = Query(default=None),
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.ops.plan@v1")),
 ) -> List[ChannelCalendarEntry]:
     """List planned channel calendar entries sorted by scheduled_date."""
     items = [ChannelCalendarEntry(**item) for item in ops_store.list_items("calendar_entries")]
@@ -397,7 +397,7 @@ def list_internal_tasks(
     status_filter: Optional[InternalTaskStatus] = Query(default=None, alias="status"),
     owner: Optional[str] = Query(default=None),
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.ops.plan@v1")),
 ) -> List[InternalTaskRecord]:
     """List internal CMO tasks with optional status and owner filters."""
     items = [InternalTaskRecord(**item) for item in ops_store.list_items("internal_tasks")]
@@ -412,7 +412,7 @@ def list_internal_tasks(
 def get_internal_task(
     task_id: str,
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.ops.plan@v1")),
 ) -> InternalTaskRecord:
     """Retrieve a single internal task by ID."""
     found = ops_store.get_item("internal_tasks", "task_id", task_id)
@@ -621,7 +621,7 @@ def execute_cxo_exchange(
 def list_cxo_exchanges(
     destination: Optional[CXOCounterpart] = Query(default=None),
     ops_store: CMOOpsStore = Depends(get_ops_store),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.ops.plan@v1")),
 ) -> List[CXOExchangeRecord]:
     """List auditable cross-CXO exchange records."""
     items = [CXOExchangeRecord(**item) for item in ops_store.list_items("cxo_exchanges")]

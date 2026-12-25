@@ -734,6 +734,150 @@ def test_sarathi_v15_contract_pinned_keys_no_roles_and_entitlements(tmp_path):
         verify_bearer_token(_sarathi_v15_tok(nbf=now - timedelta(seconds=5)), tantra_eddsa_only=True, pinned_keys=pinned, replay_store=replay_store)
 
 
+def test_sarathi_section6_route_policy_matrix_e2e(tmp_path, monkeypatch):
+    from evidence_rag.api import dependencies as deps
+    from evidence_rag.record_store import RecordStore
+    from evidence_rag.workflow import DecisionWorkflow
+
+    priv, _, jwk = _ed_pair()
+    pinned_json = json.dumps({jwk["kid"]: jwk["x"]})
+    # Exact Section 4 entitlements (cmo.gate.approve@v1 and cmo.execution.handoff@v1 omitted)
+    ent_json = json.dumps({
+        "bhiv.cmo.e2e_client.test.v1": [
+            "cmo.intelligence.read@v1",
+            "cmo.artha.read@v1",
+            "cmo.ops.plan@v1",
+            "cmo.proposal.evaluate@v1",
+        ]
+    })
+
+    monkeypatch.setattr(api_config.api_settings, "environment", "production")
+    monkeypatch.setattr(api_config.api_settings, "auth_enabled", True)
+    monkeypatch.setattr(api_config.api_settings, "auth_tantra_eddsa_only", True)
+    monkeypatch.setattr(api_config.api_settings, "auth_strict_rs256", True)
+    monkeypatch.setattr(api_config.api_settings, "auth_jwt_issuers", "https://sarathi.bhiv.internal/authority")
+    monkeypatch.setattr(api_config.api_settings, "auth_jwt_audiences", "cmo")
+    monkeypatch.setattr(api_config.api_settings, "sarathi_pinned_keys_json", pinned_json)
+    monkeypatch.setattr(api_config.api_settings, "sarathi_caller_entitlements_json", ent_json)
+    monkeypatch.setattr(api_config.api_settings, "auth_replay_db_path", str(tmp_path / "sec6_replay.db"))
+    reset_jti_replay_store()
+
+    wf = DecisionWorkflow(record_store=RecordStore(tmp_path / "sec6_records"))
+    wf.ensure_index()
+    app = create_app()
+    app.dependency_overrides[deps.get_workflow] = lambda: wf
+    client = TestClient(app)
+
+    def _mint(policy_ref: str, *, offset_s: int = 0) -> str:
+        now = datetime.now(timezone.utc) + timedelta(seconds=offset_s)
+        claims = {
+            "iss": "https://sarathi.bhiv.internal/authority",
+            "aud": "cmo",
+            "sub": f"dec-{uuid.uuid4().hex[:8]}",
+            "iat": now,
+            "nbf": now,
+            "exp": now + timedelta(seconds=60),
+            "jti": f"jti-{uuid.uuid4().hex}",
+            "sarathi:verdict": "ALLOW",
+            "sarathi:evaluator_id": "bhiv.cmo.e2e_client.test.v1",
+            "sarathi:policy_reference": policy_ref,
+            "sarathi:trace_id": "trc-sec6",
+            "sarathi:execution_id": "exec-sec6",
+        }
+        return jwt.encode(claims, priv, algorithm="EdDSA", headers={"kid": jwk["kid"]})
+
+    try:
+        # 1. Read route with cmo.intelligence.read@v1 -> 200
+        r1 = client.get("/api/v1/dashboard/kpis", headers={"Authorization": f"Bearer {_mint('cmo.intelligence.read@v1')}"})
+        assert r1.status_code == 200
+
+        # 2. POST /tasks with cmo.ops.plan@v1 -> 201
+        tok_ops = _mint("cmo.ops.plan@v1")
+        r2 = client.post(
+            "/api/v1/tasks",
+            headers={"Authorization": f"Bearer {tok_ops}"},
+            json={
+                "title": "Sarathi E2E Task",
+                "description": "Verify Sarathi cmo.ops.plan@v1 route authorization.",
+                "owner": "Pratik Bhuwad",
+                "department": "Marketing",
+            },
+        )
+        assert r2.status_code == 201
+
+        # 3. Same token sent a second time to the same route -> 401 replay
+        r3 = client.post(
+            "/api/v1/tasks",
+            headers={"Authorization": f"Bearer {tok_ops}"},
+            json={
+                "title": "Sarathi E2E Task Replay",
+                "description": "Verify single-use JTI replay returns 401.",
+                "owner": "Pratik Bhuwad",
+                "department": "Marketing",
+            },
+        )
+        assert r3.status_code == 401
+
+        # 4. POST /tasks with cmo.intelligence.read@v1 -> 403 policy mismatch
+        r4 = client.post(
+            "/api/v1/tasks",
+            headers={"Authorization": f"Bearer {_mint('cmo.intelligence.read@v1')}"},
+            json={
+                "title": "Wrong Policy Task",
+                "description": "Verify policy mismatch returns 403.",
+                "owner": "Pratik Bhuwad",
+                "department": "Marketing",
+            },
+        )
+        assert r4.status_code == 403
+
+        # 5. POST /proposals/evaluate with cmo.proposal.evaluate@v1 -> 200
+        r5 = client.post(
+            "/api/v1/proposals/evaluate",
+            headers={"Authorization": f"Bearer {_mint('cmo.proposal.evaluate@v1')}"},
+            json={
+                "title": "LinkedIn Enterprise Q4",
+                "proposal_text": "Launch a $10,000 LinkedIn sponsored content campaign.",
+                "channel": "LinkedIn",
+                "requested_budget": 10000.0,
+            },
+        )
+        assert r5.status_code == 200
+        prop_id = r5.json()["request_id"]
+
+        # 6. Approve with cmo.gate.approve@v1 (omitted from entitlements) -> 403 not entitled
+        r6 = client.post(
+            f"/api/v1/proposals/{prop_id}/approve",
+            headers={"Authorization": f"Bearer {_mint('cmo.gate.approve@v1')}"},
+            json={"reviewer_identity": "Pratik Bhuwad", "decision_notes": "Should be 403"},
+        )
+        assert r6.status_code == 403
+
+        # 7. POST /execution/execute with cmo.execution.handoff@v1 -> 403 not entitled
+        r7 = client.post(
+            "/api/v1/execution/execute",
+            headers={"Authorization": f"Bearer {_mint('cmo.execution.handoff@v1')}"},
+            json={"proposal_id": prop_id, "action": "cmo_dry_run"},
+        )
+        assert r7.status_code == 403
+
+        # 8. Token used after 65 seconds -> 401 expired
+        r8 = client.get(
+            "/api/v1/dashboard/kpis",
+            headers={"Authorization": f"Bearer {_mint('cmo.intelligence.read@v1', offset_s=-66)}"},
+        )
+        assert r8.status_code == 401
+
+        # 9. Token with 1 character changed -> 401
+        valid_tok = _mint("cmo.intelligence.read@v1")
+        tampered = valid_tok[:-1] + ("A" if valid_tok[-1] != "A" else "B")
+        r9 = client.get("/api/v1/dashboard/kpis", headers={"Authorization": f"Bearer {tampered}"})
+        assert r9.status_code == 401
+    finally:
+        app.dependency_overrides.clear()
+        reset_jti_replay_store()
+
+
 def test_sarathi_http_routes_single_verify_policy_and_auth_token_guard(tmp_path, monkeypatch):
     from evidence_rag.api import dependencies as deps
     from evidence_rag.api.cmo_ops_store import CMOOpsStore

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends
 
 from evidence_rag.api.schemas import KnowledgeQueryRequest, KnowledgeQueryResponse
 from evidence_rag.api.contract_validator import validate_intelligence_output
-from evidence_rag.api.dependencies import get_workflow, verify_tantra_token
+from evidence_rag.api.dependencies import get_workflow, require_tantra_token
 from evidence_rag.evidence import CitationValidator
 from evidence_rag.schemas import ResponseStatus
 from evidence_rag.workflow import DecisionWorkflow
@@ -237,7 +237,7 @@ def _finalize_validated_query_response(
 def query_knowledge_base(
     req: KnowledgeQueryRequest,
     workflow: DecisionWorkflow = Depends(get_workflow),
-    token: str = Depends(verify_tantra_token)
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1"))
 ) -> KnowledgeQueryResponse:
     """Ask an informational policy, benchmark, or marketing question without creating a proposal."""
     trace_id = f"TRC-QRY-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:8].upper()}"

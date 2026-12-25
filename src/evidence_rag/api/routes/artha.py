@@ -18,7 +18,7 @@ from evidence_rag.api.artha_schemas import (
     ArthaWriteRequest,
     ArthaWriteResponse,
 )
-from evidence_rag.api.dependencies import get_artha_client, verify_tantra_token
+from evidence_rag.api.dependencies import get_artha_client, require_tantra_token
 from evidence_rag.logging_config import setup_logger
 
 logger = setup_logger("evidence_rag.api.routes.artha")
@@ -30,7 +30,7 @@ router = APIRouter(tags=["ARTHA Finance Integration"])
 def get_artha_status(
     response: Response,
     artha: ArthaClient = Depends(get_artha_client),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.artha.read@v1")),
 ) -> ArthaStatusResponse:
     """Return ARTHA upstream health and read-only governance posture."""
     status_payload = artha.get_status(bearer_token=token)
@@ -43,7 +43,7 @@ def get_artha_status(
 def get_artha_economics(
     response: Response,
     artha: ArthaClient = Depends(get_artha_client),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.artha.read@v1")),
 ) -> ArthaEconomicsResponse:
     """Fetch read-only financial context from ARTHA (cmo.artha_economics.v2)."""
     economics = artha.get_economics_summary(bearer_token=token)
@@ -61,7 +61,7 @@ def read_artha_resource(
     startDate: Optional[str] = Query(default=None, description="Optional ISO start date filter (YYYY-MM-DD)."),
     endDate: Optional[str] = Query(default=None, description="Optional ISO end date filter (YYYY-MM-DD)."),
     artha: ArthaClient = Depends(get_artha_client),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.artha.read@v1")),
 ) -> ArthaReadResponse:
     """Read an allowlisted ARTHA GET endpoint by resource key."""
     params = {
@@ -89,7 +89,7 @@ def execute_artha_write(
     request: ArthaWriteRequest,
     response: Response,
     artha: ArthaClient = Depends(get_artha_client),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.artha.read@v1")),
 ) -> ArthaWriteResponse:
     """Attempt a contract-gated write to ARTHA.
 

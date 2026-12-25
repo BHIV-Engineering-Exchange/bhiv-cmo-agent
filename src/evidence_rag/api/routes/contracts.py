@@ -14,7 +14,6 @@ from evidence_rag.api.dependencies import (
     get_prana_client,
     get_workflow,
     require_tantra_token,
-    verify_tantra_token,
 )
 from evidence_rag.api.ecosystem_clients import NiyantranClient
 from evidence_rag.workflow import DecisionWorkflow
@@ -36,7 +35,7 @@ class ExecutionAttemptRequest(BaseModel):
 
 
 @router.get("/contracts/intelligence-output")
-def get_intelligence_output_contract(token: str = Depends(verify_tantra_token)) -> Dict[str, Any]:
+def get_intelligence_output_contract(token: str = Depends(require_tantra_token("cmo.intelligence.read@v1"))) -> Dict[str, Any]:
     """Inspect active versioned intelligence output contract schema (cmo.intelligence_output.v1.1.1)."""
     try:
         schema = load_intelligence_contract_schema()
@@ -60,7 +59,7 @@ def get_intelligence_output_contract(token: str = Depends(verify_tantra_token)) 
 @router.post("/contracts/intelligence-output/validate")
 def validate_intelligence_output_payload(
     payload: Dict[str, Any],
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> Dict[str, Any]:
     """Validate a payload against Rupam's cmo.intelligence_output.v1.1.1 JSON Schema & semantic rules."""
     try:
@@ -76,13 +75,13 @@ def validate_intelligence_output_payload(
 
 
 @router.get("/prana/status")
-def get_prana_telemetry_status(token: str = Depends(verify_tantra_token)) -> Dict[str, Any]:
+def get_prana_telemetry_status(token: str = Depends(require_tantra_token("cmo.intelligence.read@v1"))) -> Dict[str, Any]:
     """Report PRANA state-transition ingest configuration and recent delivery status."""
     return get_prana_client().status_snapshot()
 
 
 @router.get("/execution/status")
-def get_execution_guardrail_status(token: str = Depends(verify_tantra_token)) -> Dict[str, Any]:
+def get_execution_guardrail_status(token: str = Depends(require_tantra_token("cmo.intelligence.read@v1"))) -> Dict[str, Any]:
     """Report campaign publishing / external execution safety boundary state."""
     enabled = bool(api_settings.cmo_execution_enabled and api_settings.cmo_execution_approved_contract_id)
     return {
