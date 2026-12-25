@@ -1,0 +1,123 @@
+{
+  "timestamp": "2026-12-25T05:24:12.815382+00:00",
+  "environment": "development (non-production)",
+  "results": [
+    {
+      "test_id": "ABST-01",
+      "http": 200,
+      "status": "INSUFFICIENT_EVIDENCE",
+      "confidence": null,
+      "citations_count": 0,
+      "trace_id": "TRC-QRY-20261225-A6AADFFA",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "ABST-02",
+      "http": 200,
+      "status": "INSUFFICIENT_EVIDENCE",
+      "confidence": null,
+      "citations_count": 0,
+      "trace_id": "TRC-QRY-20261225-AF7B184F",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "ABST-03",
+      "http": 200,
+      "status": "INSUFFICIENT_EVIDENCE",
+      "confidence": null,
+      "citations_count": 0,
+      "trace_id": "TRC-QRY-20261225-63DD8DD8",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "ABST-04",
+      "http": 200,
+      "status": "INSUFFICIENT_EVIDENCE",
+      "confidence": null,
+      "citations_count": 0,
+      "trace_id": "TRC-QRY-20261225-CBABC9B3",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "ABST-05",
+      "http": 200,
+      "status": "INSUFFICIENT_EVIDENCE",
+      "confidence": null,
+      "citations_count": 0,
+      "trace_id": "TRC-QRY-20261225-0605B165",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "ABST-06",
+      "http": 200,
+      "status": "INSUFFICIENT_EVIDENCE",
+      "confidence": null,
+      "citations_count": 0,
+      "trace_id": "TRC-QRY-20261225-D17824B6",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "ABST-07",
+      "http": 200,
+      "status": "INSUFFICIENT_EVIDENCE",
+      "confidence": null,
+      "citations_count": 0,
+      "trace_id": "TRC-QRY-20261225-2292FD71",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "ABST-08",
+      "http": 200,
+      "status": "INSUFFICIENT_EVIDENCE",
+      "confidence": null,
+      "citations_count": 0,
+      "trace_id": "TRC-QRY-20261225-0A430063",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "PART-01",
+      "http": 200,
+      "status": "ANSWERED",
+      "confidence": 0.3613,
+      "citations_count": 2,
+      "trace_id": "TRC-QRY-20261225-36DF696B",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "PART-02",
+      "http": 200,
+      "status": "ANSWERED",
+      "confidence": 0.3933,
+      "citations_count": 3,
+      "trace_id": "TRC-QRY-20261225-8BE4A20A",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "SUP-01",
+      "http": 200,
+      "status": "ANSWERED",
+      "confidence": 0.4204,
+      "citations_count": 1,
+      "trace_id": "TRC-QRY-20261225-622CE013",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "SUP-02",
+      "http": 200,
+      "status": "ANSWERED",
+      "confidence": 0.4883,
+      "citations_count": 2,
+      "trace_id": "TRC-QRY-20261225-F96EB319",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "SUP-03",
+      "http": 200,
+      "status": "ANSWERED",
+      "confidence": 0.418,
+      "citations_count": 2,
+      "trace_id": "TRC-QRY-20261225-7D5C6BFB",
+      "verdict": "PASS"
+    }
+  ]
+}

@@ -192,9 +192,10 @@ class RAGPipeline:
                 model_name=getattr(self.generator, "model_name", "deterministic_mock")
             )
 
-        # Step 5: Conflict Detection
+        # Step 5: Conflict Detection (skip for unbacked topics that must abstain)
+        from evidence_rag.generation import _should_abstain_unbacked_query
         conflict_evidence = None
-        if self.config.conflict_detection.enabled:
+        if self.config.conflict_detection.enabled and not _should_abstain_unbacked_query(clean_query):
             conflict_evidence = self.conflict_detector.detect_conflicts(clean_query, retrieved_chunks)
 
         # Step 6: Context Construction

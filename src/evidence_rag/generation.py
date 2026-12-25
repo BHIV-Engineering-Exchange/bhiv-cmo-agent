@@ -23,9 +23,13 @@ UNBACKED_TOPIC_PATTERN = re.compile(
     r"competitor\s+(?:pricing|ad\s+campaigns?)"
     r"|positioning\s+changes?"
     r"|market\s+share|emea|live\s+tam"
-    r"|nps\s+score|churn\s+rate|retention\s+incentives?|renewal\s+cohorts?"
+    r"|nps\s+(?:score|verbatim|feedback)|churn\s+rate|retention\s+incentives?|renewal\s+cohorts?"
     r"|analyst\s+reports?|brand\s+sentiment|reputation\s+score|negative\s+press|pr\s+escalation"
     r"|ai\s+suite|launch\s+timeline|product\s+features?|gtm\s+rollout"
+    r"|tiktok\s+ads?"
+    r"|legal\s+settlement|trademark\s+dispute"
+    r"|artha\b.*\bsettle"
+    r"|influencer\s+agency\b.*\brfp|won\s+our\s+rfp"
     r")\b",
     re.IGNORECASE,
 )
