@@ -240,10 +240,14 @@ def test_nf2_all_mutating_routes_enforce_explicit_policy_and_default_deny(tmp_pa
     client = TestClient(app)
 
     mutating_routes = []
-    for route in app.routes:
-        methods = getattr(route, "methods", set()) or set()
-        if methods & {"POST", "PUT", "PATCH", "DELETE"}:
-            mutating_routes.append((sorted(methods & {"POST", "PUT", "PATCH", "DELETE"})[0], route.path))
+    openapi_paths = app.openapi().get("paths", {})
+    for path, path_item in openapi_paths.items():
+        if not isinstance(path_item, dict):
+            continue
+        for method_key in path_item.keys():
+            method_upper = method_key.upper()
+            if method_upper in {"POST", "PUT", "PATCH", "DELETE"}:
+                mutating_routes.append((method_upper, path))
 
     assert len(mutating_routes) >= 15
 
