@@ -89,7 +89,7 @@ def execute_artha_write(
     request: ArthaWriteRequest,
     response: Response,
     artha: ArthaClient = Depends(get_artha_client),
-    token: str = Depends(require_tantra_token("cmo.artha.read@v1")),
+    token: str = Depends(require_tantra_token("cmo.artha.write@v1", "cmo:approve")),
 ) -> ArthaWriteResponse:
     """Attempt a contract-gated write to ARTHA.
 

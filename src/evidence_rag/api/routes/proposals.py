@@ -263,7 +263,7 @@ def reject_proposal(
 def replay_proposal(
     proposal_id: str,
     workflow: DecisionWorkflow = Depends(get_workflow),
-    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1"))
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1", "cmo:query"))
 ) -> WorkflowRecord:
     """Replay an existing proposal evaluation deterministically against the knowledge base."""
     record = workflow.get_record(proposal_id)
