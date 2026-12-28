@@ -11,6 +11,14 @@ import {
   GroundedQueryPanel,
   TasksModule,
 } from './components/OpsModules';
+import {
+  DecisionApprovalCenterModule,
+  ExecutiveReportingModule,
+  GrowthPipelineModule,
+  OperatingPlanModule,
+  PerformanceExperimentsModule,
+  SettingsGovernanceModule,
+} from './components/FullSpectrumModules';
 
 export default function App() {
   const [activeModule, setActiveModule] = useState('command-center');
@@ -471,6 +479,15 @@ export default function App() {
             </section>
           )}
 
+          {activeModule === 'growth-pipeline' && (
+            <GrowthPipelineModule
+              kpiData={kpiData}
+              authToken={authToken}
+              guardrailState={guardrailState}
+              onUnauthorized={handleUnauthorized}
+            />
+          )}
+
           {activeModule === 'customer-cx' && (
             <section>
               <div className="page-header"><div><h1 className="page-title">Customer Experience &amp; Voice</h1><p className="page-sub">Grounded CX retrieval. Live CRM retention/expansion cohorts are not connected.</p></div></div>
@@ -572,36 +589,56 @@ export default function App() {
             </section>
           )}
 
-          {activeModule === 'analytics-approvals' && (
-            <section>
-              <div className="page-header"><div><h1 className="page-title">Executive Reports, Cross-CXO Exchange &amp; Approvals</h1><p className="page-sub">5-Gate Decision Queue, Risk Watchlist, Cross-CXO Envelope Dispatch, and Live BHIV Ecosystem Posture.</p></div></div>
-              <div className="summary-strip">
-                {[
-                  { label: 'Pending Gates', val: String(queueData?.pending_count ?? 0), delta: '5-Gate Authority Queue', accent: 'accent-blue', color: '#5794f2', badge: queueData?.data_status || 'SIMULATED', pts: [2, 3, 3, 4, 4, 4, Number(queueData?.pending_count ?? 0)] },
-                  { label: 'Monitored Risks', val: String(fcData?.risks?.length ?? 0), delta: 'Active Watchlist Items', accent: 'accent-purple', color: '#b877d9', badge: fcData?.data_status || 'SIMULATED', pts: [1, 2, 2, 3, 3, 3, Number(fcData?.risks?.length ?? 0)] },
-                  { label: 'CXO Dispatches', val: String(data.cxoExchanges.length), delta: 'cmo.cxo_exchange.v1', accent: 'accent-cyan', color: '#22d3ee', badge: 'LIVE', pts: [0, 0, 1, 1, 2, 2, data.cxoExchanges.length] },
-                  { label: 'Execution Gate', val: execEnabled ? 'ENABLED' : 'DISABLED', delta: 'Hard Safety Guardrail', accent: 'accent-green', color: execEnabled ? '#fade2a' : '#73bf69', badge: execEnabled ? 'ENABLED' : 'GUARDED', pts: [1, 1, 1, 1, 1, 1, 1] },
-                ].map((c) => (
-                  <div key={c.label} className={`kpi-card ${c.accent}`}>
-                    <div className="kpi-label"><span>{c.label}</span><StatusBadge status={c.badge} /></div>
-                    <div className="kpi-val">{c.val}</div>
-                    <div className="kpi-delta" style={{ color: c.color }}>{c.delta}</div>
-                    <Sparkline color={c.color} points={c.pts} />
-                  </div>
-                ))}
-              </div>
-              <div className="grid-2">
-                <div className="panel-card"><div className="panel-head"><h2 className="panel-title">5-Gate Decision Queue</h2><StatusBadge status="SIMULATED" /></div><div className="scroll-list compact-scroll">{queueBlock}</div></div>
-                <div className="panel-card"><div className="panel-head"><h2 className="panel-title">Monitored Risk Watchlist</h2><StatusBadge status="SIMULATED" /></div><div className="scroll-list compact-scroll">{risksBlock}</div></div>
-              </div>
-              <CxoAndIntegrationsModule
-                authToken={authToken}
-                cxoExchanges={data.cxoExchanges}
-                integrations={data.integrations}
-                onRefresh={() => refreshAll()}
-                onUnauthorized={handleUnauthorized}
-              />
-            </section>
+          {activeModule === 'performance-experiments' && (
+            <PerformanceExperimentsModule
+              fcData={fcData}
+              campaigns={data.campaigns}
+              authToken={authToken}
+              guardrailState={guardrailState}
+              onUnauthorized={handleUnauthorized}
+            />
+          )}
+
+          {activeModule === 'executive-reporting' && (
+            <ExecutiveReportingModule
+              kpiData={kpiData}
+              fcData={fcData}
+              risksBlock={risksBlock}
+              cxoExchanges={data.cxoExchanges}
+              integrations={data.integrations}
+              authToken={authToken}
+              onRefresh={() => refreshAll()}
+              onUnauthorized={handleUnauthorized}
+            />
+          )}
+
+          {(activeModule === 'decision-center' || activeModule === 'analytics-approvals') && (
+            <DecisionApprovalCenterModule
+              queueData={queueData}
+              queueFilter={queueFilter}
+              setQueueFilter={setQueueFilter}
+              queueBlock={queueBlock}
+              execStatus={data.execStatus}
+            />
+          )}
+
+          {activeModule === 'operating-plan' && (
+            <OperatingPlanModule
+              period={period}
+              strategyBlock={strategyBlock}
+              calendar={data.calendar}
+              tasks={data.tasks}
+            />
+          )}
+
+          {activeModule === 'settings-governance' && (
+            <SettingsGovernanceModule
+              authToken={authToken}
+              isLiveApi={isLiveApi}
+              integrations={data.integrations}
+              execStatus={data.execStatus}
+              onOpenAuthModal={() => setAuthModalOpen(true)}
+            />
           )}
         </main>
       </div>
