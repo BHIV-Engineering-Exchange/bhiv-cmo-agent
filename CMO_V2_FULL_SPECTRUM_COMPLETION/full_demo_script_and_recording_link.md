@@ -1,9 +1,14 @@
 # Full-Spectrum Demo Script & Recording Link (Section 9)
 
-- **Status:** `READY FOR REHEARSAL` (Day 3: `15:00–16:00` Rehearsal, `16:00–17:00` Live Demo)
+- **Status:** `LIVE WALKTHROUGH VERIFIED (UNAUTHENTICATED / FAIL-CLOSED)` — Ready for 16:00 IST Live Demo
 - **Demo Owners:** Pratik Bhuwad (PO), Rhugved (Runtime/UI), Rupam Patne (Intelligence)
-- **Target URL:** `https://cmo.blackholeinfiverse.com` (frozen RC1 build)
-- **Recording Link:** `PENDING` *(insert recording URL after Day 3 live demo)*
+- **Target URL:** `https://cmo.blackholeinfiverse.com` (verified post-deploy on `main` @ `4cccc22`)
+- **Recording Link:** `PENDING EXTERNAL UPLOAD` *(Local browser walkthrough artifact captured during PO verification; paste Google Meet/Drive URL after 16:00 IST live demo)*
+
+## Post-Deploy Live Walkthrough Verification (`2026-12-29 16:01 IST`)
+- **BIQOS Shell & P0 Security:** Topbar shows `BIQOS · CMO Executive Suite`. Unauthenticated load shows `Authentication Required: Missing Authorization header. An authoritative Bearer token is required.` Module 16 confirms `PUBLIC DEV TOKEN: REVOKED / DISABLED`, `CALLER BEARER TOKEN: Missing (401 Fail-Closed)`, `API HEALTH: OK`, and `WORKFLOW EXECUTOR: EXECUTION_DISABLED`.
+- **All 16 Numbered Modules Live:** Verified all 16 modules (`1. Executive Command Center` through `16. Settings, Gov & Audit`) in the sidebar (`BIQOS / BHIV Suite (16 Areas)`).
+- **Truthfulness & Honesty Labels:** Fixture-backed panels display `SIMULATED`; unconnected live metrics/CRM/telemetry display `UNKNOWN`; Niyantran Kendra linkage displays `BLOCKED` when unauthenticated/unavailable. Zero fake live numbers displayed.
 
 > **Hard Demo Rule:** Run strictly against the frozen RC1 build with **no hidden mocks or manual data patching**. Any fixture-backed panel must be called out as `SIMULATED`, missing live metrics as `UNKNOWN`, and unavailable external integrations as `BLOCKED`. If any P0 security, abstention, data-integrity, or authority-boundary gate is open, label the session a **development walkthrough** rather than release acceptance.
 
