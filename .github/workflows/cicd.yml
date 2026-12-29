@@ -72,7 +72,7 @@ jobs:
     name: Build production images
     runs-on: ubuntu-latest
     needs: [validate, test]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     outputs:
       sha_short: ${{ steps.vars.outputs.sha_short }}
     steps:
@@ -102,8 +102,6 @@ jobs:
   deploy:
     name: Deploy to remote production VM via SSH
     needs: build
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -254,8 +252,7 @@ jobs:
   rollback:
     name: Rollback on deployment failure
     needs: [build, deploy]
-    if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.deploy.result == 'failure'
-    environment: production
+    if: always() && needs.deploy.result == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
