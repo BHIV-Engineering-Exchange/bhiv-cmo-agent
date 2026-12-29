@@ -3,7 +3,7 @@
 - **Status:** `LIVE WALKTHROUGH VERIFIED (UNAUTHENTICATED / FAIL-CLOSED)` — Ready for 16:00 IST Live Demo
 - **Demo Owners:** Pratik Bhuwad (PO), Rhugved (Runtime/UI), Rupam Patne (Intelligence)
 - **Target URL:** `https://cmo.blackholeinfiverse.com` (verified post-deploy on `main` @ `4cccc22`)
-- **Recording Link:** `PENDING EXTERNAL UPLOAD` *(Local browser walkthrough artifact captured during PO verification; paste Google Meet/Drive URL after 16:00 IST live demo)*
+- **Recording Link:** [cmo_v2_full_spectrum_16_module_live_demo.mp4](./cmo_v2_full_spectrum_16_module_live_demo.mp4) (`CMO_V2_FULL_SPECTRUM_COMPLETION/cmo_v2_full_spectrum_16_module_live_demo.mp4` on `main`)
 
 ## Post-Deploy Live Walkthrough Verification (`2026-12-29 16:01 IST`)
 - **BIQOS Shell & P0 Security:** Topbar shows `BIQOS · CMO Executive Suite`. Unauthenticated load shows `Authentication Required: Missing Authorization header. An authoritative Bearer token is required.` Module 16 confirms `PUBLIC DEV TOKEN: REVOKED / DISABLED`, `CALLER BEARER TOKEN: Missing (401 Fail-Closed)`, `API HEALTH: OK`, and `WORKFLOW EXECUTOR: EXECUTION_DISABLED`.
