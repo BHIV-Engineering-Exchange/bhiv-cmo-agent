@@ -33,6 +33,7 @@ from evidence_rag.api.cmo_schemas import (
     GateSignOffRequest,
     GateSignOffResponse,
 )
+from evidence_rag.api.security import DecisionReplayError, DecisionReplayStore
 from evidence_rag.logging_config import setup_logger
 
 logger = setup_logger("evidence_rag.api.cmo_store")
@@ -51,6 +52,7 @@ class CMOStore:
 
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.queue_file = self.data_dir / "decision_queue.json"
+        self.decision_replay_store = DecisionReplayStore(str(self.data_dir / "decision_replay.db"))
         self._lock = threading.RLock()
         self._init_decision_queue()
 
@@ -439,6 +441,19 @@ class CMOStore:
                     f"Decision '{decision_id}' has already been finalized with status '{current_status}'."
                 )
 
+            # NF4: Atomic durable decision-level replay prevention (separate from JWT jti)
+            try:
+                self.decision_replay_store.consume_decision(
+                    "governance_signoff",
+                    decision_id,
+                    action_clean,
+                    signer_clean,
+                )
+            except DecisionReplayError as exc:
+                raise ValueError(
+                    f"Decision '{decision_id}' has already been finalized (atomic replay guard)."
+                ) from exc
+
             # Update decision status and audit history
             now_iso = datetime.now(timezone.utc).isoformat()
             new_status = DecisionStatus.APPROVED if action_clean == "APPROVED" else DecisionStatus.REJECTED
@@ -483,6 +498,7 @@ class CMOStore:
     def reset_queue(self) -> None:
         """Reset decision queue to initial defaults (used in test fixtures)."""
         with self._lock:
+            self.decision_replay_store.clear_scope("governance_signoff")
             defaults = self._default_queue_items()
             self._write_queue_file(defaults)
 

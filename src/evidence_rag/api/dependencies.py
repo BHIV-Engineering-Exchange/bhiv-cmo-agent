@@ -121,8 +121,9 @@ def _resolve_identity_with_policy(
     *,
     required_policy: Optional[str] = None,
     required_permission: Optional[str] = None,
+    allow_unscoped: bool = False,
 ) -> TantraIdentity:
-    """Resolve and cryptographically validate a TANTRA/MASTERDB Bearer identity, optionally enforcing policy/permission."""
+    """Resolve and cryptographically validate a TANTRA/MASTERDB Bearer identity, enforcing policy/permission."""
     if not api_settings.auth_enabled:
         return TantraIdentity(
             actor="auth-disabled",
@@ -131,6 +132,12 @@ def _resolve_identity_with_policy(
             issuer=None,
             is_tantra_verified=False,
             raw_token="AUTH_DISABLED",
+        )
+
+    if not allow_unscoped and (not required_policy or not required_policy.strip()):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Route lacks explicit authorization policy (default-deny).",
         )
 
     if not authorization or not authorization.strip():
@@ -156,6 +163,7 @@ def _resolve_identity_with_policy(
         is_policy_forbidden = (
             "not entitled to policy_reference" in msg
             or "Route requires policy_reference" in msg
+            or "not in CMO's entitled caller table" in msg
         )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN if is_policy_forbidden else status.HTTP_401_UNAUTHORIZED,
@@ -165,20 +173,19 @@ def _resolve_identity_with_policy(
 
     if (
         required_permission
-        and identity.issuer != api_settings.sarathi_issuer
         and identity.auth_method != "DEV_BEARER"
         and required_permission not in identity.permissions
     ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Caller role lacks required permission '{required_permission}'.",
+            detail=f"Caller lacks required permission '{required_permission}'.",
         )
     return identity
 
 
 def resolve_tantra_identity(authorization: Optional[str] = Header(None)) -> TantraIdentity:
-    """Resolve and cryptographically validate a TANTRA/MASTERDB Bearer identity."""
-    return _resolve_identity_with_policy(authorization, required_policy=None)
+    """Resolve and cryptographically validate a TANTRA/MASTERDB Bearer identity (read-only unscoped routes only)."""
+    return _resolve_identity_with_policy(authorization, required_policy=None, allow_unscoped=True)
 
 
 def require_tantra_identity(

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from evidence_rag.api.config import api_settings
-from evidence_rag.api.dependencies import get_persistence_adapter, resolve_tantra_identity
+from evidence_rag.api.dependencies import get_persistence_adapter, require_tantra_identity, resolve_tantra_identity
 from evidence_rag.api.masterdb_client import MasterDBPersistenceAdapter
 from evidence_rag.api.security import TantraIdentity
 
@@ -47,7 +47,7 @@ def get_verified_identity(identity: TantraIdentity = Depends(resolve_tantra_iden
 def negotiate_masterdb_token(
     req: MasterDBTokenRequest,
     adapter: MasterDBPersistenceAdapter = Depends(get_persistence_adapter),
-    identity: TantraIdentity = Depends(resolve_tantra_identity),
+    identity: TantraIdentity = Depends(require_tantra_identity("cmo.auth.token@v1", "cmo:propose")),
 ):
     """Exchange caller-supplied credentials against MASTERDB POST /auth/token (authenticated callers only)."""
     if not req.password:

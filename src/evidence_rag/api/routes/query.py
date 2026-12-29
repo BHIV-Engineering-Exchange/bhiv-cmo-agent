@@ -237,7 +237,7 @@ def _finalize_validated_query_response(
 def query_knowledge_base(
     req: KnowledgeQueryRequest,
     workflow: DecisionWorkflow = Depends(get_workflow),
-    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1"))
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1", "cmo:query"))
 ) -> KnowledgeQueryResponse:
     """Ask an informational policy, benchmark, or marketing question without creating a proposal."""
     trace_id = f"TRC-QRY-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:8].upper()}"

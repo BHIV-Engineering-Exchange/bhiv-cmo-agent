@@ -23,6 +23,7 @@ import jwt
 from pydantic import BaseModel, Field
 
 from evidence_rag.api.config import api_settings, is_production_environment
+from evidence_rag.decision_replay import DecisionReplayError, DecisionReplayStore
 from evidence_rag.logging_config import setup_logger
 
 logger = setup_logger("evidence_rag.api.security")
@@ -44,6 +45,17 @@ TRUSTED_ROLE_PERMISSIONS: Dict[str, Tuple[str, ...]] = {
 
 _ALLOWED_VERDICTS = frozenset({"ALLOW", "PASS", "CERTIFIED", "APPROVED"})
 _DENIED_VERDICTS = frozenset({"DENY", "FAIL", "REJECT", "REJECTED", "BLOCK", "BLOCKED"})
+
+SARATHI_POLICY_PERMISSIONS: Dict[str, Tuple[str, ...]] = {
+    "cmo.intelligence.read@v1": ("cmo:read", "cmo:query", "cmo:masterdb:retrieve"),
+    "cmo.artha.read@v1": ("cmo:read",),
+    "cmo.artha.write@v1": ("cmo:read", "cmo:approve"),
+    "cmo.ops.plan@v1": ("cmo:read", "cmo:propose"),
+    "cmo.proposal.evaluate@v1": ("cmo:read", "cmo:propose"),
+    "cmo.gate.approve@v1": ("cmo:read", "cmo:approve"),
+    "cmo.execution.handoff@v1": ("cmo:read", "cmo:approve"),
+    "cmo.auth.token@v1": ("cmo:read", "cmo:propose"),
+}
 
 
 class JWTAuthError(ValueError):
@@ -724,6 +736,18 @@ def _decode_verified_jwt(
             policy_ref = payload.get("sarathi:policy_reference") or payload.get("policy_ref") or payload.get("policy_reference")
             verdict = payload.get("sarathi:verdict") or payload.get("verdict")
             evaluator_id = payload.get("sarathi:evaluator_id") or payload.get("evaluator_id")
+            if required_policy and policy_ref and str(policy_ref).strip() != required_policy:
+                log_security_audit(
+                    "DENY",
+                    "DENY:ROUTE_POLICY_MISMATCH",
+                    actor=sub.strip(),
+                    auth_method=alg,
+                    issuer=iss,
+                    policy_ref=str(policy_ref).strip(),
+                )
+                raise JWTAuthError(
+                    f"Route requires policy_reference '{required_policy}', got '{str(policy_ref).strip()}'."
+                )
             if require_evaluator_claims and (not evaluator_id or not policy_ref or not verdict):
                 log_security_audit(
                     "DENY",
@@ -760,7 +784,10 @@ def _decode_verified_jwt(
             active_store.consume_jti(jti_val, exp_val)
 
         actor_type = "machine" if is_sarathi_authority else _classify_actor_type(sub.strip(), iss, payload)
-        resolved_perms = resolve_permissions_from_records(valid_roles)
+        if is_sarathi_authority:
+            resolved_perms = sorted(SARATHI_POLICY_PERMISSIONS.get(str(policy_ref).strip(), ()))
+        else:
+            resolved_perms = resolve_permissions_from_records(valid_roles)
         is_tantra = iss in (
             "https://sarathi.bhiv.internal/authority",
             "tantra-sarathi",

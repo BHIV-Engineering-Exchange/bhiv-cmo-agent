@@ -61,7 +61,7 @@ def retrieve_from_masterdb(
     body: MasterDBRetrieveBody,
     response: Response,
     adapter: MasterDBPersistenceAdapter = Depends(get_persistence_adapter),
-    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1", "cmo:masterdb:retrieve")),
 ) -> Dict[str, Any]:
     """Execute access-grant + governed capability retrieval against MASTERDB."""
     trace_id = body.trace_id or f"TRC-MDB-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:8].upper()}"
@@ -87,7 +87,7 @@ def validate_cmo_records(
     body: ValidateCampaignRecordsBody,
     response: Response,
     adapter: MasterDBPersistenceAdapter = Depends(get_persistence_adapter),
-    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1", "cmo:query")),
 ) -> Dict[str, Any]:
     """Run 5-pillar CMO data validation matching MASTERDB CMODataValidationService."""
     trace_id = body.trace_id or f"TRC-VAL-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:8].upper()}"
