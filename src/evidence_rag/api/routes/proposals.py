@@ -44,6 +44,13 @@ def evaluate_proposal(
     if not request_id:
         request_id = f"REQ-MKT-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
 
+    existing = workflow.get_record(request_id)
+    if existing is not None and existing.status in (WorkflowStatus.APPROVED, WorkflowStatus.REJECTED):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"WorkflowRecord '{request_id}' is already finalized ({existing.status.value}) and cannot be overwritten.",
+        )
+
     metadata = dict(req.metadata or {})
     if req.channel:
         metadata["channel"] = req.channel
@@ -263,7 +270,7 @@ def reject_proposal(
 def replay_proposal(
     proposal_id: str,
     workflow: DecisionWorkflow = Depends(get_workflow),
-    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1", "cmo:query"))
+    token: str = Depends(require_tantra_token("cmo.proposal.evaluate@v1", "cmo:propose"))
 ) -> WorkflowRecord:
     """Replay an existing proposal evaluation deterministically against the knowledge base."""
     record = workflow.get_record(proposal_id)
@@ -278,8 +285,9 @@ def replay_proposal(
     prior_approval = record.approval
     prior_history = list(record.history)
 
-    # Re-evaluate using original request payload
-    replayed = workflow.evaluate_proposal(record.request)
+    # Re-evaluate using original request payload without transiently overwriting finalized storage
+    is_finalized = prior_status in (WorkflowStatus.APPROVED, WorkflowStatus.REJECTED)
+    replayed = workflow.evaluate_proposal(record.request, persist=not is_finalized)
 
     # If the record had already been finalized (APPROVED or REJECTED), preserve that decision
     if prior_status in (WorkflowStatus.APPROVED, WorkflowStatus.REJECTED):

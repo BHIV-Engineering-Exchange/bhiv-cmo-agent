@@ -2,12 +2,13 @@
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 
 from evidence_rag.api.cmo_validation import CMORecordValidator
-from evidence_rag.api.dependencies import get_persistence_adapter, require_tantra_token
+from evidence_rag.api.dependencies import _resolve_identity_with_policy, get_persistence_adapter, require_tantra_token, resolve_tantra_identity
 from evidence_rag.api.masterdb_client import MasterDBPersistenceAdapter
+from evidence_rag.api.security import TantraIdentity
 from evidence_rag.logging_config import setup_logger
 
 logger = setup_logger("evidence_rag.api.routes.masterdb")
@@ -53,7 +54,7 @@ def get_masterdb_capability(
     token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> Dict[str, Any]:
     """Fetch capability metadata and contract from MASTERDB."""
-    return adapter.get_capability_contract(capability_id=capability_id, bearer_token=token)
+    return adapter.get_capability_contract(capability_id=capability_id)
 
 
 @router.post("/masterdb/retrieve")
@@ -67,7 +68,6 @@ def retrieve_from_masterdb(
     trace_id = body.trace_id or f"TRC-MDB-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:8].upper()}"
     result = adapter.fetch_marketing_intelligence(
         query_params=body.query_params,
-        bearer_token=token,
         trace_id=trace_id,
         purpose=body.purpose,
     )
@@ -87,9 +87,22 @@ def validate_cmo_records(
     body: ValidateCampaignRecordsBody,
     response: Response,
     adapter: MasterDBPersistenceAdapter = Depends(get_persistence_adapter),
-    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1", "cmo:query")),
+    identity: TantraIdentity = Depends(resolve_tantra_identity),
+    authorization: Optional[str] = Header(None),
 ) -> Dict[str, Any]:
     """Run 5-pillar CMO data validation matching MASTERDB CMODataValidationService."""
+    if body.emit_pravah_event:
+        _resolve_identity_with_policy(
+            authorization,
+            required_policy="cmo.proposal.evaluate@v1",
+            required_permission="cmo:propose",
+        )
+    else:
+        _resolve_identity_with_policy(
+            authorization,
+            required_policy="cmo.intelligence.read@v1",
+            required_permission="cmo:query",
+        )
     trace_id = body.trace_id or f"TRC-VAL-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:8].upper()}"
     validator = CMORecordValidator(max_freshness_hours=body.max_freshness_hours)
     report = validator.validate_slice(body.records)
@@ -109,7 +122,7 @@ def validate_cmo_records(
                 "risk_flags": report["risk_flags"],
             },
         )
-        report["pravah_sync"] = adapter.emit_pravah_event(event, bearer_token=token, trace_id=trace_id)
+        report["pravah_sync"] = adapter.emit_pravah_event(event, trace_id=trace_id)
 
     response.headers["X-Trace-Id"] = trace_id
     return report
@@ -123,4 +136,4 @@ def get_masterdb_pravah_ledger(
     token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> Dict[str, Any]:
     """Query MASTERDB Pravah replay ledger and local sync history."""
-    return adapter.get_pravah_ledger(entity_id=entity_id, limit=limit, bearer_token=token)
+    return adapter.get_pravah_ledger(entity_id=entity_id, limit=limit)

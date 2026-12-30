@@ -65,6 +65,16 @@ class RecordStore:
         """Persist or update a workflow record."""
         # Fail-closed if existing file is corrupted (QA-004) to prevent silent data overwrite
         data = self._read_store(raise_on_error=True)
+        existing_raw = data.get(record.request_id)
+        if existing_raw and existing_raw.get("status") in (
+            WorkflowStatus.APPROVED.value,
+            WorkflowStatus.REJECTED.value,
+        ):
+            new_approval = record.approval.model_dump() if record.approval else None
+            if record.status.value != existing_raw.get("status") or new_approval != existing_raw.get("approval"):
+                raise ValueError(
+                    f"WorkflowRecord '{record.request_id}' is already finalized ({existing_raw.get('status')}) and immutable."
+                )
         rec_dict = record.model_dump()
         rec_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
         data[record.request_id] = rec_dict

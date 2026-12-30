@@ -179,7 +179,7 @@ class DecisionWorkflow:
 
         return True, None
 
-    def evaluate_proposal(self, request: WorkflowRequest) -> WorkflowRecord:
+    def evaluate_proposal(self, request: WorkflowRequest, *, persist: bool = True) -> WorkflowRecord:
         """Execute end-to-end evaluation pipeline stopping at human approval gate."""
         import uuid
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -206,7 +206,7 @@ class DecisionWorkflow:
                 created_at=now_iso,
                 updated_at=now_iso
             )
-            return self.record_store.save_record(record)
+            return self.record_store.save_record(record) if persist else record
 
         # Stage 2: Index Verification
         try:
@@ -223,7 +223,7 @@ class DecisionWorkflow:
                 created_at=now_iso,
                 updated_at=now_iso
             )
-            return self.record_store.save_record(record)
+            return self.record_store.save_record(record) if persist else record
 
         # Stage 2b: Ratified 48h Freshness Check (cmo.market_intelligence.v2 / ds-cmo-marketing-001)
         req_meta = request.metadata or {}
@@ -295,7 +295,7 @@ class DecisionWorkflow:
                 created_at=now_iso,
                 updated_at=datetime.now(timezone.utc).isoformat()
             )
-            return self.record_store.save_record(record)
+            return self.record_store.save_record(record) if persist else record
 
         # Stage 5: Material Contradiction & Conflict Detection (DQ-005 3-tier influencer handling)
         is_influencer = bool(re.search(r"\b(?:influencer|kol|creator)\b", proposal_content, re.IGNORECASE))
@@ -357,7 +357,7 @@ class DecisionWorkflow:
                     created_at=now_iso,
                     updated_at=datetime.now(timezone.utc).isoformat()
                 )
-                return self.record_store.save_record(record)
+                return self.record_store.save_record(record) if persist else record
 
         # Stage 6: Grounded Recommendation Analysis
         recommendation, citations = self._synthesize_recommendation(request, retrieved_chunks)
@@ -397,7 +397,7 @@ class DecisionWorkflow:
             created_at=now_iso,
             updated_at=datetime.now(timezone.utc).isoformat()
         )
-        return self.record_store.save_record(record)
+        return self.record_store.save_record(record) if persist else record
 
     @staticmethod
     def _format_usd(amount: float) -> str:
