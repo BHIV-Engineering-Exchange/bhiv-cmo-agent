@@ -102,6 +102,7 @@ jobs:
   deploy:
     name: Deploy to remote production VM via SSH
     needs: build
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -252,6 +253,7 @@ jobs:
   rollback:
     name: Rollback on deployment failure
     needs: [build, deploy]
+    environment: production
     if: always() && needs.deploy.result == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 10
