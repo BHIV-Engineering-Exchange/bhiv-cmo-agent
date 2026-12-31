@@ -180,6 +180,10 @@ class MasterDBPersistenceAdapter(RecordStore):
         bearer_token: Optional[str] = None,
         trace_id: Optional[str] = None,
         policy_reference: Optional[str] = None,
+        method: str = "POST",
+        path: str = "/cmo/workflows",
+        body_sha256: str = "",
+        json_body: Optional[Any] = None,
     ) -> Dict[str, str]:
         corr_id = trace_id or f"TRC-CMO-{uuid.uuid4().hex[:8].upper()}"
         headers: Dict[str, str] = {
@@ -190,10 +194,17 @@ class MasterDBPersistenceAdapter(RecordStore):
             "X-Request-Id": corr_id,
             "X-BHIV-Source": self.application_id,
         }
+        eff_body_sha = body_sha256
+        if not eff_body_sha and json_body is not None:
+            raw_bytes = json.dumps(json_body, separators=(",", ":"), sort_keys=True, default=str).encode("utf-8")
+            eff_body_sha = hashlib.sha256(raw_bytes).hexdigest()
         resolved_token = self.resolve_auth_token(
             bearer_token=bearer_token,
             policy_reference=policy_reference,
             trace_id=corr_id,
+            method=method,
+            path=path,
+            body_sha256=eff_body_sha,
         )
         if resolved_token and resolved_token != "AUTH_DISABLED":
             headers["Authorization"] = (
@@ -242,6 +253,9 @@ class MasterDBPersistenceAdapter(RecordStore):
         *,
         policy_reference: Optional[str] = None,
         trace_id: Optional[str] = None,
+        method: str = "POST",
+        path: str = "/cmo/workflows",
+        body_sha256: str = "",
     ) -> Optional[str]:
         """Acquire a fresh Sarathi EdDSA token when configured; never forward CMO-audience tokens or cache static tokens in prod."""
         if self._token_provider.is_configured:
@@ -250,6 +264,9 @@ class MasterDBPersistenceAdapter(RecordStore):
             return self._token_provider.acquire_token(
                 policy_reference=policy_reference,
                 trace_id=trace_id,
+                method=method,
+                path=path,
+                body_sha256=body_sha256,
             )
 
         if is_production_environment() and self._http_client is None:
@@ -378,7 +395,9 @@ class MasterDBPersistenceAdapter(RecordStore):
                 header_factory=lambda: self._build_headers(
                     bearer_token=bearer_token,
                     trace_id=trace_id,
-                    policy_reference="masterdb.capabilities.read@v1",
+                    policy_reference="masterdb.read@v1",
+                    method="GET",
+                    path=f"/tantra/capabilities/{cap_id}",
                 ),
             )
             if cap_resp.status_code != 200:
@@ -395,7 +414,9 @@ class MasterDBPersistenceAdapter(RecordStore):
                 header_factory=lambda: self._build_headers(
                     bearer_token=bearer_token,
                     trace_id=trace_id,
-                    policy_reference="masterdb.capabilities.read@v1",
+                    policy_reference="masterdb.read@v1",
+                    method="GET",
+                    path=f"/tantra/capabilities/{cap_id}/contract",
                 ),
             )
             if contract_resp.status_code == 200:
@@ -478,6 +499,9 @@ class MasterDBPersistenceAdapter(RecordStore):
                     bearer_token=bearer_token,
                     trace_id=effective_trace,
                     policy_reference="masterdb.tantra.access.request@v1",
+                    method="POST",
+                    path="/tantra/access/request",
+                    json_body=access_payload,
                 ),
             )
             if grant_resp.status_code != 200:
@@ -518,6 +542,9 @@ class MasterDBPersistenceAdapter(RecordStore):
                     bearer_token=bearer_token,
                     trace_id=effective_trace,
                     policy_reference="masterdb.tantra.retrieve@v1",
+                    method="POST",
+                    path=f"/tantra/capabilities/{self.capability_id}/retrieve",
+                    json_body=retrieve_payload,
                 ),
             )
             if retrieve_resp.status_code != 200:
@@ -637,6 +664,9 @@ class MasterDBPersistenceAdapter(RecordStore):
                     bearer_token=bearer_token,
                     trace_id=eff_trace,
                     policy_reference="masterdb.pravah.events.write@v1",
+                    method="POST",
+                    path="/pravah/events",
+                    json_body=event_payload,
                 ),
                 timeout=1.5,
                 idempotent=bool(idem_key),
@@ -704,6 +734,8 @@ class MasterDBPersistenceAdapter(RecordStore):
                 header_factory=lambda: self._build_headers(
                     bearer_token=bearer_token,
                     policy_reference="masterdb.pravah.ledger.read@v1",
+                    method="GET",
+                    path="/pravah/ledger",
                 ),
             )
             if resp.status_code == 200:
@@ -738,11 +770,17 @@ class MasterDBPersistenceAdapter(RecordStore):
         if_match: Optional[int] = None,
         tenant_id: Optional[str] = None,
         policy_reference: str = "masterdb.cmo.workflows.read@v1",
+        method: str = "POST",
+        path: str = "/cmo/workflows",
+        json_body: Optional[Any] = None,
     ) -> Dict[str, str]:
         headers = self._build_headers(
             bearer_token=bearer_token,
             trace_id=trace_id,
             policy_reference=policy_reference,
+            method=method,
+            path=path,
+            json_body=json_body,
         )
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
@@ -765,17 +803,21 @@ class MasterDBPersistenceAdapter(RecordStore):
         if not self.base_url or self._is_self_loop_url():
             return {"synced": False, "status": self._fallback_status(), "reason": "MASTERDB_URL unavailable or self-loop."}
         idem = idempotency_key or f"create:{record.request_id}:{record.created_at}"
+        create_body = {"record": record.model_dump(mode="json")}
         try:
             resp = self._request(
                 "POST",
                 "/cmo/workflows",
-                json_body={"record": record.model_dump(mode="json")},
+                json_body=create_body,
                 header_factory=lambda: self._workflow_headers(
                     bearer_token=bearer_token,
                     trace_id=record.trace_id,
                     idempotency_key=idem,
                     tenant_id=tenant_id,
                     policy_reference="masterdb.cmo.workflows.write@v1",
+                    method="POST",
+                    path="/cmo/workflows",
+                    json_body=create_body,
                 ),
                 idempotent=True,
             )
@@ -812,6 +854,8 @@ class MasterDBPersistenceAdapter(RecordStore):
                     bearer_token=bearer_token,
                     tenant_id=tenant_id,
                     policy_reference="masterdb.cmo.workflows.read@v1",
+                    method="GET",
+                    path=f"/cmo/workflows/{request_id}",
                 ),
             )
             if resp.status_code == 200:
@@ -852,6 +896,8 @@ class MasterDBPersistenceAdapter(RecordStore):
                     bearer_token=bearer_token,
                     tenant_id=tenant_id,
                     policy_reference="masterdb.cmo.workflows.read@v1",
+                    method="GET",
+                    path="/cmo/workflows",
                 ),
             )
             if resp.status_code == 200:

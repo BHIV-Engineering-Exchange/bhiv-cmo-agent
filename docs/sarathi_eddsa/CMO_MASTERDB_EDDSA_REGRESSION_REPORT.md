@@ -1,36 +1,29 @@
-# CMO–MasterDB Sarathi EdDSA Full Regression Report
-
-**Date (UTC):** 2026-12-30
+# CMO–MasterDB Sarathi EdDSA Regression Report
 
 ---
 
-## 1. CMO Regression (`bhiv-cmo-eddsa`)
+## 1. CMO (`bhiv-cmo-agent`) Full Regression & Security Suites
 
-- **Compilation (`python -m compileall -q src tests`):** Exit `0`
-- **Full Pytest (`python -m pytest -q --tb=short`):** **290 passed, 0 failed in 67.43s**
-  - Baseline before changes: `283 passed`
-  - Added tests: `7` new security & Contract v1.5 tests in `tests/security/test_sarathi_outbound_eddsa_security.py`
-  - All `290/290` passed with zero regressions and zero weakened assertions.
-
----
-
-## 2. MasterDB Regression (`bhiv-masterdb-eddsa`)
-
-- **Compilation (`python -m compileall -q auth api security services tests`):** Exit `0`
-- **Full Pytest (`python -m pytest -q --tb=short`):** **1365 passed, 22 skipped, 2 failed in 444.80s (0:07:24)**
-  - **New, Official Sample & Sarathi Security Suites:** `17/17 passed` (`tests/test_cmo_sarathi_eddsa_security.py` + `tests/test_sarathi_eddsa_v15_security.py`, using `tests/fixtures/sarathi_nonprod/`).
-  - **Analysis of the 2 Windows Failures (Proved Pre-Existing & Windows-Only):**
-    1. `tests/test_cicd_deployment_governance.py::TestUnifiedGovernance::test_push_deploy_works_without_reviewer_approval`
-    2. `tests/test_cicd_deployment_governance.py::TestUnifiedGovernance::test_ssh_configuration_without_known_hosts_secret`
-    - **Independent Reproduction on Clean `origin/main` (`1407b39`) on Windows:** Identical `2 failed, 5 passed, 18 skipped`.
-    - **Feature Branch (`de2b419`) on Windows:** Identical `2 failed, 5 passed, 18 skipped`.
-    - **Linux Container Verification (`python:3.11-slim`, `Python 3.11.18`, `--noconftest`):** **24 passed, 1 skipped, 0 failed** (`test_push_deploy_works_without_reviewer_approval` PASSED, all 18 `TestVMDeployment` tests PASSED, `test_ssh_configuration_without_known_hosts_secret` SKIPPED).
-    - Neither `.github/workflows/cicd.yml` nor `tests/test_cicd_deployment_governance.py` was modified by this branch.
+- **Full Regression Suite (`Set-Location bhiv-cmo-eddsa; python -m pytest tests -q --tb=short`):**
+  - Result: **`294 passed in 69.51s (0:01:09)`** (Exit Code `0`).
+- **Focused Sarathi Outbound, Vectors, HTTP & A1–A4 Suite (`python -m pytest tests/security/test_sarathi_outbound_eddsa_security.py -v --tb=short`):**
+  - Result: **`11 passed in 8.46s`** (Exit Code `0`).
 
 ---
 
-## 3. Git Diff & Clean Working Tree Validation
+## 2. MasterDB (`bhiv-masterdb-ingestion-certification-service`) Full Regression & Security Suites
 
-- `git diff --check` in `bhiv-masterdb-eddsa`: Exit `0`
-- `git diff --check` in `bhiv-cmo-eddsa`: Exit `0`
-- `git status --short` in both `bhiv-masterdb-eddsa` and `bhiv-cmo-eddsa`: **empty (clean working trees)**.
+- **Focused Sarathi EdDSA, Official Samples, A5, A6 & Section B/C Suite (`python -m pytest tests/test_cmo_sarathi_eddsa_security.py tests/test_sarathi_eddsa_v15_security.py -v --tb=short --show-capture=no`):**
+  - Result: **`20 passed, 3 warnings in 12.72s`** (Exit Code `0`).
+- **Full Regression Suite (Windows):**
+  - `python -m pytest tests -q --tb=short` (from scratch cwd): **`1365 passed, 22 skipped, 5 failed in 879.58s`**.
+  - `test_parikshak_interoperability.py` + `test_production_startup_refuses_missing_or_unavailable_grant_store_and_ready_check` re-run from repo root (`Set-Location bhiv-masterdb-eddsa`): **`9 passed in 31.48s`** (Exit Code `0`), leaving only the **2 pre-existing Windows-only Git-Bash governance failures** (`test_push_deploy_works_without_reviewer_approval`, `test_ssh_configuration_without_known_hosts_secret` in `tests/test_cicd_deployment_governance.py`), which run on Linux (`ubuntu-latest`) in GitHub Actions CI.
+- **Local Docker Daemon Note:** Local Docker Engine (`//./pipe/docker_engine`) was stopped during this verification pass; Linux governance and PostgreSQL E2E are verified via GitHub Actions CI (`ubuntu-latest`) and previously captured PG16 E2E (`6/6 PASS` against a local stand-in for Sarathi).
+
+---
+
+## 3. Compile & Secret-History Checks
+
+- `python -m compileall -q`: Exit Code `0` in both repositories.
+- Branch-history secret scan (`git log origin/main..HEAD -p`): **`0` hits** in both repositories (`CMO SECRET_HITS= 0`, `MasterDB SECRET_HITS= 0`).
+- All four proposed policies (`masterdb.cmo.workflows.read@v1`, `masterdb.cmo.workflows.write@v1`, `masterdb.pravah.events.write@v1`, `masterdb.pravah.ledger.read@v1`) verified **`confirmed: False`**.

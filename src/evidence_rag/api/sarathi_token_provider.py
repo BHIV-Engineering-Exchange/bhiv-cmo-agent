@@ -61,6 +61,104 @@ def _load_ed25519_priv(raw_secret: str, label: str) -> Optional[Ed25519PrivateKe
     raise SarathiTokenError(f"Sarathi Ed25519 {label} key must be 32 raw bytes (64-hex or base64url).")
 
 
+def compute_input_hash(*, method: str, path: str, body_sha256: str, call_id: str) -> str:
+    input_obj = {
+        "method": method.upper(),
+        "path": path,
+        "body_sha256": body_sha256 or hashlib.sha256(b"").hexdigest(),
+        "call_id": call_id,
+    }
+    return hashlib.sha256(
+        json.dumps(input_obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
+
+def compute_decision_hash(
+    *,
+    trace_id: str,
+    input_hash: str,
+    policy_reference: str,
+    evaluator_id: str,
+    verdict: str = "ALLOW",
+) -> str:
+    dh_obj = {
+        "schema_version": "tantra.decision.v1",
+        "trace_id": trace_id,
+        "input_hash": input_hash,
+        "verdict": verdict,
+        "policy_reference": policy_reference,
+        "evaluator_id": evaluator_id,
+    }
+    return hashlib.sha256(
+        json.dumps(dh_obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
+
+def compute_decision_id(*, trace_id: str, input_hash: str, evaluator_id: str) -> str:
+    did_obj = {
+        "trace_id": trace_id,
+        "input_hash": input_hash,
+        "evaluator_id": evaluator_id,
+    }
+    h32 = hashlib.sha256(
+        json.dumps(did_obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()[:32]
+    return f"{h32[:8]}-{h32[8:12]}-{h32[12:16]}-{h32[16:20]}-{h32[20:32]}"
+
+
+def build_decision_signing_bytes(
+    *,
+    trace_id: str,
+    input_hash: str,
+    decision_id: str,
+    decision_hash: str,
+    policy_reference: str,
+    evaluator_id: str,
+    enforcement_binding: str,
+    timestamp_rfc3339: str,
+    verdict: str = "ALLOW",
+) -> tuple[Dict[str, Any], bytes]:
+    first_ten = {
+        "schema_version": "tantra.decision.v1",
+        "trace_id": trace_id,
+        "input_hash": input_hash,
+        "decision_id": decision_id,
+        "decision_hash": decision_hash,
+        "verdict": verdict,
+        "policy_reference": policy_reference,
+        "evaluator_id": evaluator_id,
+        "enforcement_binding": enforcement_binding,
+        "timestamp": timestamp_rfc3339,
+    }
+    return first_ten, json.dumps(first_ten, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def build_canonical_body_bytes(decision_body: Dict[str, Any]) -> bytes:
+    return json.dumps(
+        decision_body, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+
+
+def sign_enforce_request(
+    *,
+    canonical_body_bytes: bytes,
+    nonce: str,
+    timestamp_rfc3339: str,
+    issuer_id: str,
+    request_private_key: Ed25519PrivateKey,
+) -> str:
+    msg = (
+        canonical_body_bytes
+        + b"\x1e"
+        + nonce.encode("utf-8")
+        + b"\x1e"
+        + timestamp_rfc3339.encode("utf-8")
+        + b"\x1e"
+        + issuer_id.encode("utf-8")
+    )
+    return base64.b64encode(request_private_key.sign(msg)).decode("ascii")
+
+
 def build_signed_enforce_request(
     *,
     evaluator_id: str,
@@ -70,6 +168,7 @@ def build_signed_enforce_request(
     method: str,
     path: str,
     body_sha256: str = "",
+    input_hash: Optional[str] = None,
     decision_private_key: Optional[Ed25519PrivateKey] = None,
     decision_key_id: Optional[str] = None,
     request_private_key: Optional[Ed25519PrivateKey] = None,
@@ -83,59 +182,40 @@ def build_signed_enforce_request(
     """Build exact 11-field Contract v1.5 tantra.decision.v1 body and signed request headers."""
     if not _SAFE_TRACE_RE.fullmatch(trace_id):
         raise SarathiTokenError(f"Invalid trace_id for Sarathi Contract v1.5: {trace_id!r}")
+    if decision_private_key is None:
+        raise SarathiTokenError("Sarathi decision_private_key is required; unsigned requests are prohibited.")
 
     eff_call_id = call_id or str(uuid.uuid4())
     eff_nonce = nonce or str(uuid.uuid4())
     eff_exec_id = execution_id or str(uuid.uuid4())
     eff_ts = timestamp_rfc3339 or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    input_obj = {
-        "method": method.upper(),
-        "path": path,
-        "body_sha256": body_sha256 or hashlib.sha256(b"").hexdigest(),
-        "call_id": eff_call_id,
-    }
-    input_hash = hashlib.sha256(
-        json.dumps(input_obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    ).hexdigest()
+    eff_input_hash = input_hash or compute_input_hash(
+        method=method, path=path, body_sha256=body_sha256, call_id=eff_call_id
+    )
+    decision_hash = compute_decision_hash(
+        trace_id=trace_id,
+        input_hash=eff_input_hash,
+        policy_reference=policy_reference,
+        evaluator_id=evaluator_id,
+    )
+    decision_id = compute_decision_id(
+        trace_id=trace_id,
+        input_hash=eff_input_hash,
+        evaluator_id=evaluator_id,
+    )
 
-    dh_obj = {
-        "schema_version": "tantra.decision.v1",
-        "trace_id": trace_id,
-        "input_hash": input_hash,
-        "verdict": "ALLOW",
-        "policy_reference": policy_reference,
-        "evaluator_id": evaluator_id,
-    }
-    decision_hash = hashlib.sha256(
-        json.dumps(dh_obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    ).hexdigest()
-
-    did_obj = {
-        "trace_id": trace_id,
-        "input_hash": input_hash,
-        "evaluator_id": evaluator_id,
-    }
-    h32 = hashlib.sha256(
-        json.dumps(did_obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    ).hexdigest()[:32]
-    decision_id = f"{h32[:8]}-{h32[8:12]}-{h32[12:16]}-{h32[16:20]}-{h32[20:32]}"
-
-    # Fixed-order first 10 fields for decision signature
-    first_ten = {
-        "schema_version": "tantra.decision.v1",
-        "trace_id": trace_id,
-        "input_hash": input_hash,
-        "decision_id": decision_id,
-        "decision_hash": decision_hash,
-        "verdict": "ALLOW",
-        "policy_reference": policy_reference,
-        "evaluator_id": evaluator_id,
-        "enforcement_binding": enforcement_binding,
-        "timestamp": eff_ts,
-    }
-    first_ten_bytes = json.dumps(first_ten, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    dec_sig_val = _b64u_nopad(decision_private_key.sign(first_ten_bytes)) if decision_private_key is not None else "unsigned-local-test"
+    first_ten, first_ten_bytes = build_decision_signing_bytes(
+        trace_id=trace_id,
+        input_hash=eff_input_hash,
+        decision_id=decision_id,
+        decision_hash=decision_hash,
+        policy_reference=policy_reference,
+        evaluator_id=evaluator_id,
+        enforcement_binding=enforcement_binding,
+        timestamp_rfc3339=eff_ts,
+    )
+    dec_sig_val = _b64u_nopad(decision_private_key.sign(first_ten_bytes))
 
     decision_body = {
         **first_ten,
@@ -146,10 +226,7 @@ def build_signed_enforce_request(
             "value": dec_sig_val,
         },
     }
-    # Sorted-key canonical JSON for body and X-Sarathi-Body-Signature
-    canonical_body_bytes = json.dumps(
-        decision_body, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    ).encode("utf-8")
+    canonical_body_bytes = build_canonical_body_bytes(decision_body)
 
     headers: Dict[str, str] = {
         "Content-Type": "application/json",
@@ -163,18 +240,22 @@ def build_signed_enforce_request(
         "X-Sarathi-Trace-ID": trace_id,
     }
     if request_private_key is not None:
-        msg = (
-            canonical_body_bytes
-            + b"\x1e"
-            + eff_nonce.encode("utf-8")
-            + b"\x1e"
-            + eff_ts.encode("utf-8")
-            + b"\x1e"
-            + issuer_id.encode("utf-8")
+        headers["X-Sarathi-Body-Signature"] = sign_enforce_request(
+            canonical_body_bytes=canonical_body_bytes,
+            nonce=eff_nonce,
+            timestamp_rfc3339=eff_ts,
+            issuer_id=issuer_id,
+            request_private_key=request_private_key,
         )
-        headers["X-Sarathi-Body-Signature"] = base64.b64encode(request_private_key.sign(msg)).decode("ascii")
 
-    meta = {"trace_id": trace_id, "execution_id": eff_exec_id, "decision_id": decision_id, "nonce": eff_nonce}
+    meta = {
+        "trace_id": trace_id,
+        "execution_id": eff_exec_id,
+        "decision_id": decision_id,
+        "decision_hash": decision_hash,
+        "nonce": eff_nonce,
+        "timestamp": eff_ts,
+    }
     return canonical_body_bytes, headers, meta
 
 
@@ -332,6 +413,10 @@ class SarathiTokenProvider:
 
         if not self.enforce_url:
             raise SarathiTokenError("SARATHI_ENFORCE_URL / SARATHI_URL is not configured.")
+        if not self._decision_key_raw or not self._signing_key_raw or not self._api_key:
+            raise SarathiTokenError(
+                "Sarathi credentials incomplete: decision key, request signing key, and API key are required."
+            )
 
         eff_trace = trace_id or f"trc-cmo-{uuid.uuid4().hex[:12]}"
         dec_key = _load_ed25519_priv(self._decision_key_raw, "decision")
@@ -349,8 +434,7 @@ class SarathiTokenProvider:
             request_private_key=req_key,
             audience=self.audience,
         )
-        if self._api_key:
-            headers["X-API-Key"] = self._api_key
+        headers["X-API-Key"] = self._api_key
 
         try:
             if self._http_client is not None:
@@ -362,6 +446,21 @@ class SarathiTokenProvider:
             raise SarathiTokenError(f"Sarathi /sarathi/enforce unreachable: {exc}") from exc
 
         if resp.status_code != 200:
+            err_code = None
+            try:
+                err_body = resp.json()
+                err_code = err_body.get("error_code") or err_body.get("code") or err_body.get("detail")
+            except Exception:
+                err_code = None
+            logger.warning(
+                "Sarathi /sarathi/enforce refusal: status=%s error_code=%s trace_id=%s execution_id=%s nonce=%s utc=%s",
+                resp.status_code,
+                err_code,
+                meta["trace_id"],
+                meta["execution_id"],
+                meta["nonce"],
+                meta["timestamp"],
+            )
             raise SarathiTokenError(f"Sarathi /sarathi/enforce denied request (HTTP {resp.status_code}).")
 
         try:

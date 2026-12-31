@@ -6,9 +6,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, 
 from pydantic import BaseModel, Field
 
 from evidence_rag.api.cmo_validation import CMORecordValidator
-from evidence_rag.api.dependencies import _resolve_identity_with_policy, get_persistence_adapter, require_tantra_token, resolve_tantra_identity
+from evidence_rag.api.dependencies import _resolve_identity_with_policy, get_persistence_adapter, require_tantra_token
 from evidence_rag.api.masterdb_client import MasterDBPersistenceAdapter
-from evidence_rag.api.security import TantraIdentity
 from evidence_rag.logging_config import setup_logger
 
 logger = setup_logger("evidence_rag.api.routes.masterdb")
@@ -82,13 +81,30 @@ def retrieve_from_masterdb(
     return result
 
 
+def _require_bearer_header(authorization: Optional[str] = Header(None)) -> str:
+    """FastAPI dependency: fail closed with 401 before body validation without consuming jti."""
+    if not authorization or not authorization.strip():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing Authorization header. An authoritative Bearer token is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    parts = authorization.strip().split()
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Malformed Authorization header. Format must be 'Bearer <token>'.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return authorization
+
+
 @router.post("/masterdb/validate-records")
 def validate_cmo_records(
     body: ValidateCampaignRecordsBody,
     response: Response,
     adapter: MasterDBPersistenceAdapter = Depends(get_persistence_adapter),
-    identity: TantraIdentity = Depends(resolve_tantra_identity),
-    authorization: Optional[str] = Header(None),
+    authorization: str = Depends(_require_bearer_header),
 ) -> Dict[str, Any]:
     """Run 5-pillar CMO data validation matching MASTERDB CMODataValidationService."""
     if body.emit_pravah_event:
