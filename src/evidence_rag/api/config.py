@@ -128,6 +128,18 @@ class APISettings(BaseModel):
     sarathi_evaluator_id: str = Field(
         default_factory=lambda: os.getenv("SARATHI_EVALUATOR_ID", "bhiv.cmo.agent.prod.v1").strip()
     )
+    sarathi_issuer_id: str = Field(
+        default_factory=lambda: os.getenv("SARATHI_ISSUER_ID", "bhiv.cmo.agent.prod.v1").strip()
+    )
+    sarathi_decision_key_id: str = Field(
+        default_factory=lambda: os.getenv("SARATHI_DECISION_KEY_ID", "").strip()
+    )
+    sarathi_decision_private_key: str = Field(
+        default_factory=lambda: os.getenv("SARATHI_DECISION_PRIVATE_KEY", "").strip()
+    )
+    sarathi_decision_private_key_path: str = Field(
+        default_factory=lambda: os.getenv("SARATHI_DECISION_PRIVATE_KEY_PATH", "").strip()
+    )
     sarathi_api_key: str = Field(default_factory=lambda: os.getenv("SARATHI_API_KEY", "").strip())
     sarathi_api_key_path: str = Field(default_factory=lambda: os.getenv("SARATHI_API_KEY_PATH", "").strip())
     sarathi_signing_private_key: str = Field(
