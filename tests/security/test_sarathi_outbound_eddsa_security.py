@@ -729,10 +729,24 @@ def test_section_c_missing_credentials_and_prod_https_config(monkeypatch):
 
 
 def test_section_c_patch_input_hash_and_error_refusal_logging(tmp_path, monkeypatch):
+    import hashlib
+    from evidence_rag.api import sarathi_token_provider as stp_mod
+
     token_priv, _, token_kid = _new_ed()
     dec_priv, _, _ = _new_ed()
     req_priv, _, _ = _new_ed()
     captured = []
+    mdb_requests = []
+    acquire_calls = []
+    call_ids = []
+
+    orig_compute_input_hash = stp_mod.compute_input_hash
+
+    def spy_compute_input_hash(*, method: str, path: str, body_sha256: str = "", call_id: str) -> str:
+        call_ids.append(call_id)
+        return orig_compute_input_hash(method=method, path=path, body_sha256=body_sha256, call_id=call_id)
+
+    monkeypatch.setattr(stp_mod, "compute_input_hash", spy_compute_input_hash)
 
     def sarathi_handler(request: httpx.Request) -> httpx.Response:
         body_json = json.loads(request.content.decode("utf-8"))
@@ -747,6 +761,7 @@ def test_section_c_patch_input_hash_and_error_refusal_logging(tmp_path, monkeypa
         return httpx.Response(200, json={"capability_token_jwt": tok})
 
     def mdb_handler(request: httpx.Request) -> httpx.Response:
+        mdb_requests.append(request)
         return httpx.Response(200, json={"version": 2})
 
     prov = SarathiTokenProvider(
@@ -756,6 +771,14 @@ def test_section_c_patch_input_hash_and_error_refusal_logging(tmp_path, monkeypa
         signing_private_key_hex_or_b64=req_priv.private_bytes_raw().hex(),
         http_client=httpx.Client(transport=httpx.MockTransport(sarathi_handler)),
     )
+    orig_acquire = prov.acquire_token
+
+    def spy_acquire_token(**kwargs):
+        acquire_calls.append(dict(kwargs))
+        return orig_acquire(**kwargs)
+
+    monkeypatch.setattr(prov, "acquire_token", spy_acquire_token)
+
     adapter = MasterDBPersistenceAdapter(
         base_url="https://kosha.test",
         storage_dir=tmp_path,
@@ -775,11 +798,31 @@ def test_section_c_patch_input_hash_and_error_refusal_logging(tmp_path, monkeypa
     up = adapter.update_remote_workflow(rec, expected_version=1)
     assert up["synced"] is True
     assert len(captured) == 1
-    # Verify input_hash differs from empty-body POST /cmo/workflows default
-    empty_post_ih = captured[0]["input_hash"]
-    from evidence_rag.api.sarathi_token_provider import compute_input_hash
-    # Recompute with a dummy call_id to prove method/path/body sensitivity vs POST empty
-    assert empty_post_ih != compute_input_hash(method="POST", path="/cmo/workflows", body_sha256="", call_id="00000000-0000-0000-0000-000000000000")
+    assert len(acquire_calls) == 1
+    assert len(mdb_requests) == 1
+    assert len(call_ids) == 1
+
+    # Assert exact PATCH binding passed into acquire_token and sent to MasterDB
+    assert acquire_calls[0]["method"] == "PATCH"
+    assert acquire_calls[0]["path"] == "/cmo/workflows/REQ-PATCH-IH"
+    assert acquire_calls[0]["policy_reference"] == "masterdb.cmo.workflows.write@v1"
+    assert mdb_requests[0].method == "PATCH"
+    assert mdb_requests[0].url.path == "/cmo/workflows/REQ-PATCH-IH"
+    outgoing_canonical_bytes = json.dumps(
+        json.loads(mdb_requests[0].content.decode("utf-8")),
+        separators=(",", ":"),
+        sort_keys=True,
+        default=str,
+    ).encode("utf-8")
+    expected_body_sha256 = hashlib.sha256(outgoing_canonical_bytes).hexdigest()
+    assert acquire_calls[0]["body_sha256"] == expected_body_sha256
+    assert captured[0]["policy_reference"] == "masterdb.cmo.workflows.write@v1"
+    assert captured[0]["input_hash"] == orig_compute_input_hash(
+        method="PATCH",
+        path="/cmo/workflows/REQ-PATCH-IH",
+        body_sha256=expected_body_sha256,
+        call_id=call_ids[0],
+    )
 
     # Verify refusal logging reads Sarathi's `error` field first
     refuse_prov = SarathiTokenProvider(
@@ -791,7 +834,6 @@ def test_section_c_patch_input_hash_and_error_refusal_logging(tmp_path, monkeypa
             transport=httpx.MockTransport(lambda req: httpx.Response(403, json={"error": "ERR_INBOUND_POLICY_DENIED", "detail": "generic detail"}))
         ),
     )
-    from evidence_rag.api import sarathi_token_provider as stp_mod
     logged_msgs = []
     monkeypatch.setattr(stp_mod.logger, "warning", lambda msg, *args: logged_msgs.append(msg % args if args else msg))
     with pytest.raises(SarathiTokenError, match="HTTP 403"):
