@@ -8,7 +8,9 @@ from evidence_rag.api.dependencies import verify_tantra_token
 
 
 @pytest.fixture()
-def dev_client():
+def dev_client(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("API_AUTH_ENABLED", "false")
     app.dependency_overrides[verify_tantra_token] = lambda: "test-token"
     try:
         yield TestClient(app)
@@ -20,6 +22,7 @@ def test_citations_include_timestamp_and_freshness(dev_client):
     resp = dev_client.post(
         "/api/v1/query",
         json={"query": "What is our LinkedIn advertising budget cap and policy?"},
+        headers={"Authorization": "Bearer test-token"},
     )
     assert resp.status_code == 200
     data = resp.json()

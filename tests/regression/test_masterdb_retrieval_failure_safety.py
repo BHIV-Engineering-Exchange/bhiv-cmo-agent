@@ -8,7 +8,9 @@ from evidence_rag.api.masterdb_client import MasterDBPersistenceAdapter
 
 
 @pytest.fixture()
-def dev_client():
+def dev_client(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("API_AUTH_ENABLED", "false")
     app.dependency_overrides[verify_tantra_token] = lambda: "test-token"
     try:
         yield TestClient(app)
@@ -28,6 +30,7 @@ def test_live_masterdb_query_abstains_when_unavailable(dev_client):
     resp = dev_client.post(
         "/api/v1/query",
         json={"query": "How much budget did ARTHA actually settle for Google Search last week?"},
+        headers={"Authorization": "Bearer test-token"},
     )
     assert resp.status_code == 200
     body = resp.json()
