@@ -73,6 +73,8 @@ class Citation(BaseModel):
     char_offset: Optional[CharOffset] = None
     is_valid: bool = True
     validation_reason: Optional[str] = None
+    timestamp: str = Field(default_factory=lambda: __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat())
+    freshness: str = "VERIFIED_CORPUS"
 
 
 class ConflictItem(BaseModel):

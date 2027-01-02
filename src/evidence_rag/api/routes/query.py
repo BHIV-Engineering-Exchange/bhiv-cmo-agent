@@ -120,7 +120,7 @@ def _build_observed_facts(
         stmt = re.sub(r"^(?:-\s+|\*\s+|\d+\.\s+)", "", cit.quote).replace("**", "").strip()
         if not stmt:
             stmt = cit.quote
-        cit_dict = cit.model_dump()
+        cit_dict = cit.model_dump(exclude={"timestamp", "freshness"})
         key = (cit.document_id, cit.chunk_id, cit.quote)
         seen_keys.add(key)
         facts.append({

@@ -1,0 +1,94 @@
+{
+  "timestamp": "2027-01-02T08:20:58.145451+00:00",
+  "masterdb_status": "LOCAL_STORE_FALLBACK",
+  "journeys": {
+    "A_company_growth_strategy": {
+      "step_1_rag_query": {
+        "http": 200,
+        "status": "ANSWERED",
+        "trace_id": "TRC-QRY-20270102-5D55927B",
+        "citations": 2
+      },
+      "step_2_abstention_guard": {
+        "http": 200,
+        "status": "INSUFFICIENT_EVIDENCE",
+        "trace_id": "TRC-QRY-20270102-15EC9E80",
+        "citations": 0
+      },
+      "step_3_human_gate_n2": {
+        "status": "BLOCKED",
+        "owner": "BIQOS Team (N2)",
+        "reason": "cmo.gate.approve@v1 fails closed (403) pending BIQOS user-JWT"
+      },
+      "side_effect_status": "NONE (read-only / gated)"
+    },
+    "B_product_launch_and_gtm": {
+      "step_1_policy_grounding": {
+        "http": 200,
+        "status": "ANSWERED",
+        "trace_id": "TRC-QRY-20270102-D44209A4",
+        "citations": 1
+      },
+      "step_2_human_gate_n2": {
+        "status": "BLOCKED",
+        "owner": "BIQOS Team (N2)",
+        "reason": "Approval gate requires BIQOS user-JWT"
+      },
+      "side_effect_status": "NONE (no external execution)"
+    },
+    "C_campaign_planning_and_approval": {
+      "step_1_channel_benchmarks": {
+        "http": 200,
+        "status": "ANSWERED",
+        "trace_id": "TRC-QRY-20270102-49C1F778",
+        "citations": 2
+      },
+      "step_2_compliance_check": {
+        "http": 200,
+        "status": "ANSWERED",
+        "trace_id": "TRC-QRY-20270102-720B7D32",
+        "citations": 2
+      },
+      "step_3_approval_persistence": {
+        "status": "BLOCKED",
+        "owner": "Kavy (MASTERDB BLK-002) & BIQOS (N2)",
+        "reason": "MASTERDB unavailable + N2 user-JWT pending"
+      },
+      "side_effect_status": "NONE (no external spend/publication)"
+    },
+    "D_brand_and_customer_intelligence": {
+      "step_1_brand_compliance": {
+        "http": 200,
+        "status": "ANSWERED",
+        "trace_id": "TRC-QRY-20270102-AA1F3E4B",
+        "citations": 2
+      },
+      "step_2_unsupported_cx_abstention": {
+        "http": 200,
+        "status": "INSUFFICIENT_EVIDENCE",
+        "trace_id": "TRC-QRY-20270102-DB9623AF",
+        "citations": 0
+      },
+      "side_effect_status": "NONE (read-only)"
+    },
+    "E_executive_marketing_management": {
+      "step_1_health_and_audit": {
+        "http": 200,
+        "masterdb_status": "LOCAL_STORE_FALLBACK",
+        "kernel_status": "READY"
+      },
+      "step_2_executive_summary_query": {
+        "http": 200,
+        "status": "ANSWERED",
+        "trace_id": "TRC-QRY-20270102-37D26A40",
+        "citations": 2
+      },
+      "step_3_live_masterdb_write": {
+        "status": "BLOCKED",
+        "owner": "Kavy (MASTERDB BLK-002)",
+        "reason": "MASTERDB unavailable"
+      },
+      "side_effect_status": "NONE (read-only)"
+    }
+  }
+}

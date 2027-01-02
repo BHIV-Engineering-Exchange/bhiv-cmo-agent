@@ -1,0 +1,22 @@
+{
+  "item": "Item 1 - Citation timestamp and freshness fields",
+  "before": {
+    "document_id": "DOC-MKT-002",
+    "chunk_id": "DOC-MKT-002-chunk-0",
+    "quote": "LinkedIn Ads daily budget cap...",
+    "char_offset": { "start": 0, "end": 32, "basis": "chunk" },
+    "is_valid": true,
+    "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk."
+  },
+  "after": {
+    "document_id": "DOC-MKT-002",
+    "chunk_id": "DOC-MKT-002-chunk-0",
+    "quote": "LinkedIn Ads daily budget cap...",
+    "char_offset": { "start": 0, "end": 32, "basis": "chunk" },
+    "is_valid": true,
+    "validation_reason": "Verified claim, quote, and semantic support in retrieved chunk.",
+    "timestamp": "2027-01-02T06:55:20+00:00",
+    "freshness": "VERIFIED_CORPUS"
+  },
+  "test_result": "14 passed in 1.04s (test_citation_timestamp_freshness.py + test_def002_abstention_set.py)"
+}

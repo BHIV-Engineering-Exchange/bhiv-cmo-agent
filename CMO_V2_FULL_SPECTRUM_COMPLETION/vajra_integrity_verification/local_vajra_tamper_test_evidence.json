@@ -1,0 +1,9 @@
+{
+  "timestamp": "2027-01-02T08:33:17.987137+00:00",
+  "vajra_owner": "Prakash (VAJRA Authorised Owner) / Nupur (Coordination)",
+  "mode": "VERIFIED NON-PRODUCTION (local VAJRA instance simulation)",
+  "anchor_sha256": "15b3f969c6f6e61163f146c007592438382667ddfcae4cf99dfe527cab5254bd",
+  "unmodified_verify_pass": true,
+  "tampered_sha256": "914f2501b5de6596650ebe6c93db3c31c67561f90133d16f17c2a63883e09e27",
+  "tamper_detected": true
+}
