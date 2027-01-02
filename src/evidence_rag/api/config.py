@@ -259,9 +259,9 @@ def validate_runtime_configuration(settings: Optional["APISettings"] = None) -> 
     if sarathi_target:
         if not sarathi_target.lower().startswith("https://"):
             errors.append("SARATHI_ENFORCE_URL / SARATHI_URL must use https:// in production.")
-        if not cfg.sarathi_evaluator_id:
+        if not os.getenv("SARATHI_EVALUATOR_ID", "").strip() or not cfg.sarathi_evaluator_id:
             errors.append("SARATHI_EVALUATOR_ID must be explicitly configured in production.")
-        if not cfg.sarathi_issuer_id:
+        if not os.getenv("SARATHI_ISSUER_ID", "").strip() or not cfg.sarathi_issuer_id:
             errors.append("SARATHI_ISSUER_ID must be explicitly configured in production.")
         if not cfg.sarathi_decision_key_id:
             errors.append("SARATHI_DECISION_KEY_ID must be explicitly configured in production.")

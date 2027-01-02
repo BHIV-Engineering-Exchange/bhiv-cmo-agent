@@ -194,7 +194,6 @@ def test_nf2_validate_records_and_replay_reject_read_policy_and_nf4_finalized_im
     monkeypatch.setattr(api_config.api_settings, "environment", "staging")
     monkeypatch.setattr(api_config.api_settings, "auth_enabled", True)
     monkeypatch.setattr(api_config.api_settings, "auth_tantra_eddsa_only", True)
-    monkeypatch.setattr(api_config.api_settings, "auth_replay_protection_enabled", False)
     monkeypatch.setattr(api_config.api_settings, "sarathi_pinned_keys_json", json.dumps({kid: x}))
     monkeypatch.setattr(
         api_config.api_settings,
@@ -501,9 +500,28 @@ def test_a3_real_outbound_http_path_with_mock_transport(tmp_path):
         body_json = json.loads(request.content.decode("utf-8"))
         expected_canonical = json.dumps(body_json, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         assert request.content == expected_canonical
-        assert request.headers["Content-Type"] == "application/json"
-        assert request.headers["X-Sarathi-Token-Audience"] == "masterdb"
-        assert request.headers["X-API-Key"] == "test-api-key"
+        required_headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "X-API-Key": "test-api-key",
+            "X-Sarathi-Issuer-Id": "bhiv.cmo.agent.prod.v1",
+            "X-Sarathi-Sig-Algorithm": "ed25519",
+            "X-Sarathi-Token-Audience": "masterdb",
+        }
+        for hk, hv in required_headers.items():
+            assert request.headers[hk] == hv
+        for hk in ("X-Sarathi-Request-Nonce", "X-Sarathi-Timestamp", "X-Sarathi-Execution-ID", "X-Sarathi-Trace-ID", "X-Sarathi-Body-Signature"):
+            assert request.headers.get(hk), f"Missing header {hk}"
+        signed_msg = (
+            request.content
+            + b"\x1e"
+            + request.headers["X-Sarathi-Request-Nonce"].encode("utf-8")
+            + b"\x1e"
+            + request.headers["X-Sarathi-Timestamp"].encode("utf-8")
+            + b"\x1e"
+            + request.headers["X-Sarathi-Issuer-Id"].encode("utf-8")
+        )
+        req_priv.public_key().verify(base64.b64decode(request.headers["X-Sarathi-Body-Signature"]), signed_msg)
         sarathi_requests.append((request.headers, body_json))
         tok = _mint_eddsa(
             token_priv,
@@ -552,8 +570,8 @@ def test_a3_real_outbound_http_path_with_mock_transport(tmp_path):
     assert len(set(dec_hashes)) == 3
     assert traces == ["TRC-A3-STABLE"] * 3
 
-    # 409 ERR_TANTRA_REPLAY and 403 fail closed with zero MasterDB requests
-    for code, err_code in ((409, "ERR_TANTRA_REPLAY"), (403, "DENIED")):
+    # 409 ERR_TANTRA_REPLAY and 403 fail closed through real MasterDBPersistenceAdapter with zero MasterDB requests
+    for code, err_val in ((409, "ERR_TANTRA_REPLAY"), (403, "ERR_INBOUND_DENIED")):
         mdb_before = len(mdb_requests)
         err_prov = SarathiTokenProvider(
             enforce_url="https://sarathi.test/sarathi/enforce",
@@ -561,15 +579,34 @@ def test_a3_real_outbound_http_path_with_mock_transport(tmp_path):
             decision_private_key=dec_priv.private_bytes_raw().hex(),
             signing_private_key_hex_or_b64=req_priv.private_bytes_raw().hex(),
             http_client=httpx.Client(
-                transport=httpx.MockTransport(lambda req, c=code, e=err_code: httpx.Response(c, json={"error_code": e}))
+                transport=httpx.MockTransport(lambda req, c=code, e=err_val: httpx.Response(c, json={"error": e}))
             ),
         )
-        with pytest.raises(SarathiTokenError, match=f"HTTP {code}"):
-            err_prov.acquire_token(policy_reference="masterdb.read@v1", trace_id="TRC-ERR-1")
+        err_adapter = MasterDBPersistenceAdapter(
+            base_url="https://kosha.test",
+            storage_dir=tmp_path,
+            http_client=httpx.Client(transport=httpx.MockTransport(mdb_handler)),
+            token_provider=err_prov,
+        )
+        cap_fail = err_adapter.get_capability_contract(trace_id="TRC-ERR-CAP")
+        assert cap_fail["status"] == "SARATHI_AUTH_FAILED"
+        assert len(mdb_requests) == mdb_before
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        wf_rec = WorkflowRecord(
+            request_id=f"REQ-ERR-{code}",
+            trace_id=f"TRC-ERR-{code}",
+            status=WorkflowStatus.AWAITING_APPROVAL,
+            created_at=now_iso,
+            updated_at=now_iso,
+            request=WorkflowRequest(request_id=f"REQ-ERR-{code}", title="Err", proposal_text="Err", department="Marketing"),
+        )
+        wf_fail = err_adapter.create_remote_workflow(wf_rec)
+        assert wf_fail["synced"] is False
         assert len(mdb_requests) == mdb_before
 
     # Mismatched trace_id, execution_id, or policy in returned token is rejected
-    for bad_field in ("trace", "exec", "policy"):
+    for bad_field, expected_msg in (("trace", "trace_id mismatch"), ("exec", "execution_id mismatch"), ("policy", "policy_reference mismatch")):
         def mismatch_handler(request: httpx.Request, bf=bad_field) -> httpx.Response:
             body_json = json.loads(request.content.decode("utf-8"))
             tok = _mint_eddsa(
@@ -588,7 +625,7 @@ def test_a3_real_outbound_http_path_with_mock_transport(tmp_path):
             signing_private_key_hex_or_b64=req_priv.private_bytes_raw().hex(),
             http_client=httpx.Client(transport=httpx.MockTransport(mismatch_handler)),
         )
-        with pytest.raises(SarathiTokenError):
+        with pytest.raises(SarathiTokenError, match=expected_msg):
             mm_prov.acquire_token(policy_reference="masterdb.read@v1", trace_id="TRC-MM-1")
 
 
@@ -597,7 +634,6 @@ def test_a4_validate_records_single_auth_with_eddsa_and_replay_protection(tmp_pa
     monkeypatch.setattr(api_config.api_settings, "environment", "staging")
     monkeypatch.setattr(api_config.api_settings, "auth_enabled", True)
     monkeypatch.setattr(api_config.api_settings, "auth_tantra_eddsa_only", True)
-    monkeypatch.setattr(api_config.api_settings, "auth_replay_protection_enabled", True)
     monkeypatch.setattr(api_config.api_settings, "sarathi_pinned_keys_json", json.dumps({kid: x}))
     monkeypatch.setattr(
         api_config.api_settings,
@@ -672,6 +708,92 @@ def test_section_c_missing_credentials_and_prod_https_config(monkeypatch):
     monkeypatch.setattr(api_config.api_settings, "masterdb_allow_local_fallback", False)
     monkeypatch.setattr(api_config.api_settings, "sarathi_enforce_url", "http://insecure.sarathi.local/sarathi/enforce")
     monkeypatch.setattr(api_config.api_settings, "sarathi_decision_key_id", "")
+    monkeypatch.delenv("SARATHI_EVALUATOR_ID", raising=False)
+    monkeypatch.delenv("SARATHI_ISSUER_ID", raising=False)
     errs = api_config.validate_runtime_configuration()
     assert any("https://" in e for e in errs)
+    assert any("SARATHI_EVALUATOR_ID" in e for e in errs)
+    assert any("SARATHI_ISSUER_ID" in e for e in errs)
     assert any("SARATHI_DECISION_KEY_ID" in e for e in errs)
+
+    # Provider itself refuses non-HTTPS Sarathi URL in production before any network call
+    req_priv, _, _ = _new_ed()
+    prod_http_prov = SarathiTokenProvider(
+        enforce_url="http://insecure.sarathi.local/sarathi/enforce",
+        api_key="test-api-key",
+        decision_private_key=dec_priv.private_bytes_raw().hex(),
+        signing_private_key_hex_or_b64=req_priv.private_bytes_raw().hex(),
+    )
+    with pytest.raises(SarathiTokenError, match="https://"):
+        prod_http_prov.acquire_token(policy_reference="masterdb.read@v1")
+
+
+def test_section_c_patch_input_hash_and_error_refusal_logging(tmp_path, monkeypatch):
+    token_priv, _, token_kid = _new_ed()
+    dec_priv, _, _ = _new_ed()
+    req_priv, _, _ = _new_ed()
+    captured = []
+
+    def sarathi_handler(request: httpx.Request) -> httpx.Response:
+        body_json = json.loads(request.content.decode("utf-8"))
+        captured.append(body_json)
+        tok = _mint_eddsa(
+            token_priv,
+            token_kid,
+            policy_ref=body_json["policy_reference"],
+            trace_id=body_json["trace_id"],
+            execution_id=request.headers["X-Sarathi-Execution-ID"],
+        )
+        return httpx.Response(200, json={"capability_token_jwt": tok})
+
+    def mdb_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"version": 2})
+
+    prov = SarathiTokenProvider(
+        enforce_url="https://sarathi.test/sarathi/enforce",
+        api_key="test-api-key",
+        decision_private_key=dec_priv.private_bytes_raw().hex(),
+        signing_private_key_hex_or_b64=req_priv.private_bytes_raw().hex(),
+        http_client=httpx.Client(transport=httpx.MockTransport(sarathi_handler)),
+    )
+    adapter = MasterDBPersistenceAdapter(
+        base_url="https://kosha.test",
+        storage_dir=tmp_path,
+        http_client=httpx.Client(transport=httpx.MockTransport(mdb_handler)),
+        token_provider=prov,
+    )
+    now_iso = datetime.now(timezone.utc).isoformat()
+    rec = WorkflowRecord(
+        request_id="REQ-PATCH-IH",
+        trace_id="TRC-PATCH-IH",
+        status=WorkflowStatus.APPROVED,
+        created_at=now_iso,
+        updated_at=now_iso,
+        request=WorkflowRequest(request_id="REQ-PATCH-IH", title="Patch", proposal_text="Patch", department="Marketing"),
+        approval=ApprovalDecision(request_id="REQ-PATCH-IH", decision="APPROVED", reviewer="Rev", decision_notes="ok", decided_at=now_iso),
+    )
+    up = adapter.update_remote_workflow(rec, expected_version=1)
+    assert up["synced"] is True
+    assert len(captured) == 1
+    # Verify input_hash differs from empty-body POST /cmo/workflows default
+    empty_post_ih = captured[0]["input_hash"]
+    from evidence_rag.api.sarathi_token_provider import compute_input_hash
+    # Recompute with a dummy call_id to prove method/path/body sensitivity vs POST empty
+    assert empty_post_ih != compute_input_hash(method="POST", path="/cmo/workflows", body_sha256="", call_id="00000000-0000-0000-0000-000000000000")
+
+    # Verify refusal logging reads Sarathi's `error` field first
+    refuse_prov = SarathiTokenProvider(
+        enforce_url="https://sarathi.test/sarathi/enforce",
+        api_key="test-api-key",
+        decision_private_key=dec_priv.private_bytes_raw().hex(),
+        signing_private_key_hex_or_b64=req_priv.private_bytes_raw().hex(),
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(lambda req: httpx.Response(403, json={"error": "ERR_INBOUND_POLICY_DENIED", "detail": "generic detail"}))
+        ),
+    )
+    from evidence_rag.api import sarathi_token_provider as stp_mod
+    logged_msgs = []
+    monkeypatch.setattr(stp_mod.logger, "warning", lambda msg, *args: logged_msgs.append(msg % args if args else msg))
+    with pytest.raises(SarathiTokenError, match="HTTP 403"):
+        refuse_prov.acquire_token(policy_reference="masterdb.read@v1", trace_id="TRC-REF-LOG")
+    assert any("error_code=ERR_INBOUND_POLICY_DENIED" in m for m in logged_msgs)

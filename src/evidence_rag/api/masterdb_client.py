@@ -939,6 +939,9 @@ class MasterDBPersistenceAdapter(RecordStore):
                     if_match=ver,
                     tenant_id=tenant_id,
                     policy_reference="masterdb.cmo.workflows.write@v1",
+                    method="PATCH",
+                    path=f"/cmo/workflows/{record.request_id}",
+                    json_body=patch_body,
                 ),
                 idempotent=True,
             )

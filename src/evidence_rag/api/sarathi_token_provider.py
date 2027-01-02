@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import httpx
 import jwt
 
-from evidence_rag.api.config import api_settings
+from evidence_rag.api.config import api_settings, is_production_environment
 from evidence_rag.api.security import JWTAuthError, _load_sarathi_pinned_keys
 from evidence_rag.logging_config import setup_logger
 
@@ -413,6 +413,8 @@ class SarathiTokenProvider:
 
         if not self.enforce_url:
             raise SarathiTokenError("SARATHI_ENFORCE_URL / SARATHI_URL is not configured.")
+        if is_production_environment() and not self.enforce_url.lower().startswith("https://"):
+            raise SarathiTokenError("SARATHI_ENFORCE_URL / SARATHI_URL must use https:// in production.")
         if not self._decision_key_raw or not self._signing_key_raw or not self._api_key:
             raise SarathiTokenError(
                 "Sarathi credentials incomplete: decision key, request signing key, and API key are required."
@@ -449,7 +451,7 @@ class SarathiTokenProvider:
             err_code = None
             try:
                 err_body = resp.json()
-                err_code = err_body.get("error_code") or err_body.get("code") or err_body.get("detail")
+                err_code = err_body.get("error") or err_body.get("error_code") or err_body.get("code") or err_body.get("detail")
             except Exception:
                 err_code = None
             logger.warning(
