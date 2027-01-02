@@ -17,7 +17,6 @@ from evidence_rag.api.dependencies import (
     get_prana_client,
     get_vajra_client,
     require_tantra_token,
-    verify_tantra_token,
 )
 from evidence_rag.api.ecosystem_clients import (
     BucketClient,
@@ -70,7 +69,7 @@ def get_all_integrations_status(
     vajra: VajraClient = Depends(get_vajra_client),
     niyantran: NiyantranClient = Depends(get_niyantran_client),
     cxo: CXOReceiverClient = Depends(get_cxo_client),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> Dict[str, Any]:
     """Return honest configuration & connection posture across all shared BHIV integrations."""
     return {
@@ -174,7 +173,7 @@ def verify_prana_replay(
     trace_id: str,
     response: Response,
     prana: PranaClient = Depends(get_prana_client),
-    token: str = Depends(verify_tantra_token),
+    token: str = Depends(require_tantra_token("cmo.intelligence.read@v1")),
 ) -> Dict[str, Any]:
     """Verify whether an emitted PRANA trace_id is persisted in PRANA MongoDB (/replay/{trace_id})."""
     response.headers["X-Trace-Id"] = trace_id

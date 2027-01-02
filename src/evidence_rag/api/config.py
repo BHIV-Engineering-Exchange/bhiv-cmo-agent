@@ -120,6 +120,34 @@ class APISettings(BaseModel):
             "https://sarathi.bhiv.internal/authority",
         ).strip()
     )
+    sarathi_url: str = Field(default_factory=lambda: os.getenv("SARATHI_URL", "").strip().rstrip("/"))
+    sarathi_enforce_url: str = Field(default_factory=lambda: os.getenv("SARATHI_ENFORCE_URL", "").strip().rstrip("/"))
+    sarathi_audience_masterdb: str = Field(
+        default_factory=lambda: os.getenv("SARATHI_AUDIENCE_MASTERDB", "masterdb").strip()
+    )
+    sarathi_evaluator_id: str = Field(
+        default_factory=lambda: os.getenv("SARATHI_EVALUATOR_ID", "bhiv.cmo.agent.prod.v1").strip()
+    )
+    sarathi_issuer_id: str = Field(
+        default_factory=lambda: os.getenv("SARATHI_ISSUER_ID", "bhiv.cmo.agent.prod.v1").strip()
+    )
+    sarathi_decision_key_id: str = Field(
+        default_factory=lambda: os.getenv("SARATHI_DECISION_KEY_ID", "").strip()
+    )
+    sarathi_decision_private_key: str = Field(
+        default_factory=lambda: os.getenv("SARATHI_DECISION_PRIVATE_KEY", "").strip()
+    )
+    sarathi_decision_private_key_path: str = Field(
+        default_factory=lambda: os.getenv("SARATHI_DECISION_PRIVATE_KEY_PATH", "").strip()
+    )
+    sarathi_api_key: str = Field(default_factory=lambda: os.getenv("SARATHI_API_KEY", "").strip())
+    sarathi_api_key_path: str = Field(default_factory=lambda: os.getenv("SARATHI_API_KEY_PATH", "").strip())
+    sarathi_signing_private_key: str = Field(
+        default_factory=lambda: os.getenv("SARATHI_SIGNING_PRIVATE_KEY", "").strip()
+    )
+    sarathi_signing_private_key_path: str = Field(
+        default_factory=lambda: os.getenv("SARATHI_SIGNING_PRIVATE_KEY_PATH", "").strip()
+    )
     sarathi_pinned_keys_json: str = Field(
         default_factory=lambda: os.getenv(
             "SARATHI_PINNED_KEYS_JSON",
@@ -227,6 +255,16 @@ def validate_runtime_configuration(settings: Optional["APISettings"] = None) -> 
         errors.append("One of AUTH_JWT_PUBLIC_KEY, AUTH_JWT_PUBLIC_KEY_PATH, AUTH_JWKS_URL, or SARATHI_PINNED_KEYS_JSON is required in production.")
     if cfg.auth_jwks_url and not cfg.auth_jwks_url.lower().startswith("https://"):
         errors.append("AUTH_JWKS_URL must use https:// in production.")
+    sarathi_target = (cfg.sarathi_enforce_url or cfg.sarathi_url or "").strip()
+    if sarathi_target:
+        if not sarathi_target.lower().startswith("https://"):
+            errors.append("SARATHI_ENFORCE_URL / SARATHI_URL must use https:// in production.")
+        if not os.getenv("SARATHI_EVALUATOR_ID", "").strip() or not cfg.sarathi_evaluator_id:
+            errors.append("SARATHI_EVALUATOR_ID must be explicitly configured in production.")
+        if not os.getenv("SARATHI_ISSUER_ID", "").strip() or not cfg.sarathi_issuer_id:
+            errors.append("SARATHI_ISSUER_ID must be explicitly configured in production.")
+        if not cfg.sarathi_decision_key_id:
+            errors.append("SARATHI_DECISION_KEY_ID must be explicitly configured in production.")
 
     mdb_url = (cfg.masterdb_url or "").strip()
     if not mdb_url:

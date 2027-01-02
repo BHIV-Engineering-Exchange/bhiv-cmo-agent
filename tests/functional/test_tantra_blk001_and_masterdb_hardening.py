@@ -868,9 +868,9 @@ def test_sarathi_section6_route_policy_matrix_e2e(tmp_path, monkeypatch):
         )
         assert r8.status_code == 401
 
-        # 9. Token with 1 character changed -> 401
+        # 9. Token with 1 character changed in signature payload -> 401
         valid_tok = _mint("cmo.intelligence.read@v1")
-        tampered = valid_tok[:-1] + ("A" if valid_tok[-1] != "A" else "B")
+        tampered = valid_tok[:-5] + ("A" if valid_tok[-5] != "A" else "B") + valid_tok[-4:]
         r9 = client.get("/api/v1/dashboard/kpis", headers={"Authorization": f"Bearer {tampered}"})
         assert r9.status_code == 401
     finally:

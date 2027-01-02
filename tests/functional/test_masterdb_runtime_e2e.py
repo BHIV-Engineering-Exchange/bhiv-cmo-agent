@@ -122,17 +122,17 @@ def _make_mock_masterdb_adapter(
                     },
                 )
             return httpx.Response(401, json={"detail": "Invalid credentials."})
-        if request.method == "GET" and path == "/capabilities/cap-cmo-marketing-intelligence":
+        if request.method == "GET" and path in ("/tantra/capabilities/cap-cmo-marketing-intelligence", "/capabilities/cap-cmo-marketing-intelligence"):
             return httpx.Response(
                 200,
                 json={"capability_id": "cap-cmo-marketing-intelligence", "status": "ACTIVE", "domain": "marketing"},
             )
-        if request.method == "GET" and path == "/capabilities/cap-cmo-marketing-intelligence/contract":
+        if request.method == "GET" and path in ("/tantra/capabilities/cap-cmo-marketing-intelligence/contract", "/capabilities/cap-cmo-marketing-intelligence/contract"):
             return httpx.Response(
                 200,
                 json={"capability_id": "cap-cmo-marketing-intelligence", "contract_version": "1.1.0"},
             )
-        if request.method == "POST" and path == "/access/request":
+        if request.method == "POST" and path in ("/tantra/access/request", "/access/request"):
             if mode == "access_denied":
                 return httpx.Response(403, json={"detail": "DENY:INSUFFICIENT_ROLE"})
             return httpx.Response(
@@ -149,7 +149,7 @@ def _make_mock_masterdb_adapter(
                     "access_scope": ["RETRIEVE"],
                 },
             )
-        if request.method == "POST" and path == "/capabilities/cap-cmo-marketing-intelligence/retrieve":
+        if request.method == "POST" and path in ("/tantra/capabilities/cap-cmo-marketing-intelligence/retrieve", "/capabilities/cap-cmo-marketing-intelligence/retrieve"):
             payload_data = {"dataset_id": "ds-cmo-marketing-001", "records": campaign_records}
             digest = hashlib.sha256(
                 json.dumps(payload_data, sort_keys=True, default=str).encode("utf-8")
